@@ -988,7 +988,7 @@ HANDLE ConvertRGBDIB(HANDLE hSrcDIB, DWORD dwDstComp, WORD wDstBPP)
     RGBTRIPLE *bmSrcPtr, *bmDstPtr;
     LPVOID pSrcDisp, pDstDisp;                                
 
-    __try {
+    DIB_SEH_TRY {
         /* This method of conversion only works with > 8bpp format DIBs */
         if ((wDstBPP < 16) || (GetDIBBitCount(hSrcDIB) < 16))
           RAISE_AN_EXCEPTION();
@@ -1020,7 +1020,7 @@ HANDLE ConvertRGBDIB(HANDLE hSrcDIB, DWORD dwDstComp, WORD wDstBPP)
           
         /* Copy the converted data to our destination DIB */
         CopyMemory(bmDstPtr, pDstDisp, biDstPtr->biSizeImage);
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    } DIB_SEH_EXCEPT (EXCEPTION_EXECUTE_HANDLER) {
 
         /* Something got hosed, make sure we deallocate our destination DIB */
         if (hDstDIB) {

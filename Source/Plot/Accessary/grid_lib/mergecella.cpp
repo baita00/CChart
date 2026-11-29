@@ -1,5 +1,7 @@
 #include "mergecella.h"
 
+namespace NsMyGrid{
+
 CMergeCell* CMergeCellA::GetMergeCell(int x, int y)
 {
 	CMyVariant* pMergeCell = m_mergeCells.GetElement(x, y);
@@ -364,4 +366,6 @@ void CMergeCellA::RemoveCol(int x, int cx)
 	}
 
 	m_mergeCells.RemoveCol(x, cx);
+}
+
 }

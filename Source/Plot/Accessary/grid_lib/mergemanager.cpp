@@ -2,6 +2,8 @@
 
 #define					MERGE_CELLS_MAX_SIZE		16
 
+namespace NsMyGrid{
+
 CGridMerger::CGridMerger()
 {
 }
@@ -85,4 +87,6 @@ void CGridMerger::RemoveCol(int x, int cx)
 {
 	m_mergeA.RemoveCol(x, cx);
 	m_mergeB.RemoveCol(x, cx);
+}
+
 }

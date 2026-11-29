@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -41,12 +41,25 @@ CShareXPlotImpl::~CShareXPlotImpl()
 	ClearLayers();
 }
 
+void	CShareXPlotImpl::CopySettings(const CShareXPlotImpl *src)
+{
+	CShareXPlot::CopySettings(src);
+	CLayeredPlotBasicImpl<CShareXLayerImplI>::CopySettings(src);
+}
+
+void	CShareXPlotImpl::CopyAll(const CShareXPlotImpl *src)
+{
+	CShareXPlot::CopyAll(src);
+	CLayeredPlotBasicImpl<CShareXLayerImplI>::CopyAll(src);
+}
+
 int		CShareXPlotImpl::AddLayer()
 {
-	CShareXLayerImplI *tmp = new CShareXLayerImplI(this);
+	CShareXLayerImplI *layer = new CShareXLayerImplI(this);
 	int num = GetLayerCount();
-	tmp->SetAutoColorStartIndex(12*num%CPlot::m_nColorsInTable);
-	m_vpLayers.push_back(tmp);	
+	layer->SetAutoColorStartIndex(12*num%CPlot::m_nColorsInTable);
+	layer->SetFramePlot(this);
+	m_vpLayers.push_back(layer);	
 	return (int)m_vpLayers.size();
 }
 
@@ -56,9 +69,11 @@ int		CShareXPlotImpl::SetLayerCount( int num )
 	if(num > 0)
 	{
 		m_vpLayers.resize(num);
-		for(int i=0; i<(int)m_vpLayers.size(); i++)
+		for(int i=0; i<(int)m_vpLayers.size(); ++i)
 		{
 			m_vpLayers[i] = new CShareXLayerImplI(this);
+			m_vpLayers[i]->SetAutoColorStartIndex(12*i%CPlot::m_nColorsInTable); //[FIX Y4] was only done in AddLayer
+			m_vpLayers[i]->SetFramePlot(this); //[FIX Y4]
 		}
 	}
 	return (int)m_vpLayers.size();
@@ -103,42 +118,43 @@ void	CShareXPlotImpl::GetPlotRange( double xRange[2], double yRange[2] )
 		{
 			GetOptimalRange(xRange, xrng, &nTicks, &nMinorTicks, true, true, false, false, false, false);
 		}
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+		memcpy_s(xRange, 2*sizeof(double), xrng, 2*sizeof(double));
+#else
 		memcpy(xRange, xrng, 2*sizeof(double));
+#endif
 	}
 	else
 	{
-//		GetXRange(xRange);
-//		nTicks = GetXTickCount();
-//		nMinorTicks = GetXMinorTickCount();
 		GetPlotRange1D(0, xRange);
 		GetPlotRange1D(1, yRange);
 		return;
 	}
 
 	int i;
-	// Moved to lower
-/*	for(i=0; i<(int)m_vpLayers.size(); i++)
-	{
-		if(!m_vpLayers[i]->NeedDrawing())continue;
-		m_vpLayers[i]->SetXRange(xRange[0],xRange[1]);
-		m_vpLayers[i]->SetLastXPlotRange(xRange);
-	}*/
-	
-
-	if(!IsFloatXTicks())
+	if(!IsXFloatTicks())
 	{
 		// Moved from upper
-		for(i=0; i<(int)m_vpLayers.size(); i++)
+		for(i=0; i<(int)m_vpLayers.size(); ++i)
 		{
-			if(!m_vpLayers[i]->NeedDrawing())continue;
+//			if(!m_vpLayers[i]->NeedDrawing())continue;
+
 			m_vpLayers[i]->SetXRange(xRange[0],xRange[1]);
 			m_vpLayers[i]->SetLastXPlotRange(xRange);
-	
 		}
 
 		SetXRange( xRange[0],xRange[1] );
 		SetLastXPlotRange(xRange);
 
+		for(i=0; i<(int)m_vpLayers.size(); ++i)
+		{
+//			if(!m_vpLayers[i]->NeedDrawing())continue;
+			
+			m_vpLayers[i]->SetXTickCount(nTicks);
+			m_vpLayers[i]->SetXMinorTickCount(nMinorTicks);
+			
+		}
+		
 		SetXTickCount(nTicks);
 		SetXMinorTickCount(nMinorTicks);
 	}
@@ -147,13 +163,32 @@ void	CShareXPlotImpl::GetPlotRange( double xRange[2], double yRange[2] )
 		int nTicks;
 		double tickMin, tickMax;
 		RegulateTicks(xRange[0], xRange[1], nTicks, nMinorTicks, tickMin, tickMax);
+		
 		SetXRange( xRange[0],xRange[1] );
 		SetLastXPlotRange(xRange);
+
+		for(i=0; i<(int)m_vpLayers.size(); ++i)
+		{
+//			if(!m_vpLayers[i]->NeedDrawing())continue;
+			
+			m_vpLayers[i]->SetXRange( xRange[0],xRange[1] );
+			m_vpLayers[i]->SetLastXPlotRange(xRange);
+		}
+
 		SetXTickCount(nTicks-2);
 		SetXMinorTickCount(nMinorTicks);
 		SetXTickMin(tickMin);
 		SetXTickMax(tickMax);
-
+		
+		for(i=0; i<(int)m_vpLayers.size(); ++i)
+		{
+//			if(!m_vpLayers[i]->NeedDrawing())continue;
+			
+			m_vpLayers[i]->SetXTickCount(nTicks-2);
+			m_vpLayers[i]->SetXMinorTickCount(nMinorTicks);
+			m_vpLayers[i]->SetXTickMin(tickMin);
+			m_vpLayers[i]->SetXTickMax(tickMax);
+		}
 	}
 
 	int nGridLayer = m_nGridBindLayer;
@@ -164,20 +199,22 @@ void	CShareXPlotImpl::GetPlotRange( double xRange[2], double yRange[2] )
 	SetLastYPlotRange(yrng);
 	SetYTickCount(m_vpLayers[nGridLayer]->GetYTickCount());
 	SetYMinorTickCount(m_vpLayers[nGridLayer]->GetYMinorTickCount());
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+	memcpy_s(yRange, 2*sizeof(double), yrng, 2*sizeof(double));
+#else
 	memcpy(yRange, yrng, 2*sizeof(double));
+#endif
 
-	//memcpy(m_pfXPlotRange, xRange, 2*sizeof(double));
-	//memcpy(m_pfYPlotRange, yRange, 2*sizeof(double));
-	SetXRange(xRange);
+//	SetXRange(xRange);
 	SetYRange(yRange);
 	SetLastPlotRange(xRange, yRange);
 
-	if(IsExactXRange())
+	if(IsXExactRange())
 	{
 		GetDataRange1D(0, xRange);
 		SetXRange(xRange);
 		SetLastXPlotRange(xRange);
-		for(i=0; i<(int)m_vpLayers.size(); i++)
+		for(i=0; i<(int)m_vpLayers.size(); ++i)
 		{
 			if(!m_vpLayers[i]->NeedDrawing())continue;
 			m_vpLayers[i]->SetXRange(xRange[0],xRange[1]);
@@ -192,7 +229,7 @@ void	CShareXPlotImpl::GetPlotRange( double xRange[2], double yRange[2] )
 SIZE	CShareXPlotImpl::GetAxisSize( HDC hDC, int location )
 {
 	SIZE axisSize={0,0};
-	SIZE dispSize,paddingSize,maxPaddingSize;
+	SIZE dispSize,paddingSize,maxPaddingSize = {0, 0};
 	int i;
 	CAxisImpl *axis;
 	switch(location)
@@ -211,25 +248,54 @@ SIZE	CShareXPlotImpl::GetAxisSize( HDC hDC, int location )
 		break;
 	case kLocationLeft:
 	case kLocationRight:
-		for(i=0;i<GetLayerCount();i++)
+		if(!m_bAddupMode)
 		{
-			if(!m_vpLayers[i]->NeedDrawing())continue;
-			SIZE tmp={0,0};
-			maxPaddingSize=tmp;
-			axis=m_vpLayers[i]->GetAxisByLocation(location);
-			if(axis)
+			for(i=0;i<GetLayerCount();++i)
 			{
-				dispSize = axis->GetMinDisplaySize( hDC );
-				paddingSize = axis->GetPaddingSize( hDC );
-				axisSize.cx += dispSize.cx;
-				if( dispSize.cy > axisSize.cy ) axisSize.cy = dispSize.cy;
-				if( paddingSize.cx > maxPaddingSize.cx ) maxPaddingSize.cx = paddingSize.cx;
-				if( paddingSize.cy > maxPaddingSize.cy ) maxPaddingSize.cy = paddingSize.cy;
+				if(!m_vpLayers[i]->NeedDrawing())continue;
+// 				SIZE tmp = {0,0};
+// 				maxPaddingSize = tmp;
+				axis = m_vpLayers[i]->GetAxisByLocation(location);
+				if(axis)
+				{
+					dispSize = axis->GetMinDisplaySize( hDC );
+					paddingSize = axis->GetPaddingSize( hDC );
+					axisSize.cx += dispSize.cx;
+					if( dispSize.cy > axisSize.cy ) axisSize.cy = dispSize.cy;
+					if( paddingSize.cx > maxPaddingSize.cx ) maxPaddingSize.cx = paddingSize.cx;
+					if( paddingSize.cy > maxPaddingSize.cy ) maxPaddingSize.cy = paddingSize.cy;
 
-				axisSize.cx += axis->GetAxisGap();
+					axisSize.cx += axis->GetAxisGap();
+				}
 			}
+			axisSize.cy+=(maxPaddingSize.cx+maxPaddingSize.cy);
 		}
-		axisSize.cy+=(maxPaddingSize.cx+maxPaddingSize.cy);
+		else
+		{
+			for(i=0;i<GetLayerCount();++i)
+			{
+				if(!m_vpLayers[i]->NeedDrawing())continue;
+				axis=m_vpLayers[i]->GetAxisByLocation(location);
+				if(axis)
+				{
+					dispSize = axis->GetMinDisplaySize( hDC );
+
+					if(i==0)axisSize = dispSize;
+					else
+					{
+						if(dispSize.cx>axisSize.cx)
+						{
+							axisSize.cx = dispSize.cx;
+						}
+					}
+					paddingSize = axis->GetPaddingSize( hDC );
+					if(i==0)maxPaddingSize.cy = paddingSize.cy;
+					if(i==GetLayerCount()-1)maxPaddingSize.cx = paddingSize.cx;
+
+				}
+			}
+			axisSize.cy+=(maxPaddingSize.cx+maxPaddingSize.cy);
+		}
 		break;
 	default:
 		break;
@@ -254,18 +320,37 @@ SIZE	CShareXPlotImpl::GetAxisPaddingSize( HDC hDC, int location )
 		break;
 	case kLocationLeft:
 	case kLocationRight:
-		for(i=0;i<GetLayerCount();i++)
+		if(!m_bAddupMode)
 		{
-			if(!m_vpLayers[i]->NeedDrawing())continue;
-			axis=m_vpLayers[i]->GetAxisByLocation(location);
-			if(axis)
+			for(i=0;i<GetLayerCount();++i)
 			{
-				paddingSize = axis->GetPaddingSize( hDC );
+				if(!m_vpLayers[i]->NeedDrawing())continue;
+				axis=m_vpLayers[i]->GetAxisByLocation(location);
+				if(axis)
+				{
+					paddingSize = axis->GetPaddingSize( hDC );
 
-				if( paddingSize.cx > maxPaddingSize.cx ) maxPaddingSize.cx = paddingSize.cx;
-				if( paddingSize.cy > maxPaddingSize.cy ) maxPaddingSize.cy = paddingSize.cy;
+					if( paddingSize.cx > maxPaddingSize.cx ) maxPaddingSize.cx = paddingSize.cx;
+					if( paddingSize.cy > maxPaddingSize.cy ) maxPaddingSize.cy = paddingSize.cy;
+				}
 			}
 		}
+		else
+		{
+			for(i=0;i<GetLayerCount();++i)
+			{
+				if(!m_vpLayers[i]->NeedDrawing())continue;
+				axis=m_vpLayers[i]->GetAxisByLocation(location);
+				if(axis)
+				{
+					paddingSize = axis->GetPaddingSize( hDC );
+
+					if( i == GetLayerCount()-1 ) maxPaddingSize.cx = paddingSize.cx;
+					if( i == 0 ) maxPaddingSize.cy = paddingSize.cy;
+				}
+			}
+		}
+		
 		break;
 	default:
 		break;
@@ -286,7 +371,7 @@ void	CShareXPlotImpl::GetPlotRange1D( int whichDim, double *range )
 	range[1] = -fMaxVal;
 		
 	int i;
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	for(i=0;i<(int)m_vpLayers.size();++i)
 	{
 		if(!m_vpLayers[i]->NeedDrawing())continue;
 
@@ -309,17 +394,30 @@ void	CShareXPlotImpl::GetPlotRange1D( int whichDim, double *range )
 
 bool	CShareXPlotImpl::IsToCalcXRange()
 {
-	int i;
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	for(int i=0;i<(int)m_vpLayers.size();++i)
 	{
 		if(!m_vpLayers[i]->NeedDrawing())continue;
 		if(m_vpLayers[i]->IsToCalcXRange())return true;
 	}
 	return false;
 }
+
+RECT	CShareXPlotImpl::GetAddupRect(int whichRect, const RECT &plotRect)
+{
+	RECT retRect = {0, 0, 0, 0};
+	int nCnt = GetSubPlotCount();
+	if(nCnt<=0 || whichRect<0 || whichRect>=nCnt)return retRect;
+	int height = Height(plotRect);
+	float h = height/(float)nCnt;
+	retRect = plotRect;
+	retRect.bottom = plotRect.bottom - long(whichRect*h);
+	retRect.top = plotRect.bottom - long((whichRect+1)*h);
+	return retRect;
+}
+
 /*
 */
-RECT	CShareXPlotImpl::GetPlotRect( HDC hDC, RECT clientRect)
+RECT	CShareXPlotImpl::GetPlotRect( HDC hDC, const RECT &clientRect)
 {
 	//////////////////////////////////////////////////////////////
 	// Get Plot Rect
@@ -343,37 +441,50 @@ RECT	CShareXPlotImpl::GetPlotRect( HDC hDC, RECT clientRect)
 	
 	// then left axis
 	sizeRect.cx = sizeRect.cy = 0;
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	if(!m_bAddupMode)
 	{
-		if(!m_vpLayers[i]->NeedDrawing())continue;
-		axis = m_vpLayers[i]->GetAxisByLocation(kLocationLeft);
-		if(axis)
+		for(i=0;i<(int)m_vpLayers.size();++i)
 		{
-			if(axis->IsVisible())
+			if(!m_vpLayers[i]->NeedDrawing())continue;
+			axis = m_vpLayers[i]->GetAxisByLocation(kLocationLeft);
+			if(axis)
 			{
-				sizeTmp=m_vpLayers[i]->GetAxisSize( hDC, kLocationLeft );
-				sizeRect.cx+=sizeTmp.cx;
+				if(axis->IsVisible())
+				{
+					sizeTmp=m_vpLayers[i]->GetAxisSize( hDC, kLocationLeft );
+					sizeRect.cx+=sizeTmp.cx;
+				}
 			}
 		}
-		
+	}
+	else
+	{
+		sizeRect = GetAxisSize(hDC, kLocationLeft);
 	}
 	plotRect.left+=sizeRect.cx;
 	
 	// then right axis
 	sizeRect.cx = sizeRect.cy = 0;
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	if(!m_bAddupMode)
 	{
-		if(!m_vpLayers[i]->NeedDrawing())continue;
-		axis = m_vpLayers[i]->GetAxisByLocation(kLocationRight);
-		
-		if(axis)
+		for(i=0;i<(int)m_vpLayers.size();++i)
 		{
-			if(axis->IsVisible())
+			if(!m_vpLayers[i]->NeedDrawing())continue;
+			axis = m_vpLayers[i]->GetAxisByLocation(kLocationRight);
+		
+			if(axis)
 			{
-				sizeTmp=m_vpLayers[i]->GetAxisSize( hDC, kLocationRight );
-				sizeRect.cx+=sizeTmp.cx;
+				if(axis->IsVisible())
+				{
+					sizeTmp=m_vpLayers[i]->GetAxisSize( hDC, kLocationRight );
+					sizeRect.cx+=sizeTmp.cx;
+				}
 			}
 		}
+	}
+	else
+	{
+		sizeRect = GetAxisSize(hDC, kLocationRight);
 	}
 	plotRect.right-=sizeRect.cx;
 
@@ -381,7 +492,7 @@ RECT	CShareXPlotImpl::GetPlotRect( HDC hDC, RECT clientRect)
 	SIZE paddingSize;
 	bool exist;
 	exist = false;
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	for(i=0;i<(int)m_vpLayers.size();++i)
 	{
 		if(!m_vpLayers[i]->NeedDrawing())continue;
 		if( m_vpLayers[i]->GetAxisByLocation(kLocationRight) )
@@ -397,7 +508,7 @@ RECT	CShareXPlotImpl::GetPlotRect( HDC hDC, RECT clientRect)
 	}
 	// the left padding size
 	exist = false;
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	for(i=0;i<(int)m_vpLayers.size();++i)
 	{
 		if(!m_vpLayers[i]->NeedDrawing())continue;
 		if( m_vpLayers[i]->GetAxisByLocation(kLocationLeft) )
@@ -447,11 +558,19 @@ RECT	CShareXPlotImpl::GetPlotRect( HDC hDC, RECT clientRect)
 	plotRect.right -= m_nMarginRight;
 	plotRect.top += m_nMarginTop;
 	plotRect.bottom -= m_nMarginBottom;
+
+	int rL, rR, rT, rB;
+	GetReservedMargin(rL, rR, rT, rB);
+	
+	if(plotRect.left-clientRect.left<rL)plotRect.left = clientRect.left+rL;
+	if(clientRect.right-plotRect.right<rR)plotRect.right = clientRect.right-rR;
+	if(plotRect.top-clientRect.top<rT)plotRect.top = clientRect.top+rT;
+	if(clientRect.bottom-plotRect.bottom<rB)plotRect.bottom = clientRect.bottom-rB;
 	
 	return plotRect;
 }
 
-void	CShareXPlotImpl::DrawBasic( HDC hDC, RECT destRect )
+void	CShareXPlotImpl::DrawBasic( HDC hDC, const RECT &destRect )
 {
 	int i;
 	
@@ -459,7 +578,7 @@ void	CShareXPlotImpl::DrawBasic( HDC hDC, RECT destRect )
 	CAxisImpl *axis=NULL;
 
 	// get plot rect
-	RECT plotRect=GetPlotRect(hDC,destRect);
+	RECT plotRect=GetPlotRectCache(hDC,destRect);
 	SetLastClientRect(destRect);
 	SetLastPlotRect(plotRect);
 
@@ -491,18 +610,18 @@ void	CShareXPlotImpl::DrawBasic( HDC hDC, RECT destRect )
 	axis=GetAxisByLocation(kLocationBottom);
 	if(axis)
 	{
-		axis->OnDraw(hDC);
+		axis->OnDraw(hDC, destRect, plotRect);
 	}
 	axis=GetAxisByLocation(kLocationTop);
 	if(axis)
 	{
-		axis->OnDraw(hDC);
+		axis->OnDraw(hDC, destRect, plotRect);
 	}
 	// then left and right axis;
 	SIZE axisSize;
 	RECT newRect=plotRect;
 	
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	for(i=0;i<(int)m_vpLayers.size();++i)
 	{
 //		if(!m_vpLayers[i]->NeedDrawing())continue;
 
@@ -514,7 +633,7 @@ void	CShareXPlotImpl::DrawBasic( HDC hDC, RECT destRect )
 				{
 					m_vpLayers[i]->SetLastClientRect(destRect);
 					m_vpLayers[i]->SetLastPlotRect(newRect);
-					axis->OnDraw(hDC);
+					axis->OnDraw(hDC, destRect, newRect);
 					
 					axisSize=m_vpLayers[i]->GetAxisSize( hDC, kLocationLeft );
 					newRect.left-=axisSize.cx;
@@ -531,7 +650,7 @@ void	CShareXPlotImpl::DrawBasic( HDC hDC, RECT destRect )
 				{
 					m_vpLayers[i]->SetLastClientRect(destRect);
 					m_vpLayers[i]->SetLastPlotRect(newRect);
-					axis->OnDraw(hDC);
+					axis->OnDraw(hDC, destRect, newRect);
 					
 					axisSize=m_vpLayers[i]->GetAxisSize( hDC, kLocationRight );
 					newRect.right+=axisSize.cx;
@@ -558,10 +677,10 @@ int		CShareXPlotImpl::RegionIdentify(HDC hDC,POINT point)
 		return kXYRegionTitle;
 	//top and bottom axis region
 	CAxisImpl *axis;
-	for(int i=0;i<CPlotImpl::GetAxesCount();i++)
+	for(int i=0;i<CPlotImpl::GetAxesCount();++i)
 	{
 		axis=CPlotImpl::GetAxis(i);
-		theRect=axis->GetPlotRect(hDC);
+		theRect=axis->GetPlotRectCache(hDC, GetLastClientRect(), GetLastPlotRect( ));
 		if( PtInRect(&theRect, point) )
 		{
 			if(axis->GetLocation()==kLocationBottom)return kXYRegionBottom;
@@ -595,7 +714,7 @@ int		CShareXPlotImpl::RegionIdentify(HDC hDC,POINT point)
 	return kXYRegionOut;
 }
 
-RECT	CShareXPlotImpl::GetLayerAxisRect( int idxOfLayer, int location, HDC hDC, RECT plotRect )
+RECT	CShareXPlotImpl::GetLayerAxisRect( int idxOfLayer, int location, HDC hDC, const RECT &plotRect )
 {
 	CAxisImpl *axis;
 	SIZE axisSize,paddingSize;
@@ -605,7 +724,7 @@ RECT	CShareXPlotImpl::GetLayerAxisRect( int idxOfLayer, int location, HDC hDC, R
 	if(!m_vpLayers[idxOfLayer]->NeedDrawing())return axisRect;
 	if(location==kLocationBottom || location==kLocationTop)return axisRect;
 	
-	for(int i=0;i<idxOfLayer;i++)
+	for(int i=0;i<idxOfLayer;++i)
 	{
 		if(!m_vpLayers[i]->NeedDrawing())continue;
 		
@@ -652,13 +771,13 @@ RECT	CShareXPlotImpl::GetLayerAxisRect( int idxOfLayer, int location, HDC hDC, R
 	return axisRect;
 }
 
-int		CShareXPlotImpl::GetIdxOfLayerByPointInAxisRegion(HDC hDC, RECT plotRect, POINT point)
+int		CShareXPlotImpl::GetIdxOfLayerByPointInAxisRegion(HDC hDC, const RECT &plotRect, POINT point)
 {
 	int i,region=RegionIdentify(hDC,point);
 	RECT axisRect;
 	if( region==kXYRegionLeft )
 	{
-		for(i=0;i<GetLayerCount();i++)
+		for(i=0;i<GetLayerCount();++i)
 		{
 			axisRect=GetLayerAxisRect(i,kLocationLeft,hDC,plotRect);
 			if(IsRectEmpty(&axisRect))continue;
@@ -670,7 +789,7 @@ int		CShareXPlotImpl::GetIdxOfLayerByPointInAxisRegion(HDC hDC, RECT plotRect, P
 	}
 	else if( region==kXYRegionRight )
 	{
-		for(i=0;i<GetLayerCount();i++)
+		for(i=0;i<GetLayerCount();++i)
 		{
 			axisRect=GetLayerAxisRect(i,kLocationRight,hDC,plotRect);
 			if(IsRectEmpty(&axisRect))continue;
@@ -687,7 +806,7 @@ void	CShareXPlotImpl::SetShareXRange(double x1, double x2)
 {
 	double range[2]={x1, x2};
 	int i;
-	for(i=0; i<(int)m_vpLayers.size(); i++)
+	for(i=0; i<(int)m_vpLayers.size(); ++i)
 	{
 		m_vpLayers[i]->SetXRange(x1, x2);
 		m_vpLayers[i]->SetLastXPlotRange(range);
@@ -705,6 +824,28 @@ CShareXPlotImplI::CShareXPlotImplI()
 CShareXPlotImplI::~CShareXPlotImplI()
 {
 	
+}
+
+void	CShareXPlotImplI::CopySettings(const CShareXPlotImplI *src)
+{
+	CShareXPlotImpl::CopySettings(src);
+	CShareXHandler<CShareXPlotImplI>::CopySettings(src);
+	CDragStatus<CShareXPlotImplI>::CopySettings(src);
+}
+
+void	CShareXPlotImplI::CopyAll(const CShareXPlotImplI *src)
+{
+	CShareXPlotImpl::CopyAll(src);
+	CShareXHandler<CShareXPlotImplI>::CopyAll(src);
+	CDragStatus<CShareXPlotImplI>::CopyAll(src);
+}
+
+void	CShareXPlotImplI::Serialize(CMyArchive &ar)
+{
+	DECLARE_SERIAL_HEADER(ForCShareXPlotImpl);
+
+	CShareXPlotImpl::Serialize(ar);
+	CDragStatus<CShareXPlotImplI>::Serialize(ar);
 }
 
 tstring	CShareXPlotImplI::GetDescriptionByMousePos(HDC hDC, POINT point)
@@ -744,6 +885,26 @@ CLRPlotImpl::CLRPlotImpl()
 CLRPlotImpl::~CLRPlotImpl()
 {
 
+}
+
+void	CLRPlotImpl::CopySettings(const CLRPlotImpl *src)
+{
+	CShareXPlotImplI::CopySettings(src);
+	DECLARE_MEMBER_SET(ExactXRange, b);
+}
+
+void	CLRPlotImpl::CopyAll(const CLRPlotImpl *src)
+{
+	CShareXPlotImplI::CopyAll(src);
+	DECLARE_MEMBER_SET(ExactXRange, b);
+}
+
+void	CLRPlotImpl::Serialize(CMyArchive &ar)
+{
+	DECLARE_SERIAL_HEADER(ForLRPlotImpl);
+
+	CShareXPlotImplI::Serialize(ar);
+	DECLARE_SERIAL_MEMBER(ExactXRange, b);
 }
 
 void	CLRPlotImpl::GetPlotRange( double xRange[2], double yRange[2] )

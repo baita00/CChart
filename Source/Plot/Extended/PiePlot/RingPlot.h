@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -21,6 +21,7 @@
 #define __RINGPLOT_H_122333444455555__
 
 #include "../../Basic/CChartNameSpace.h"
+#include "../../Basic/MyArchive.h"
 
 Declare_Namespace_CChart
 
@@ -31,15 +32,10 @@ public:
 	virtual ~CRingPlot();
 
 	void		SetDefaults();
-	void		CopySettings(CRingPlot *plot);
+	DECLARE_SETTING_FUNCS(CRingPlot);
+	DECLARE_MYSERIAL(CRingPlot);
 
-protected:
-	double		m_fInnerRatio;
-
-public:
-	double		GetInnerRatio() {return m_fInnerRatio;}
-	void		SetInnerRatio(double ratio){m_fInnerRatio = ratio;}
-	
+	DECLARE_FIELD_GENE(double, InnerRatio, f);
 };
 
 Declare_Namespace_End

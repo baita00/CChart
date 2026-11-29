@@ -6,6 +6,8 @@
 #include <assert.h>
 #include <malloc.h>
 
+namespace NsMyGrid{
+
 typedef enum VT_TYPE
 {
 	MYVT_NONE, 
@@ -139,5 +141,7 @@ public:
 public:
 	static VT_TYPE	GetType(TCHAR* psz);
 };
+
+}
 
 #endif

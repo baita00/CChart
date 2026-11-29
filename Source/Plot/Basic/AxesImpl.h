@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -33,11 +33,11 @@ public:
 
 protected:
 	CAxisImpl	*NewAxis( );
-	RECT		AdjustByAxes(HDC hDC, RECT destRect, RECT plotRect);
-	RECT		AdjustByPadding(HDC hDC, RECT destRect, RECT plotRect);
+	RECT		AdjustByAxes(HDC hDC, const RECT &destRect, const RECT &plotRect);
+	RECT		AdjustByPadding(HDC hDC, const RECT &destRect, const RECT &plotRect);
 
 public:
-	virtual	void	DrawAxes(HDC hDC);
+	virtual	void	DrawAxes(HDC hDC, const RECT &destRect, const RECT &plotRect);
 
 public:
 	SIZE		GetAxisSize( HDC hDC, int location );
@@ -66,63 +66,64 @@ CAxisImpl *CAxesImpl<PlotImplT>::NewAxis()
 }
 
 template<class PlotImplT>
-RECT	CAxesImpl<PlotImplT>::AdjustByAxes(HDC hDC, RECT destRect, RECT plotRect)
+RECT	CAxesImpl<PlotImplT>::AdjustByAxes(HDC hDC, const RECT &destRect, const RECT &plotRect)
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 	CAxisImpl *axis;
 
-	
+	RECT pltRect = plotRect;
+
 	SIZE minSize;
-	unsigned int i;
-	for(i=0; i<m_vpAxis.size(); i++)
+	for(size_t i=0; i<this->m_vpAxis.size(); ++i)
 	{
-		axis = (m_vpAxis[i]);
+		axis = (this->m_vpAxis[i]);
 		if(!axis->IsVisible())continue;
 		
 		minSize = axis->GetMinDisplaySize(hDC);
 		switch(axis->GetLocation())
 		{
 		case kLocationLeft:
-			plotRect.left += minSize.cx + axis->GetAxisGap();
+			pltRect.left += minSize.cx + axis->GetAxisGap();
 			break;
 		case kLocationRight:
-			plotRect.right -= minSize.cx + axis->GetAxisGap();
+			pltRect.right -= minSize.cx + axis->GetAxisGap();
 			break;
 		case kLocationTop:
-			plotRect.top += minSize.cy + axis->GetAxisGap();
+			pltRect.top += minSize.cy + axis->GetAxisGap();
 			break;
 		case kLocationBottom:
-			plotRect.bottom -= minSize.cy + axis->GetAxisGap();
+			pltRect.bottom -= minSize.cy + axis->GetAxisGap();
 			break;
 		}
 	}
 
-	plotRect = AdjustByPadding(hDC, destRect, plotRect);
-	
-	return plotRect;
+	pltRect = AdjustByPadding(hDC, destRect, pltRect);
+
+	return pltRect;
 }
 
 template<class PlotImplT>
-RECT	CAxesImpl<PlotImplT>::AdjustByPadding(HDC hDC, RECT destRect, RECT plotRect)
+RECT	CAxesImpl<PlotImplT>::AdjustByPadding(HDC hDC, const RECT &destRect, const RECT &plotRect)
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 	CAxisImpl *axis;
 	SIZE paddingDims;
 
+	RECT pltRect = plotRect;
+
 	bool bX;
 	int nL, nR, nT, nB;
 	nL = nR = nT = nB = 0;
-	int i;
-	for( i = 0; i < GetAxesCount(); i++ )
+	for( int i = 0; i < GetAxesCount(); ++i )
 	{
-		axis = m_vpAxis[i];
+		axis = this->m_vpAxis[i];
 		if( !axis->IsVisible() )continue;
 		bX = axis->IsXAxis();
 
-		if( !( bX?( pT->IsFloatXTicks() ):( pT->IsFloatYTicks() ) ) )
-			paddingDims = axis->GetPaddingSize( hDC, plotRect );
+		if( !( bX?( pT->IsXFloatTicks() ):( pT->IsYFloatTicks() ) ) )
+			paddingDims = axis->GetPaddingSize( hDC, pltRect );
 		else
-			paddingDims = axis->GetPaddingSizeForFloatTicks( hDC, plotRect );
+			paddingDims = axis->GetPaddingSizeForFloatTicks( hDC, pltRect );
 		if( (bX && pT->IsXOpposite()) || (!bX && pT->IsYOpposite()) )
 		{
 			std::swap(paddingDims.cx, paddingDims.cy);
@@ -141,22 +142,29 @@ RECT	CAxesImpl<PlotImplT>::AdjustByPadding(HDC hDC, RECT destRect, RECT plotRect
 	}
 	int ml, mr, mt, mb;
 	pT->GetMargin(ml, mr, mt, mb);
-	if(plotRect.left - nL < destRect.left + ml) plotRect.left += (nL + destRect.left + ml - plotRect.left);
-	if(plotRect.right + nR > destRect.right - mr) plotRect.right -= (nR - destRect.right + mr + plotRect.right);
-	if(plotRect.top - nT < destRect.top + mt) plotRect.top += (nT + destRect.top + mt - plotRect.top);
-	if(plotRect.bottom + nB > destRect.bottom - mb) plotRect.bottom -= (nB - destRect.bottom + mb + plotRect.bottom);
+	if(pltRect.left - nL < destRect.left + ml) pltRect.left += (nL + destRect.left + ml - pltRect.left);
+	if(pltRect.right + nR > destRect.right - mr) pltRect.right -= (nR - destRect.right + mr + pltRect.right);
+	if(pltRect.top - nT < destRect.top + mt) pltRect.top += (nT + destRect.top + mt - pltRect.top);
+	if(pltRect.bottom + nB > destRect.bottom - mb) pltRect.bottom -= (nB - destRect.bottom + mb + pltRect.bottom);
 
-	return plotRect;
+	return pltRect;
 }
 
 template<class PlotImplT>
-void	CAxesImpl<PlotImplT>::DrawAxes(HDC hDC)
+void	CAxesImpl<PlotImplT>::DrawAxes(HDC hDC, const RECT &destRect, const RECT &plotRect)
 {
-	unsigned int i;
-	for(i=0; i<m_vpAxis.size(); i++)
+	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	for(size_t i=0; i<this->m_vpAxis.size(); ++i)
 	{
-		m_vpAxis[i]->OnDraw(hDC);
+		if((IsForceUpdateXAxesOnce() && this->m_vpAxis[i]->IsXAxis() ) || (IsForceUpdateYAxesOnce() && !this->m_vpAxis[i]->IsXAxis() ) || IsForceUpdateAxes())
+		{
+			this->m_vpAxis[i]->EraseAxis(hDC, pT->GetBkgndColor(), destRect, plotRect);
+			SetForceUpdateXAxesOnce(false);
+			SetForceUpdateYAxesOnce(false);
+		}
+		this->m_vpAxis[i]->OnDraw(hDC, destRect, plotRect);
 	}
+	
 }
 
 template<class PlotImplT>
@@ -174,10 +182,9 @@ SIZE	CAxesImpl<PlotImplT>::GetAxisSize(HDC hDC, int location)
 template<class PlotImplT>
 bool	CAxesImpl<PlotImplT>::IsMapAlternateMode()
 {
-	unsigned int i;
-	for(i=0; i<m_vpAxis.size(); i++)
+	for(size_t i=0; i<this->m_vpAxis.size(); ++i)
 	{
-		if(m_vpAxis[i]->IsMapAlternateMode())return true;
+		if(this->m_vpAxis[i]->IsMapAlternateMode())return true;
 	}
 	return false;
 }
@@ -185,10 +192,9 @@ bool	CAxesImpl<PlotImplT>::IsMapAlternateMode()
 template<class PlotImplT>
 void	CAxesImpl<PlotImplT>::ApplyMapAlternated()
 {
-	unsigned int i;
-	for(i=0; i<m_vpAxis.size(); i++)
+	for(size_t i=0; i<this->m_vpAxis.size(); ++i)
 	{
-		if(m_vpAxis[i]->IsMapAlternateMode())m_vpAxis[i]->ApplyMapAlternated();
+		if(this->m_vpAxis[i]->IsMapAlternateMode())this->m_vpAxis[i]->ApplyMapAlternated();
 	}
 }
 

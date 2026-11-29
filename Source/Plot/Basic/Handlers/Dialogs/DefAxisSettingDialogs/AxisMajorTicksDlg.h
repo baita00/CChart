@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -23,6 +23,7 @@
 #include "../ColorControl.h"
 
 Declare_Namespace_CChart
+template<class PlotImplT> struct AxisSettingParam;
 
 extern double tlScale;
 
@@ -40,7 +41,7 @@ void SetupDataForMajorTicks(HWND hWnd, PlotImplT *plot, int location)
 	ostr<<(bX?plot->GetXTickCount():plot->GetYTickCount())+1;
 	str=ostr.str();
 	SendDlgItemMessage(hWnd, IDC_AS_NUMBER_MAJOR_TICKS, WM_SETTEXT, 0, (LPARAM)str.c_str());
-	SendDlgItemMessage(hWnd, IDC_AS_AUTO_MAJOR_TICKS, BM_SETCHECK, bX?plot->IsAutoMajorTickX():plot->IsAutoMajorTickY(), 0);
+	SendDlgItemMessage(hWnd, IDC_AS_AUTO_MAJOR_TICKS, BM_SETCHECK, bX?plot->IsXAutoMajorTick():plot->IsYAutoMajorTick(), 0);
 	ostr.str(_TEXT(""));
 	ostr<<axis->GetTickLength()/tlScale;
 	str=ostr.str();
@@ -60,10 +61,10 @@ void SetupDataForMajorTicks(HWND hWnd, PlotImplT *plot, int location)
 		SendDlgItemMessage(hWnd, IDC_AS_MAJORTICK_POSITION, CB_ADDSTRING, 0, (LPARAM)_TEXT("Both"));
 		break;
 	case kLangChinese:
-		SendDlgItemMessage(hWnd, IDC_AS_MAJORTICK_POSITION, CB_ADDSTRING, 0, (LPARAM)_TEXT("无"));
 		SendDlgItemMessage(hWnd, IDC_AS_MAJORTICK_POSITION, CB_ADDSTRING, 0, (LPARAM)_TEXT("内部"));
 		SendDlgItemMessage(hWnd, IDC_AS_MAJORTICK_POSITION, CB_ADDSTRING, 0, (LPARAM)_TEXT("外部"));
 		SendDlgItemMessage(hWnd, IDC_AS_MAJORTICK_POSITION, CB_ADDSTRING, 0, (LPARAM)_TEXT("双边"));
+		SendDlgItemMessage(hWnd, IDC_AS_MAJORTICK_POSITION, CB_ADDSTRING, 0, (LPARAM)_TEXT("双"));
 		break;
 	}
 	SendDlgItemMessage(hWnd, IDC_AS_MAJORTICK_POSITION, CB_SETCURSEL, (WPARAM)axis->GetTickPosition(), 0);
@@ -91,8 +92,8 @@ void SaveDataForMajorTicks(HWND hWnd, PlotImplT *plot, int location)
 	else plot->SetYTickCount(abs(_ttoi(strtmp))-1);
 	
 	check = SendDlgItemMessage(hWnd, IDC_AS_AUTO_MAJOR_TICKS, BM_GETCHECK, 0, 0);
-	if(bX)plot->SetAutoMajorTickX(check==BST_CHECKED);
-	else plot->SetAutoMajorTickY(check==BST_CHECKED);
+	if(bX)plot->SetXAutoMajorTick(check==BST_CHECKED);
+	else plot->SetYAutoMajorTick(check==BST_CHECKED);
 	
 	if(check==BST_CHECKED)
 	{
@@ -100,7 +101,7 @@ void SaveDataForMajorTicks(HWND hWnd, PlotImplT *plot, int location)
 		else plot->SetYRangeSet(false);
 	}
 	GetWindowText(GetDlgItem(hWnd, IDC_AS_MAJOR_TICK_LENGTH), strtmp, nMaxString);
-	axis->SetTickLength((int)(fabs(_tcstod(strtmp, 0))*tlScale));
+	axis->SetTickLength(float((fabs(_tcstod(strtmp, 0))*tlScale)));
 	GetWindowText(GetDlgItem(hWnd, IDC_AS_MAJOR_TICK_SIZE), strtmp, nMaxString);
 	axis->SetTickSize((int)fabs(_tcstod(strtmp, 0)));
 	SendDlgItemMessage(hWnd, IDC_AS_COLOR_MAJORTICK, WM_GETCOLOR, 0, (LPARAM)&color); 

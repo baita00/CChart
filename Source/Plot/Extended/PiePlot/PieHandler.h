@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -35,6 +35,7 @@ Declare_Namespace_CChart
 
 template<typename PlotImplT>
 class CPieHandler :	public CHandler,
+					public CHandlerInteractive<PlotImplT>,
 					public CTitleHandler<CPieHandler<PlotImplT> >,
 					public CAxesHandler<CPieHandler<PlotImplT> >,
 					public CDataHandler<CPieHandler<PlotImplT> >,
@@ -50,10 +51,9 @@ public:
 	bool		OnLButtonDblClk( HDC hDC, POINT point, UINT ctrlKey );
 	bool		OnMouseMove( HDC hDC, POINT point, UINT ctrlKey );
 	bool		OnMouseLeave( HDC hDC, POINT point, UINT ctrlKey );
+	bool		OnMouseWheel( HDC hDC, POINT point, UINT ctrlKey );
 	bool		OnContextMenu( HMENU hMenu, HDC hDC, POINT point );
 	bool		OnKeyDown(HDC hDC, UINT key);
-	
-	void		Interactive(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
 	
 public:
 	CPieHandler();
@@ -84,6 +84,10 @@ template<typename PlotImplT>
 bool	CPieHandler<PlotImplT>::OnLButtonDown( HDC hDC, POINT point, UINT ctrlKey )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	if(!this->m_bReact)return false;
+	if(!this->m_bReactLButtonDown)return false;
+
+	if(pT->IsVirtualMode())point = pT->ScaleVirtualPoint(point);
 	
 	if(pT->IsEmpty()) return false;
 	if(!PtInRect(&pT->GetLastClientRect(), point))return false;
@@ -102,9 +106,9 @@ bool	CPieHandler<PlotImplT>::OnLButtonDown( HDC hDC, POINT point, UINT ctrlKey )
 	DPtoLP( hDC, &point, 1);
 	
 	bool bContinue = true;
-	if(m_fcnPreLButtonDown)
+	if(this->m_fcnPreLButtonDown)
 	{
-		needUpdate = (*m_fcnPreLButtonDown)(pT, hDC, point, ctrlKey, m_pParaPreLButtonDown, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreLButtonDown)(pT, hDC, point, ctrlKey, this->m_pParaPreLButtonDown, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)return needUpdate;
 	}
@@ -112,7 +116,7 @@ bool	CPieHandler<PlotImplT>::OnLButtonDown( HDC hDC, POINT point, UINT ctrlKey )
 	RECT plotRect = pT->GetLastPlotRect( );
 	RECT PieTitleRect;
 	int i;
-	for(i=0; i<pT->GetPlotDataCount(); i++ )
+	for(i=0; i<pT->GetPlotDataCount(); ++i )
 	{
 		PieTitleRect = pT->GetPieTitleRect( hDC, plotRect, i );
 		if( PtInRect( &PieTitleRect, point ) )
@@ -142,7 +146,7 @@ bool	CPieHandler<PlotImplT>::OnLButtonDown( HDC hDC, POINT point, UINT ctrlKey )
 	{
 		pT->SetDragMode(true);
 		
-		pT->BeginDragging(point,  pT->CPiePlot::m_sizeOffset);
+		pT->BeginDragging(point,  pT->CPiePlot::GetOffset());
 	}
 	needUpdate = pT->CTitleHandler<CPieHandler>::LButtonDown(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CAxesHandler<CPieHandler>::LButtonDown(hDC, point, ctrlKey) || needUpdate;
@@ -150,9 +154,9 @@ bool	CPieHandler<PlotImplT>::OnLButtonDown( HDC hDC, POINT point, UINT ctrlKey )
 	needUpdate = pT->CCommentsHandler<CPieHandler>::LButtonDown(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDataHandler<CPieHandler>::LButtonDown(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDefaultHandler<CPieHandler>::LButtonDown(hDC, point, ctrlKey) || needUpdate;
-	if(m_fcnPostLButtonDown)
+	if(this->m_fcnPostLButtonDown)
 	{
-		needUpdate = (*m_fcnPostLButtonDown)(pT, hDC, point, ctrlKey, m_pParaPostLButtonDown, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostLButtonDown)(pT, hDC, point, ctrlKey, this->m_pParaPostLButtonDown, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 	
@@ -163,10 +167,14 @@ template<typename PlotImplT>
 bool	CPieHandler<PlotImplT>::OnLButtonUp( HDC hDC, POINT point, UINT ctrlKey )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	if(!this->m_bReact)return false;
+	if(!this->m_bReactLButtonUp)return false;
 	
 	SetMsgHandled(false);
 	
 	DPtoLP(hDC, &point, 1);
+
+	if(pT->IsVirtualMode())point = pT->ScaleVirtualPoint(point);
 	
 	bool	needUpdate = false;
 	if(!PtInRect(&pT->GetLastClientRect(), point))
@@ -177,9 +185,9 @@ bool	CPieHandler<PlotImplT>::OnLButtonUp( HDC hDC, POINT point, UINT ctrlKey )
 	}
 	
 	bool bContinue = true;
-	if(m_fcnPreLButtonUp)
+	if(this->m_fcnPreLButtonUp)
 	{
-		needUpdate = (*m_fcnPreLButtonUp)(pT, hDC, point, ctrlKey, m_pParaPreLButtonUp, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreLButtonUp)(pT, hDC, point, ctrlKey, this->m_pParaPreLButtonUp, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)
 		{
@@ -198,9 +206,9 @@ bool	CPieHandler<PlotImplT>::OnLButtonUp( HDC hDC, POINT point, UINT ctrlKey )
 	needUpdate = pT->CCommentsHandler<CPieHandler>::LButtonUp(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDataHandler<CPieHandler>::LButtonUp(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDefaultHandler<CPieHandler>::LButtonUp(hDC, point, ctrlKey) || needUpdate;
-	if(m_fcnPostLButtonUp)
+	if(this->m_fcnPostLButtonUp)
 	{
-		needUpdate = (*m_fcnPostLButtonUp)(pT, hDC, point, ctrlKey, m_pParaPostLButtonUp, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostLButtonUp)(pT, hDC, point, ctrlKey, this->m_pParaPostLButtonUp, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 	
@@ -213,10 +221,14 @@ template<typename PlotImplT>
 bool	CPieHandler<PlotImplT>::OnLButtonDblClk( HDC hDC, POINT point, UINT ctrlKey )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	if(!this->m_bReact)return false;
+	if(!this->m_bReactLButtonDblClk)return false;
 	
 	SetMsgHandled(false);
 	
 	DPtoLP(hDC, &point, 1);
+
+	if(pT->IsVirtualMode())point = pT->ScaleVirtualPoint(point);
 	
 	bool needUpdate = false;
 	if(!PtInRect(&pT->GetLastClientRect(), point))
@@ -227,10 +239,10 @@ bool	CPieHandler<PlotImplT>::OnLButtonDblClk( HDC hDC, POINT point, UINT ctrlKey
 		return false;
 	}
 	
-	bool bContinue = true;;
-	if(m_fcnPreLButtonDblClk)
+	bool bContinue = true; // [FIX M1]
+	if(this->m_fcnPreLButtonDblClk)
 	{
-		needUpdate = (*m_fcnPreLButtonDblClk)(pT, hDC, point, ctrlKey, m_pParaPreLButtonDblClk, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreLButtonDblClk)(pT, hDC, point, ctrlKey, this->m_pParaPreLButtonDblClk, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)
 		{
@@ -245,12 +257,12 @@ bool	CPieHandler<PlotImplT>::OnLButtonDblClk( HDC hDC, POINT point, UINT ctrlKey
 	needUpdate = pT->CLegendHandler<CPieHandler>::LButtonDblClk(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CCommentsHandler<CPieHandler>::LButtonDblClk(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDataHandler<CPieHandler>::LButtonDblClk(hDC, point, ctrlKey) || needUpdate;
-	if(false)needUpdate = DefPlotSettings(GetPlot(), hDC) || needUpdate;
+	// [FIX M2] disabled dead code: if(false)needUpdate = DefPlotSettings(GetPlot(), hDC) || needUpdate;
 	needUpdate = pT->CDefaultHandler<CPieHandler>::LButtonDblClk(hDC, point, ctrlKey) || needUpdate;
 	
-	if(m_fcnPostLButtonDblClk)
+	if(this->m_fcnPostLButtonDblClk)
 	{
-		needUpdate = (*m_fcnPostLButtonDblClk)(pT, hDC, point, ctrlKey, m_pParaPostLButtonDblClk, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostLButtonDblClk)(pT, hDC, point, ctrlKey, this->m_pParaPostLButtonDblClk, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 	
@@ -263,10 +275,14 @@ template<typename PlotImplT>
 bool	CPieHandler<PlotImplT>::OnMouseMove( HDC hDC, POINT point, UINT ctrlKey )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	if(!this->m_bReact)return false;
+	if(!this->m_bReactMouseMove)return false;
 	
 	SetMsgHandled(false);
 	
 	DPtoLP( hDC, &point,1);
+
+	if(pT->IsVirtualMode())point = pT->ScaleVirtualPoint(point);
 	
 	if(!PtInRect(&pT->GetLastClientRect(), point) || pT->IsEmpty())
 	{
@@ -275,10 +291,10 @@ bool	CPieHandler<PlotImplT>::OnMouseMove( HDC hDC, POINT point, UINT ctrlKey )
 	
 	bool needUpdate = false;
 	
-	bool bContinue = true;;
-	if(m_fcnPreMouseMove)
+	bool bContinue = true; // [FIX M1]
+	if(this->m_fcnPreMouseMove)
 	{
-		needUpdate = (*m_fcnPreMouseMove)(pT, hDC, point, ctrlKey, m_pParaPreMouseMove, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreMouseMove)(pT, hDC, point, ctrlKey, this->m_pParaPreMouseMove, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)return needUpdate;
 	}
@@ -293,7 +309,7 @@ bool	CPieHandler<PlotImplT>::OnMouseMove( HDC hDC, POINT point, UINT ctrlKey )
 	
 	if(pT->IsDragMode())
 	{
-		pT->SetDraggingPoint(point, pT->CPiePlot::m_sizeOffset);
+		pT->SetDraggingPoint(point, pT->CPiePlot::GetOffset());
 		
 		//ReleaseDC(hWnd, hDC);
 		return true;
@@ -304,9 +320,9 @@ bool	CPieHandler<PlotImplT>::OnMouseMove( HDC hDC, POINT point, UINT ctrlKey )
 	needUpdate = pT->CCommentsHandler<CPieHandler>::MouseMove(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDataHandler<CPieHandler>::MouseMove(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDefaultHandler<CPieHandler>::MouseMove(hDC, point, ctrlKey) || needUpdate;
-	if(m_fcnPostMouseMove)
+	if(this->m_fcnPostMouseMove)
 	{
-		needUpdate = (*m_fcnPostMouseMove)(pT, hDC, point, ctrlKey, m_pParaPostMouseMove, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostMouseMove)(pT, hDC, point, ctrlKey, this->m_pParaPostMouseMove, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 	
@@ -318,22 +334,70 @@ bool	CPieHandler<PlotImplT>::OnMouseLeave( HDC hDC, POINT point, UINT ctrlKey )
 {
 	PlotImplT *pT=static_cast<PlotImplT*>(this);
 
-	return false;
+	bool needUpdate = false;
+
+	bool bContinue = true; // [FIX M1]
+	if(this->m_fcnPreMouseLeave)
+	{
+		needUpdate = (*this->m_fcnPreMouseLeave)(pT, hDC, point, ctrlKey, this->m_pParaPreMouseLeave, bContinue) || needUpdate;
+		//if(bContinue)SetMsgHandled(false);
+		if(!bContinue)return needUpdate;
+	}
+
+	if(this->m_fcnPostMouseLeave)
+	{
+		needUpdate = (*this->m_fcnPostMouseLeave)(pT, hDC, point, ctrlKey, this->m_pParaPostMouseLeave, bContinue) || needUpdate;
+		if(bContinue)SetMsgHandled(false);
+	}
+
+	return needUpdate;
+}
+
+template<typename PlotImplT>
+bool	CPieHandler<PlotImplT>::OnMouseWheel( HDC hDC, POINT point, UINT ctrlKey )
+{
+	PlotImplT *pT=static_cast<PlotImplT*>(this);
+	
+	bool needUpdate = false;
+	
+	bool bContinue = true; // [FIX M1]
+	if(this->m_fcnPreMouseWheel)
+	{
+		needUpdate = (*this->m_fcnPreMouseWheel)(pT, hDC, point, ctrlKey, this->m_pParaPreMouseWheel, bContinue) || needUpdate;
+		//if(bContinue)SetMsgHandled(false);
+		if(!bContinue)return needUpdate;
+	}
+	
+	if(this->m_fcnPostMouseWheel)
+	{
+		needUpdate = (*this->m_fcnPostMouseWheel)(pT, hDC, point, ctrlKey, this->m_pParaPostMouseWheel, bContinue) || needUpdate;
+		if(bContinue)SetMsgHandled(false);
+	}
+	
+	return needUpdate;
 }
 
 template<typename PlotImplT>
 bool	CPieHandler<PlotImplT>::OnContextMenu(HMENU hMenu, HDC hDC, POINT point  )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	if(!this->m_bReact)return false;
+	if(!this->m_bReactContextMenu)return false;
+	
+	if(!this->m_bReact)return false;
+	if(!this->m_bReactContextMenu)return false;
+
+	HWND hWnd = WindowFromDC(hDC);
+	if(!hWnd)return false;
 	
 	SetMsgHandled(false);
 	
-	//HWND hWnd = WindowFromDC(hDC);
-	//if(hWnd)ScreenToClient(hWnd, &point);
-	
 	DPtoLP(hDC, &point, 1);
 	
-	if(!PtInRect(&pT->GetLastClientRect(), point))
+	POINT pt_screen=point;
+	ScreenToClient(hWnd, &pt_screen);
+	if(pT->GetFramePlot() && pT->GetFramePlot()->IsVirtualMode())pt_screen=pT->GetFramePlot()->ScaleVirtualPoint(pt_screen);
+	if(!PtInRect(&pT->GetLastClientRect(), pt_screen))
 	{
 		return false;
 	}
@@ -348,33 +412,28 @@ template<typename PlotImplT>
 bool	CPieHandler<PlotImplT>::OnKeyDown(HDC hDC, UINT key)
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	if(!this->m_bReact)return false;
+	if(!this->m_bReactKeyDown)return false;
 
 	SetMsgHandled(false);
 
 	bool needUpdate = false;
 
-	bool bContinue = true;;
-	if(m_fcnPreKeyDown)
+	bool bContinue = true; // [FIX M1]
+	if(this->m_fcnPreKeyDown)
 	{
-		needUpdate = (*m_fcnPreKeyDown)(pT, hDC, key, m_pParaPreKeyDown, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreKeyDown)(pT, hDC, key, this->m_pParaPreKeyDown, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)return needUpdate;
 	}
 	needUpdate = pT->CDefaultHandler<CPieHandler>::KeyDown(hDC, key) || needUpdate;
-	if(m_fcnPostKeyDown)
+	if(this->m_fcnPostKeyDown)
 	{
-		needUpdate = (*m_fcnPostKeyDown)(pT, hDC, key, m_pParaPostKeyDown, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostKeyDown)(pT, hDC, key, this->m_pParaPostKeyDown, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 	
 	return needUpdate;
-}
-
-template<typename PlotImplT>
-void	CPieHandler<PlotImplT>::Interactive(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
-{
-	PlotImplT *pT=static_cast<PlotImplT*>(this);
-	if(OnEvent(hWnd, message, wParam, lParam))pT->OnDraw(hWnd, pT->GetLastClientRect());
 }
 
 Declare_Namespace_End

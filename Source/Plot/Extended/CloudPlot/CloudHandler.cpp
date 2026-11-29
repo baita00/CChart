@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -128,6 +128,61 @@ int		InterpretStatusPopupItem( CContourPlotImplI *plot, HWND hWnd, int result )
 }
 
 void	InitPageParaAutoSetting(CContourPlotImplI *plot, vPagePara &vPP)
+{
+	
+}
+
+class CHeatPlotImplI;
+
+void	InitPageParaSpecial(CHeatPlotImplI *plot, vPagePara &vPP)
+{
+	
+}
+
+void	CreateOscilloPopup(CHeatPlotImplI *plot, HMENU menu)
+{
+}
+
+int		InterpretOscilloPopupItem( CHeatPlotImplI *plot, HWND hWnd, int result )
+{
+	return kPopupNoAction;
+}
+void	CreateExtraFunctionPopup(CHeatPlotImplI *plot, HMENU subMenu)
+{
+	
+}
+void	CreateTooltipPopup(CHeatPlotImplI *plot, HMENU subMenu)
+{
+	
+}
+int		InterpretExtraFunctionPopupItem( CHeatPlotImplI *plot, HWND hWnd, int result )
+{
+	return kPopupNoAction;
+}
+int		InterpretTooltipPopupItem( CHeatPlotImplI *plot, HWND hWnd, int result )
+{
+	return kPopupNoAction;
+}
+
+void	CreateDataPopup(CHeatPlotImplI *plot, HMENU menu)
+{
+	
+}
+int		InterpretDataPopupItem( CHeatPlotImplI *plot, HWND hWnd, int result )
+{
+	return kPopupNoAction;
+}
+
+void	CreateStatusPopup(CHeatPlotImplI *plot, HMENU menu)
+{
+	
+}
+int		InterpretStatusPopupItem( CHeatPlotImplI *plot, HWND hWnd, int result )
+{
+	return kPopupNoAction;
+}
+
+void	InitPageParaAutoSetting(CHeatPlotImplI *plot, vPagePara &vPP)
 {
 	
 }

@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -30,6 +30,13 @@ public:
 	CDataHandler();
 	virtual	~CDataHandler();
 
+protected:
+	// [FIX R4] per-instance highlight trackers. These were function-local statics shared
+	// across ALL CDataHandler instances, so the "last highlighted data point" state could be
+	// corrupted under multiple plots or re-entrant / multi-threaded mouse handling. As members
+	// each handler instance keeps its own state.
+	int	old_id, old_idx;
+
 public:
 	bool		LButtonDown( HDC hDC, POINT point, UINT ctrlKey );
 	bool		LButtonUp( HDC hDC, POINT point, UINT ctrlKey );
@@ -44,6 +51,7 @@ template<class HandlerT>
 CDataHandler<HandlerT>::CDataHandler()
 {
 	HandlerT* pT = static_cast<HandlerT*>(this);
+	old_id = -1; old_idx = -1;   // [FIX R4] init per-instance highlight trackers
 }
 
 template<class HandlerT>
@@ -58,6 +66,7 @@ bool	CDataHandler<HandlerT>::LButtonDown( HDC hDC, POINT point, UINT ctrlKey )
 	HandlerT* pT = static_cast<HandlerT*>(this);
 
 	if(pT->IsMsgHandled())return false;
+	if(!pT->GetPlot()->IsReactData())return false;
 
 	bool needUpdate = false;
 	
@@ -119,6 +128,7 @@ bool	CDataHandler<HandlerT>::LButtonDblClk( HDC hDC, POINT point, UINT ctrlKey )
 	HandlerT* pT = static_cast<HandlerT*>(this);
 	
 	if(pT->IsMsgHandled())return false;
+	if(!pT->GetPlot()->IsReactData())return false;
 	
 	bool needUpdate = false;
 	
@@ -142,10 +152,11 @@ bool	CDataHandler<HandlerT>::MouseMove( HDC hDC, POINT point, UINT ctrlKey )
 	HandlerT* pT = static_cast<HandlerT*>(this);
 
 	if(pT->IsMsgHandled())return false;
+	if(!pT->GetPlot()->IsReactData())return false;
 	
 	bool needUpdate = false;
 
-	static int old_id = -1, old_idx = -1;
+	// [FIX R4] old_id/old_idx are now per-instance members (see class); was a function-local static.
 	int curve_id, point_idx;
 	int region = pT->GetPlot()->RegionIdentify(hDC, point);
 	if(region == kXYRegionData)
@@ -233,13 +244,15 @@ template<class HandlerT>
 bool	CDataHandler<HandlerT>::KeyDown( HDC hDC, UINT key )
 {
 	HandlerT* pT = static_cast<HandlerT*>(this);
+
+	if(!pT->GetPlot()->IsReactData())return false;
 	
 	int nDataIndex;
 	
 	bool needUpdate = false;
 	switch(key)
 	{
-	case VK_SPACE:
+/*	case VK_SPACE:
 		pT->GetPlot()->SwitchSelection();
 		needUpdate = true;
 		break;
@@ -277,7 +290,7 @@ bool	CDataHandler<HandlerT>::KeyDown( HDC hDC, UINT key )
 				needUpdate = true;
 			}
 		}
-		break;
+		break;*/
 	case '0':
 	case '1':
 	case '2':
@@ -299,9 +312,9 @@ bool	CDataHandler<HandlerT>::KeyDown( HDC hDC, UINT key )
 	case VK_NUMPAD8:
 	case VK_NUMPAD9:
 		if(key>='0' && key<='9')
-			nDataIndex = key - '0';
+			nDataIndex = key - '0' - (pT->GetPlot()->IsKeySel0Start()?0:1);
 		else
-			nDataIndex = key - VK_NUMPAD0;
+			nDataIndex = key - VK_NUMPAD0 - (pT->GetPlot()->IsKeySel0Start()?0:1);
 		
 		if(nDataIndex>=0 && nDataIndex<pT->GetPlot()->GetPlotDataCount())
 		{

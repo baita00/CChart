@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -21,6 +21,35 @@
 #include "CanvasImpl.h"
 
 Declare_Namespace_CChart
+
+void	DrawWaterMark(HDC hDC, const RECT &plotRect, const tstring &str, int nSize, COLORREF cr, int alpha, const tstring &fontname)
+{
+	Graphics graph(hDC);
+
+	long fontsize = nSize;
+#if defined(_UNICODE) || defined(UNICODE)
+	FontFamily fontFamily(fontname.c_str());
+#else
+	FontFamily fontFamily(mymbs2wcs(fontname).c_str());
+#endif
+	Gdiplus::Font font(&fontFamily, (Gdiplus::REAL)fontsize, FontStyleItalic, UnitPixel);
+	SolidBrush solidBrush(Color(alpha, GetRValue(cr), GetGValue(cr), GetBValue(cr)));
+
+	SIZE txtSize;
+	LOGFONT logFont;
+	wstring wstr;
+#if defined(_UNICODE) || defined(UNICODE)
+	font.GetLogFontW(&graph, &logFont);
+	wstr = str;
+#else
+	font.GetLogFontA(&graph, &logFont);
+	wstr = mymbs2wcs(str);
+#endif
+	MyGetTextExtentPoint(hDC, &logFont, str, DT_LEFT, &txtSize);
+	PointF pointF((Gdiplus::REAL)(plotRect.left+Width(plotRect)/2.0-txtSize.cx/2.0), (Gdiplus::REAL)(plotRect.top+Height(plotRect)/2.0-txtSize.cy/2.0));
+
+	graph.DrawString(wstr.c_str(), (int)wstr.length(), &font, pointF, &solidBrush);
+}
 
 void	DrawRoundRect(HDC hDC, RECT destRect, COLORREF edgeColor, int edgeSize, int edgeStyle, int conorRadius)
 {

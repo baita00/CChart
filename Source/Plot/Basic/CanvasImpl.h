@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -31,21 +31,16 @@ public:
 
 public:
 	void	DrawCanvas( HDC hDC );
-
+	void	DrawBkgndInRectRgn( HDC hDC, const RECT &clipRect);
 protected:
 	void	DrawBkgnd( HDC hDC );
+	void	DrawBkgndFinal( HDC hDC );
 	void	DrawPlotEdge( HDC hDC );
 	virtual	void	DrawFrame( HDC hDC );
 };
 
 template <class PlotImplT>
 CCanvasImpl<PlotImplT>::CCanvasImpl()
-{
-	PlotImplT* pT = static_cast<PlotImplT*>(this);
-}
-
-template <class PlotImplT>
-CCanvasImpl<PlotImplT>::~CCanvasImpl()
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 
@@ -60,38 +55,62 @@ CCanvasImpl<PlotImplT>::~CCanvasImpl()
 			SetDataRegionPattern(hb);
 			DeleteObject(hb);
 		}
-		//hb = (HBITMAP)LoadImage(CGlobal::MyGetModuleHandle(), MAKEINTRESOURCE(IDB_DEFSCREEN_IMAGE), IMAGE_BITMAP, 0, 0, LR_DEFAULTCOLOR);
-		//if(hb)
-		//{
-		//	SetDefScreenImage(hb);
-		//	DeleteObject(hb);
-		//}
 	}
+}
+
+template <class PlotImplT>
+CCanvasImpl<PlotImplT>::~CCanvasImpl()
+{
+	PlotImplT* pT = static_cast<PlotImplT*>(this);
 }
 
 template <class PlotImplT>
 void	CCanvasImpl<PlotImplT>::DrawCanvas(HDC hDC)
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	
 	if(!pT->IsNothingElse())DrawBkgnd(hDC);
 	DrawPlotEdge(hDC);
 	DrawFrame(hDC);
+	
 }
+
+template <class PlotImplT>
+void	CCanvasImpl<PlotImplT>::DrawBkgndInRectRgn( HDC hDC, const RECT &clipRect )
+{
+	HRGN hRgn = CreateRectRgn(clipRect.left, clipRect.top, clipRect.right, clipRect.bottom);
+	SelectClipRgn(hDC, hRgn);
+	DrawBkgnd(hDC);
+	SelectClipRgn(hDC, NULL);
+	DeleteObject(hRgn);   // [FIX G1] 释放区域句柄，避免每次局部重绘泄漏一个 HRGN
+}
+
+void	DrawWaterMark( HDC hDC, const RECT &plotRect, const tstring &str, int nSize, COLORREF cr, int alpha, const tstring &fontname);
 
 template <class PlotImplT>
 void	CCanvasImpl<PlotImplT>::DrawBkgnd( HDC hDC )
 {
+	if( !this->m_bEraseBkgnd ) return;
+	DrawBkgndFinal(hDC);
+}
+
+template <class PlotImplT>
+void	CCanvasImpl<PlotImplT>::DrawBkgndFinal( HDC hDC )
+{
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
-	
-	// Erase the Bkgnd
-	if( !m_bEraseBkgnd ) return;
+
+	if(this->m_bSimpleBkgnd)
+	{
+		FillRct(hDC, pT->GetLastClientRect(), this->m_crBkgndColor);
+		return;
+	}
 	
 	RECT destRect = pT->GetLastClientRect();
 	RECT plotRect = pT->GetLastPlotRect();
 
 	HDC hTmpDC;
 	HBITMAP hbmPlotRect, hbmOld;
-	if(m_bEraseReservePlotRect)
+	if(this->m_bEraseReservePlotRect)
 	{
 		hTmpDC = CreateCompatibleDC(hDC);
 		hbmPlotRect = CreateCompatibleBitmap(hDC, Width(plotRect), Height(plotRect));
@@ -103,14 +122,14 @@ void	CCanvasImpl<PlotImplT>::DrawBkgnd( HDC hDC )
 	HBRUSH			hBrush;//, hBrush1;
 	
 	// Gradient Bkgnd
-	if(m_bBkgndImage)
+	if(this->m_bBkgndImage)
 	{
-		if(m_hBkgndImage)
+		if(this->m_hBkgndImage)
 		{
 			HDC	hdc = CreateCompatibleDC(hDC);
-			HBITMAP hOldBm = (HBITMAP)SelectObject(hdc, m_hBkgndImage);
+			HBITMAP hOldBm = (HBITMAP)SelectObject(hdc, this->m_hBkgndImage);
 			BITMAP bm;
-			GetObject(m_hBkgndImage, sizeof(BITMAP), &bm);
+			GetObject(this->m_hBkgndImage, sizeof(BITMAP), &bm);
 			SetStretchBltMode(hDC, HALFTONE);
 			SetBrushOrgEx(hDC, 0, 0, NULL);
 			StretchBlt(hDC, destRect.left, destRect.top, Width(destRect), Height(destRect),
@@ -120,33 +139,33 @@ void	CCanvasImpl<PlotImplT>::DrawBkgnd( HDC hDC )
 		}
 		else
 		{
-			if(m_bGradientBkgnd)
+			if(this->m_bGradientBkgnd)
 				goto EraseGradient;
 			else
 				goto EraseSolidBrush;
 		}
 	}
-	else if(m_bGradientBkgnd)
+	else if(this->m_bGradientBkgnd)
 	{
 EraseGradient:
-	GradientRect(hDC, destRect, m_nGradientType, m_crGradientColor1, m_crGradientColor2);
+	GradientRect(hDC, destRect, this->m_nGradientType, this->m_crGradientColor1, this->m_crGradientColor2);
 	}
-	else
+	else if(this->m_bBkgndFillBrush)
 	{
-		switch(m_nBkgndBrushType)
+		switch(this->m_nBkgndBrushType)
 		{
 		case kBrushSolid:
 EraseSolidBrush:
-			hBrush = CreateSolidBrush( m_crBkgndColor );
+			hBrush = CreateSolidBrush( this->m_crBkgndColor );
 			break;
 		case kBrushHatch:
-			hBrush = CreateHatchBrush( m_nBkgndHatchStyle, m_crBkgndHatchColor);
+			hBrush = CreateHatchBrush( this->m_nBkgndHatchStyle, this->m_crBkgndHatchColor);
 			break;
 		case kBrushPattern:
-			if(m_hBkgndPattern)
-				hBrush = CreatePatternBrush( m_hBkgndPattern );
+			if(this->m_hBkgndPattern)
+				hBrush = CreatePatternBrush( this->m_hBkgndPattern );
 			else
-				hBrush = CreateSolidBrush( m_crBkgndColor );
+				hBrush = CreateSolidBrush( this->m_crBkgndColor );
 			break;
 		default:
 			hBrush = (HBRUSH)GetStockObject(NULL_BRUSH);
@@ -157,42 +176,27 @@ EraseSolidBrush:
 	}
 	
 	// Set data region color
-	if(  m_bUseDataRegionBrush )
+	if(  this->m_bUseDataRegionBrush )
 	{
-		if(m_bGradientDataRegion)
+		if(this->m_bGradientDataRegion)
 		{
-			GradientRect(hDC, plotRect, m_nDataRegionGradientType, m_crDataRegionGradientColor1, m_crDataRegionGradientColor2);
-/*
-			POINT pt[4];
-			pt[0].x = plotRect.left;
-			pt[0].y = plotRect.top;
-			
-			pt[3].x = plotRect.left;
-			pt[3].y = plotRect.bottom;
-			
-			pt[2].x = plotRect.right;
-			pt[2].y = plotRect.bottom;
-
-			pt[1].x = plotRect.right;
-			pt[1].y = plotRect.top;
-			GradientSides(hDC, pt[0], pt[1], pt[2], pt[3], m_crDataRegionGradientColor1, m_crDataRegionGradientColor2, m_crDataRegionGradientColor2);
-*/
+			GradientRect(hDC, plotRect, this->m_nDataRegionGradientType, this->m_crDataRegionGradientColor1, this->m_crDataRegionGradientColor2);
 		}
 		else
 		{
-			switch(m_nDataRegionBrushType)
+			switch(this->m_nDataRegionBrushType)
 			{
 			case kBrushSolid:
-				hBrush = CreateSolidBrush( m_crDataRegionColor );
+				hBrush = CreateSolidBrush( this->m_crDataRegionColor );
 				break;
 			case kBrushHatch:
-				hBrush = CreateHatchBrush( m_nDataRegionHatchStyle, m_crDataRegionHatchColor);
+				hBrush = CreateHatchBrush( this->m_nDataRegionHatchStyle, this->m_crDataRegionHatchColor);
 				break;
 			case kBrushPattern:
-				if(m_hDataRegionPattern)
-					hBrush = CreatePatternBrush( m_hDataRegionPattern );
+				if(this->m_hDataRegionPattern)
+					hBrush = CreatePatternBrush( this->m_hDataRegionPattern );
 				else
-					hBrush = CreateSolidBrush( m_crDataRegionColor );
+					hBrush = CreateSolidBrush( this->m_crDataRegionColor );
 				break;
 			default:
 				hBrush = (HBRUSH)GetStockObject(NULL_BRUSH);
@@ -202,7 +206,9 @@ EraseSolidBrush:
 			DeleteObject(hBrush);
 		}
 	}
-	if(m_bEraseReservePlotRect)
+
+	if(pT->IsWaterMarking())DrawWaterMark(hDC, plotRect, pT->GetWaterMarkString(), (int)pT->GetWaterMarkSize(), pT->GetWaterMarkColor(), pT->GetWaterMarkAlpha(), pT->GetWaterMarkFontname());
+	if(this->m_bEraseReservePlotRect)
 	{
 		BitBlt(hDC, plotRect.left, plotRect.top, Width(plotRect), Height(plotRect), hTmpDC, 0, 0, SRCCOPY);
 		SelectObject(hTmpDC, hbmOld);
@@ -218,35 +224,35 @@ void	CCanvasImpl<PlotImplT>::DrawPlotEdge( HDC hDC )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 
-	if( !m_bEdgeShow )return;
+	if( !this->m_bEdgeShow )return;
 
 	RECT destRect = pT->GetLastClientRect();
 	
-	if(m_bEdgeBelowTitle)
+	if(this->m_bEdgeBelowTitle)
 	{
 		destRect.top = pT->GetTitleRect(hDC).bottom;
 	}
 	
-	if(m_bEdgeButton)
+	if(this->m_bEdgeButton)
 	{		
-		DrawEdge(hDC, &destRect, m_nEdgeType, m_nEdgeFlag);
+		DrawEdge(hDC, &destRect, this->m_nEdgeType, this->m_nEdgeFlag);
 		return;
 	}
 	
-	if( m_nEdgeSize <= 0 )return;
+	if( this->m_nEdgeSize <= 0 )return;
 	
-	COLORREF edgecolor = pT->ChooseLineColor(m_crEdgeColor, pT->IsPlotLighted(), pT->IsPlotSelected());
-	int edgesize = pT->ChooseLineWidth(m_nEdgeSize, pT->IsPlotLighted(), pT->IsPlotSelected());
+	COLORREF edgecolor = pT->ChooseLineColor(this->m_crEdgeColor, pT->IsPlotLighted(), pT->IsPlotSelected());
+	int edgesize = pT->ChooseLineWidth(this->m_nEdgeSize, pT->IsPlotLighted(), pT->IsPlotSelected(), pT->IsLSLineExpand());
 	
 	HPEN	hPen,hOldPen;
 	HBRUSH hBrush,hOldBrush;
-	hPen = CreatePen( m_nEdgeStyle, edgesize, edgecolor );
+	hPen = CreatePen( this->m_nEdgeStyle, edgesize, edgecolor );
 	hBrush=(HBRUSH)GetStockObject(NULL_BRUSH);
 	
 	hOldPen = (HPEN)SelectObject(hDC, hPen);
 	hOldBrush = (HBRUSH)SelectObject(hDC,hBrush);
 	
-	if(!m_bRoundEdgeConor)
+	if(!this->m_bRoundEdgeConor)
 	{
 		Rectangle(hDC,destRect.left,destRect.top,destRect.right,destRect.bottom);
 	}
@@ -268,21 +274,31 @@ void	CCanvasImpl<PlotImplT>::DrawFrame( HDC hDC )
 
 	RECT plotRect = pT->GetLastPlotRect();
 
-	if( !m_bBorderShow || m_nBorderSize <= 0 )return;
-	if(m_bLightDataRegion && pT->GetLightLineSize() <= 0)return;
+	if( !this->m_bBorderShow || this->m_nBorderSize <= 0 )return;
+	if(this->m_bLightDataRegion && pT->GetLightLineSize() <= 0)return;
 	
-	COLORREF bordercolor = m_bLightDataRegion?pT->GetLightColor():m_crBorderColor;
-	int bordersize = m_bLightDataRegion?pT->GetLightLineSize():m_nBorderSize;
+	COLORREF bordercolor = this->m_bLightDataRegion?pT->GetLightColor():this->m_crBorderColor;
+	int bordersize = this->m_nBorderSize;
 	
 	HPEN	hPen,hOldPen;
 	HBRUSH hBrush,hOldBrush;
-	hPen = CreatePen( m_nBorderStyle, bordersize, bordercolor );
+	hPen = CreatePen( this->m_nBorderStyle, bordersize, bordercolor );
 	hBrush=(HBRUSH)GetStockObject(NULL_BRUSH);
 	
 	hOldPen = (HPEN)SelectObject(hDC, hPen);
 	hOldBrush = (HBRUSH)SelectObject(hDC,hBrush);
 	
-	Rectangle(hDC,plotRect.left,plotRect.top,plotRect.right,plotRect.bottom);
+	if(this->m_bDataRegionButton)
+	{
+		plotRect.bottom+=2;
+		plotRect.right+=2;
+		DrawEdge(hDC, &plotRect, this->m_nDataRegionEdgeType, this->m_nDataRegionEdgeFlag);
+	}
+	else
+	{
+		Rectangle(hDC,plotRect.left,plotRect.top,plotRect.right+1,plotRect.bottom+1);
+	}
+	
 	
 	SelectObject(hDC, hOldBrush);
 	DeleteObject(hBrush);

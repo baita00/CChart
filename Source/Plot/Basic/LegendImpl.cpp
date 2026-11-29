@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -22,7 +22,7 @@
 
 Declare_Namespace_CChart
 
-void	MyDrawLegendLine(HDC hDC, RECT rt, COLORREF lineCr, int lineSize, int lineStyle, int nMarginSizeXInner, int nRealLineLength)
+void	MyDrawLegendLine(HDC hDC, RECT rt, COLORREF lineCr, int lineSize, int lineStyle, int nMarginSizeXInner, int nRealLineLength, int boxH)
 {
 	Graphics graph(hDC);
 	graph.SetSmoothingMode(SmoothingModeHighQuality);
@@ -32,9 +32,9 @@ void	MyDrawLegendLine(HDC hDC, RECT rt, COLORREF lineCr, int lineSize, int lineS
 	pen.SetDashStyle((enum Gdiplus::DashStyle)lineStyle);
 	
 	Point pt1, pt2;
-	pt1.X = rt.left+nMarginSizeXInner;
+	pt1.X = rt.left+nMarginSizeXInner+boxH;
 	pt1.Y = (rt.bottom + rt.top)/2;
-	pt2.X = rt.left+nMarginSizeXInner+nRealLineLength;
+	pt2.X = rt.left+nMarginSizeXInner+boxH+nRealLineLength;
 	pt2.Y = (rt.bottom + rt.top)/2;
 	
 	graph.DrawLine(&pen, pt1, pt2);

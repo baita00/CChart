@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -35,10 +35,11 @@ Declare_Namespace_CChart
 
 template<class PlotImplT>
 class	CPlotLayerHandler :	public CHandler,
-								public CTitleHandler<CPlotLayerHandler<PlotImplT> >,
-								public CAxesHandler<CPlotLayerHandler<PlotImplT> >,
-								public CDataHandler<CPlotLayerHandler<PlotImplT> >,
-								public CDefaultHandler<CPlotLayerHandler<PlotImplT> >
+							public CHandlerInteractive<PlotImplT>,
+							public CTitleHandler<CPlotLayerHandler<PlotImplT> >,
+							public CAxesHandler<CPlotLayerHandler<PlotImplT> >,
+							public CDataHandler<CPlotLayerHandler<PlotImplT> >,
+							public CDefaultHandler<CPlotLayerHandler<PlotImplT> >
 {
 public:
 	CPlotLayerHandler();
@@ -52,10 +53,9 @@ public:
 	virtual bool		OnLButtonDblClk( HDC hDC, POINT point, UINT ctrlKey );
 	virtual bool		OnMouseMove( HDC hDC, POINT point, UINT ctrlKey );
 	virtual bool		OnMouseLeave( HDC hDC, POINT point, UINT ctrlKey );
+	virtual bool		OnMouseWheel( HDC hDC, POINT point, UINT ctrlKey );
 	virtual bool		OnContextMenu( HMENU hMenu, HDC hDC, POINT point );
 	virtual bool		OnKeyDown( HDC hDC, UINT key );
-
-	virtual	void		Interactive(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
 };
 
 template<class PlotImplT>
@@ -63,8 +63,8 @@ CPlotLayerHandler<PlotImplT>::CPlotLayerHandler()
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 
-	m_nOldRegionLBD = -1;
-	m_nOldRegionMM = -1;
+	this->m_nOldRegionLBD = -1;
+	this->m_nOldRegionMM = -1;
 }
 
 template<class PlotImplT>
@@ -102,9 +102,9 @@ bool	CPlotLayerHandler<PlotImplT>::OnLButtonDown( HDC hDC, POINT point, UINT ctr
 	DPtoLP( hDC, &point, 1);
 
 	bool bContinue = true;
-	if(m_fcnPreLButtonDown)
+	if(this->m_fcnPreLButtonDown)
 	{
-		needUpdate = (*m_fcnPreLButtonDown)(pT, hDC, point, ctrlKey, m_pParaPreLButtonDown, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreLButtonDown)(pT, hDC, point, ctrlKey, this->m_pParaPreLButtonDown, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)return needUpdate;
 	}
@@ -113,9 +113,9 @@ bool	CPlotLayerHandler<PlotImplT>::OnLButtonDown( HDC hDC, POINT point, UINT ctr
 	needUpdate = pT->CAxesHandler<CPlotLayerHandler>::LButtonDown(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDataHandler<CPlotLayerHandler>::LButtonDown(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDefaultHandler<CPlotLayerHandler>::LButtonDown(hDC, point, ctrlKey) || needUpdate;
-	if(m_fcnPostLButtonDown)
+	if(this->m_fcnPostLButtonDown)
 	{
-		needUpdate = (*m_fcnPostLButtonDown)(pT, hDC, point, ctrlKey, m_pParaPostLButtonDown, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostLButtonDown)(pT, hDC, point, ctrlKey, this->m_pParaPostLButtonDown, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 
@@ -140,9 +140,9 @@ bool	CPlotLayerHandler<PlotImplT>::OnLButtonUp( HDC hDC, POINT point, UINT ctrlK
 	}
 
 	bool bContinue = true;
-	if(m_fcnPreLButtonUp)
+	if(this->m_fcnPreLButtonUp)
 	{
-		needUpdate = (*m_fcnPreLButtonUp)(pT, hDC, point, ctrlKey, m_pParaPreLButtonUp, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreLButtonUp)(pT, hDC, point, ctrlKey, this->m_pParaPreLButtonUp, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)
 		{
@@ -155,9 +155,9 @@ bool	CPlotLayerHandler<PlotImplT>::OnLButtonUp( HDC hDC, POINT point, UINT ctrlK
 	needUpdate = pT->CAxesHandler<CPlotLayerHandler>::LButtonUp(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDataHandler<CPlotLayerHandler>::LButtonUp(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDefaultHandler<CPlotLayerHandler>::LButtonUp(hDC, point, ctrlKey) || needUpdate;
-	if(m_fcnPostLButtonUp)
+	if(this->m_fcnPostLButtonUp)
 	{
-		needUpdate = (*m_fcnPostLButtonUp)(pT, hDC, point, ctrlKey, m_pParaPostLButtonUp, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostLButtonUp)(pT, hDC, point, ctrlKey, this->m_pParaPostLButtonUp, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 
@@ -185,9 +185,9 @@ bool	CPlotLayerHandler<PlotImplT>::OnLButtonDblClk( HDC hDC, POINT point, UINT c
 	}
 
 	bool bContinue = true;;
-	if(m_fcnPreLButtonDblClk)
+	if(this->m_fcnPreLButtonDblClk)
 	{
-		needUpdate = (*m_fcnPreLButtonDblClk)(pT, hDC, point, ctrlKey, m_pParaPreLButtonDblClk, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreLButtonDblClk)(pT, hDC, point, ctrlKey, this->m_pParaPreLButtonDblClk, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)
 		{
@@ -200,9 +200,9 @@ bool	CPlotLayerHandler<PlotImplT>::OnLButtonDblClk( HDC hDC, POINT point, UINT c
 	needUpdate = pT->CAxesHandler<CPlotLayerHandler>::LButtonDblClk(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDataHandler<CPlotLayerHandler>::LButtonDblClk(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDefaultHandler<CPlotLayerHandler>::LButtonDblClk(hDC, point, ctrlKey) || needUpdate;
-	if(m_fcnPostLButtonDblClk)
+	if(this->m_fcnPostLButtonDblClk)
 	{
-		needUpdate = (*m_fcnPostLButtonDblClk)(pT, hDC, point, ctrlKey, m_pParaPostLButtonDblClk, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostLButtonDblClk)(pT, hDC, point, ctrlKey, this->m_pParaPostLButtonDblClk, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 
@@ -228,9 +228,9 @@ bool	CPlotLayerHandler<PlotImplT>::OnMouseMove( HDC hDC, POINT point, UINT ctrlK
 	bool needUpdate = false;
 
 	bool bContinue = true;;
-	if(m_fcnPreMouseMove)
+	if(this->m_fcnPreMouseMove)
 	{
-		needUpdate = (*m_fcnPreMouseMove)(pT, hDC, point, ctrlKey, m_pParaPreMouseMove, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreMouseMove)(pT, hDC, point, ctrlKey, this->m_pParaPreMouseMove, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)return needUpdate;
 	}
@@ -238,9 +238,9 @@ bool	CPlotLayerHandler<PlotImplT>::OnMouseMove( HDC hDC, POINT point, UINT ctrlK
 	needUpdate = pT->CAxesHandler<CPlotLayerHandler>::MouseMove(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDataHandler<CPlotLayerHandler>::MouseMove(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDefaultHandler<CPlotLayerHandler>::MouseMove(hDC, point, ctrlKey) || needUpdate;
-	if(m_fcnPostMouseMove)
+	if(this->m_fcnPostMouseMove)
 	{
-		needUpdate = (*m_fcnPostMouseMove)(pT, hDC, point, ctrlKey, m_pParaPostMouseMove, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostMouseMove)(pT, hDC, point, ctrlKey, this->m_pParaPostMouseMove, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 
@@ -254,6 +254,42 @@ bool	CPlotLayerHandler<PlotImplT>::OnMouseLeave( HDC hDC, POINT point, UINT ctrl
 
 	bool needUpdate = false;
 
+	bool bContinue = true;;
+	if(this->m_fcnPreMouseLeave)
+	{
+		needUpdate = (*this->m_fcnPreMouseLeave)(pT, hDC, point, ctrlKey, this->m_pParaPreMouseLeave, bContinue) || needUpdate;
+		//if(bContinue)SetMsgHandled(false);
+		if(!bContinue)return needUpdate;
+	}
+	if(this->m_fcnPostMouseLeave)
+	{
+		needUpdate = (*this->m_fcnPostMouseLeave)(pT, hDC, point, ctrlKey, this->m_pParaPostMouseLeave, bContinue) || needUpdate;
+		if(bContinue)SetMsgHandled(false);
+	}
+
+	return needUpdate;
+}
+
+template<class PlotImplT>
+bool	CPlotLayerHandler<PlotImplT>::OnMouseWheel( HDC hDC, POINT point, UINT ctrlKey )
+{
+	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	
+	bool needUpdate = false;
+
+	bool bContinue = true;;
+	if(this->m_fcnPreMouseWheel)
+	{
+		needUpdate = (*this->m_fcnPreMouseWheel)(pT, hDC, point, ctrlKey, this->m_pParaPreMouseWheel, bContinue) || needUpdate;
+		//if(bContinue)SetMsgHandled(false);
+		if(!bContinue)return needUpdate;
+	}
+	if(this->m_fcnPostMouseWheel)
+	{
+		needUpdate = (*this->m_fcnPostMouseWheel)(pT, hDC, point, ctrlKey, this->m_pParaPostMouseWheel, bContinue) || needUpdate;
+		if(bContinue)SetMsgHandled(false);
+	}
+	
 	return needUpdate;
 }
 
@@ -290,28 +326,21 @@ bool	CPlotLayerHandler<PlotImplT>::OnKeyDown( HDC hDC, UINT key )
 	bool needUpdate = false;
 
 	bool bContinue = true;;
-	if(m_fcnPreKeyDown)
+	if(this->m_fcnPreKeyDown)
 	{
-		needUpdate = (*m_fcnPreKeyDown)(pT, hDC, key, m_pParaPreKeyDown, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreKeyDown)(pT, hDC, key, this->m_pParaPreKeyDown, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)return needUpdate;
 	}
 	needUpdate = pT->CDataHandler<CPlotLayerHandler>::KeyDown(hDC, key) || needUpdate;
 	needUpdate = pT->CDefaultHandler<CPlotLayerHandler>::KeyDown(hDC, key) || needUpdate;
-	if(m_fcnPostKeyDown)
+	if(this->m_fcnPostKeyDown)
 	{
-		needUpdate = (*m_fcnPostKeyDown)(pT, hDC, key, m_pParaPostKeyDown, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostKeyDown)(pT, hDC, key, this->m_pParaPostKeyDown, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 	
 	return needUpdate;
-}
-
-template <class PlotImplT>
-void	CPlotLayerHandler<PlotImplT>::Interactive(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
-{
-	PlotImplT *pT=static_cast<PlotImplT*>(this);
-	if(OnEvent(hWnd, message, wParam, lParam))pT->OnDraw(hWnd, pT->GetLastClientRect());
 }
 
 Declare_Namespace_End

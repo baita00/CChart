@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -27,11 +27,10 @@ Declare_Namespace_CChart
 template<class PlotImplT>
 void	SetupDataForRange(HWND hWnd, PlotImplT *plot)
 {
-	//if(plot->IsNoDataPlot())return;
-
 	double xRange[2],yRange[2];
 	tostringstream ostr;
 	tstring str;
+	tstring fmt = _TEXT("%Y-%m-%d %H:%M:%S");
 	plot->GetLastPlotRange(xRange, yRange);
 
 	if(plot->IsXTime())
@@ -45,7 +44,10 @@ void	SetupDataForRange(HWND hWnd, PlotImplT *plot)
 	
 	ostr.str(_TEXT(""));
 	if(!plot->IsXLogarithm())
-		ostr<<xRange[1];
+	{
+		if(!plot->IsXTime())ostr<<xRange[1];
+		else ostr<<MyTime2Str((time_t)xRange[1], fmt);
+	}
 	else
 		ostr<<pow(10.0, xRange[1]);
 	str=ostr.str();
@@ -53,7 +55,10 @@ void	SetupDataForRange(HWND hWnd, PlotImplT *plot)
 	
 	ostr.str(_TEXT(""));
 	if(!plot->IsXLogarithm())
-		ostr<<xRange[0];
+	{
+		if(!plot->IsXTime())ostr<<xRange[0];
+		else ostr<<MyTime2Str((time_t)xRange[0], fmt);
+	}
 	else
 		ostr<<pow(10.0, xRange[0]);
 	str=ostr.str();
@@ -61,7 +66,10 @@ void	SetupDataForRange(HWND hWnd, PlotImplT *plot)
 	
 	ostr.str(_TEXT(""));
 	if(!plot->IsYLogarithm())
-		ostr<<yRange[1];
+	{
+		if(!plot->IsYTime())ostr<<yRange[1];
+		else ostr<<MyTime2Str((time_t)yRange[1], fmt);
+	}
 	else
 		ostr<<pow(10.0, yRange[1]);
 	str=ostr.str();
@@ -69,7 +77,10 @@ void	SetupDataForRange(HWND hWnd, PlotImplT *plot)
 	
 	ostr.str(_TEXT(""));
 	if(!plot->IsYLogarithm())
-		ostr<<yRange[0];
+	{
+		if(!plot->IsYTime())ostr<<yRange[0];
+		else ostr<<MyTime2Str((time_t)yRange[0], fmt);
+	}
 	else
 		ostr<<pow(10.0, yRange[0]);
 	str=ostr.str();
@@ -77,31 +88,30 @@ void	SetupDataForRange(HWND hWnd, PlotImplT *plot)
 	SendDlgItemMessage(hWnd, IDC_PS_AUTO_XRANGE, BM_SETCHECK, plot->IsXAutoRange(), 0);
 	SendDlgItemMessage(hWnd, IDC_PS_AUTO_YRANGE, BM_SETCHECK, plot->IsYAutoRange(), 0);
 
-	SendDlgItemMessage(hWnd, IDC_PS_CHECK_XRANGEEXACT, BM_SETCHECK, plot->IsExactXRange(), 0);
-	SendDlgItemMessage(hWnd, IDC_PS_CHECK_YRANGEEXACT, BM_SETCHECK, plot->IsExactYRange(), 0);
+	SendDlgItemMessage(hWnd, IDC_PS_CHECK_XRANGEEXACT, BM_SETCHECK, plot->IsXExactRange(), 0);
+	SendDlgItemMessage(hWnd, IDC_PS_CHECK_YRANGEEXACT, BM_SETCHECK, plot->IsYExactRange(), 0);
 
-	SendDlgItemMessage(hWnd, IDC_PS_CHECK_XRANGEOPTEXACT, BM_SETCHECK, plot->IsOptimalExactXRange(), 0);
-	SendDlgItemMessage(hWnd, IDC_PS_CHECK_YRANGEOPTEXACT, BM_SETCHECK, plot->IsOptimalExactYRange(), 0);
+	SendDlgItemMessage(hWnd, IDC_PS_CHECK_XRANGEOPTEXACT, BM_SETCHECK, plot->IsXOptimalExactRange(), 0);
+	SendDlgItemMessage(hWnd, IDC_PS_CHECK_YRANGEOPTEXACT, BM_SETCHECK, plot->IsYOptimalExactRange(), 0);
 
-	SendDlgItemMessage(hWnd, IDC_PS_CHECK_XRANGEOPTZEROREPAIR, BM_SETCHECK, plot->IsOptimalXZeroRepair(), 0);
-	SendDlgItemMessage(hWnd, IDC_PS_CHECK_YRANGEOPTZEROREPAIR, BM_SETCHECK, plot->IsOptimalYZeroRepair(), 0);
+	SendDlgItemMessage(hWnd, IDC_PS_CHECK_XRANGEOPTZEROREPAIR, BM_SETCHECK, plot->IsXOptimalZeroRepair(), 0);
+	SendDlgItemMessage(hWnd, IDC_PS_CHECK_YRANGEOPTZEROREPAIR, BM_SETCHECK, plot->IsYOptimalZeroRepair(), 0);
 
-	SendDlgItemMessage(hWnd, IDC_PS_CHECK_XRANGEOPTSYMREPAIR, BM_SETCHECK, plot->IsOptimalXSymetryRepair(), 0);
-	SendDlgItemMessage(hWnd, IDC_PS_CHECK_YRANGEOPTSYMREPAIR, BM_SETCHECK, plot->IsOptimalYSymetryRepair(), 0);
+	SendDlgItemMessage(hWnd, IDC_PS_CHECK_XRANGEOPTSYMREPAIR, BM_SETCHECK, plot->IsXOptimalSymetryRepair(), 0);
+	SendDlgItemMessage(hWnd, IDC_PS_CHECK_YRANGEOPTSYMREPAIR, BM_SETCHECK, plot->IsYOptimalSymetryRepair(), 0);
 
-	SendDlgItemMessage(hWnd, IDC_PS_CHECK_XLRANGEOPTEXTEND, BM_SETCHECK, plot->IsOptimalXlExtend(), 0);
-	SendDlgItemMessage(hWnd, IDC_PS_CHECK_YLRANGEOPTEXTEND, BM_SETCHECK, plot->IsOptimalYlExtend(), 0);
-	SendDlgItemMessage(hWnd, IDC_PS_CHECK_XURANGEOPTEXTEND, BM_SETCHECK, plot->IsOptimalXuExtend(), 0);
-	SendDlgItemMessage(hWnd, IDC_PS_CHECK_YURANGEOPTEXTEND, BM_SETCHECK, plot->IsOptimalYuExtend(), 0);
+	SendDlgItemMessage(hWnd, IDC_PS_CHECK_XLRANGEOPTEXTEND, BM_SETCHECK, plot->IsXOptimalLExtend(), 0);
+	SendDlgItemMessage(hWnd, IDC_PS_CHECK_YLRANGEOPTEXTEND, BM_SETCHECK, plot->IsYOptimalLExtend(), 0);
+	SendDlgItemMessage(hWnd, IDC_PS_CHECK_XURANGEOPTEXTEND, BM_SETCHECK, plot->IsXOptimalUExtend(), 0);
+	SendDlgItemMessage(hWnd, IDC_PS_CHECK_YURANGEOPTEXTEND, BM_SETCHECK, plot->IsYOptimalUExtend(), 0);
 }
 
 template<class PlotImplT>
 void	SaveDataForRange(HWND hWnd, PlotImplT *plot)
 {
-	//if(plot->IsNoDataPlot())return;
-
 	double xRange[2], yRange[2];
 	TCHAR strtmp[nMaxString];
+	tstring fmt = _TEXT("%Y-%m-%d %H:%M:%S");
 #ifndef _WIN64
 	int			check;
 #else
@@ -109,9 +119,11 @@ void	SaveDataForRange(HWND hWnd, PlotImplT *plot)
 #endif
 	
 	GetWindowText(GetDlgItem(hWnd, IDC_PS_XRANGE_LOW), strtmp, nMaxString);
-	xRange[0]=_tcstod(strtmp, 0);
+	if(!plot->IsXTime())xRange[0]=_tcstod(strtmp, 0);
+	else xRange[0]=(double)MyStr2Time(strtmp, fmt);
 	GetWindowText(GetDlgItem(hWnd, IDC_PS_XRANGE_HIGH), strtmp, nMaxString);
-	xRange[1]=_tcstod(strtmp, 0);
+	if(!plot->IsXTime())xRange[1]=_tcstod(strtmp, 0);
+	else xRange[1]=(double)MyStr2Time(strtmp, fmt);
 	if(plot->IsXTime())MoveRange(xRange, (double)plot->GetXStartTime());
 	
 	check = SendDlgItemMessage(hWnd, IDC_PS_AUTO_XRANGE, BM_GETCHECK, 0, 0);
@@ -122,9 +134,11 @@ void	SaveDataForRange(HWND hWnd, PlotImplT *plot)
 	}
 	else if(check==BST_UNCHECKED)
 	{
+		// [FIX CM2] log10(0)/log10(-x) used to become -INF/NaN in the plot range.
 		if(!plot->IsXLogarithm())
 			plot->SetXRange(xRange[0], xRange[1]);
-		else
+		else if(xRange[0] > 0.0 && xRange[1] > 0.0 && xRange[0] <= xRange[1]
+			&& xRange[0] < 1.0e300 && xRange[1] < 1.0e300)
 			plot->SetXRange(log10(xRange[0]), log10(xRange[1]));
 
 		plot->SetXAutoRange(false);
@@ -132,9 +146,11 @@ void	SaveDataForRange(HWND hWnd, PlotImplT *plot)
 	}
 	
 	GetWindowText(GetDlgItem(hWnd, IDC_PS_YRANGE_LOW), strtmp, nMaxString);
-	yRange[0]=_tcstod(strtmp, 0);
+	if(!plot->IsYTime())yRange[0]=_tcstod(strtmp, 0);
+	else yRange[0]=(double)MyStr2Time(strtmp, fmt);
 	GetWindowText(GetDlgItem(hWnd, IDC_PS_YRANGE_HIGH), strtmp, nMaxString);
-	yRange[1]=_tcstod(strtmp, 0);
+	if(!plot->IsYTime())yRange[1]=_tcstod(strtmp, 0);
+	else yRange[1]=(double)MyStr2Time(strtmp, fmt);
 	if(plot->IsYTime())MoveRange(yRange, (double)plot->GetYStartTime());
 
 	check = SendDlgItemMessage(hWnd, IDC_PS_AUTO_YRANGE, BM_GETCHECK, 0, 0);
@@ -145,9 +161,11 @@ void	SaveDataForRange(HWND hWnd, PlotImplT *plot)
 	}
 	else if(check==BST_UNCHECKED)
 	{
+		// [FIX CM2] log10(0)/log10(-x) used to become -INF/NaN in the plot range.
 		if(!plot->IsYLogarithm())
 			plot->SetYRange(yRange[0], yRange[1]);
-		else
+		else if(yRange[0] > 0.0 && yRange[1] > 0.0 && yRange[0] <= yRange[1]
+			&& yRange[0] < 1.0e300 && yRange[1] < 1.0e300)
 			plot->SetYRange(log10(yRange[0]), log10(yRange[1]));
 
 		plot->SetYAutoRange(false);
@@ -155,32 +173,32 @@ void	SaveDataForRange(HWND hWnd, PlotImplT *plot)
 	}
 
 	check = SendDlgItemMessage(hWnd, IDC_PS_CHECK_XRANGEEXACT, BM_GETCHECK, 0, 0);
-	plot->SetExactXRange(check==BST_CHECKED);
+	plot->SetXExactRange(check==BST_CHECKED);
 	check = SendDlgItemMessage(hWnd, IDC_PS_CHECK_YRANGEEXACT, BM_GETCHECK, 0, 0);
-	plot->SetExactYRange(check==BST_CHECKED);
+	plot->SetYExactRange(check==BST_CHECKED);
 	check = SendDlgItemMessage(hWnd, IDC_PS_CHECK_XRANGEOPTEXACT, BM_GETCHECK, 0, 0);
-	plot->SetOptimalExactXRange(check==BST_CHECKED);
+	plot->SetXOptimalExactRange(check==BST_CHECKED);
 	check = SendDlgItemMessage(hWnd, IDC_PS_CHECK_YRANGEOPTEXACT, BM_GETCHECK, 0, 0);
-	plot->SetOptimalExactYRange(check==BST_CHECKED);
+	plot->SetYOptimalExactRange(check==BST_CHECKED);
 
 	check = SendDlgItemMessage(hWnd, IDC_PS_CHECK_XRANGEOPTZEROREPAIR, BM_GETCHECK, 0, 0);
-	plot->SetOptimalXZeroRepair(check==BST_CHECKED);
+	plot->SetXOptimalZeroRepair(check==BST_CHECKED);
 	check = SendDlgItemMessage(hWnd, IDC_PS_CHECK_YRANGEOPTZEROREPAIR, BM_GETCHECK, 0, 0);
-	plot->SetOptimalYZeroRepair(check==BST_CHECKED);
+	plot->SetYOptimalZeroRepair(check==BST_CHECKED);
 
 	check = SendDlgItemMessage(hWnd, IDC_PS_CHECK_XRANGEOPTSYMREPAIR, BM_GETCHECK, 0, 0);
-	plot->SetOptimalXSymetryRepair(check==BST_CHECKED);
+	plot->SetXOptimalSymetryRepair(check==BST_CHECKED);
 	check = SendDlgItemMessage(hWnd, IDC_PS_CHECK_YRANGEOPTSYMREPAIR, BM_GETCHECK, 0, 0);
-	plot->SetOptimalYSymetryRepair(check==BST_CHECKED);
+	plot->SetYOptimalSymetryRepair(check==BST_CHECKED);
 
 	check = SendDlgItemMessage(hWnd, IDC_PS_CHECK_XLRANGEOPTEXTEND, BM_GETCHECK, 0, 0);
-	plot->SetOptimalXlExtend(check==BST_CHECKED);
+	plot->SetXOptimalLExtend(check==BST_CHECKED);
 	check = SendDlgItemMessage(hWnd, IDC_PS_CHECK_YLRANGEOPTEXTEND, BM_GETCHECK, 0, 0);
-	plot->SetOptimalYlExtend(check==BST_CHECKED);
+	plot->SetYOptimalLExtend(check==BST_CHECKED);
 	check = SendDlgItemMessage(hWnd, IDC_PS_CHECK_XURANGEOPTEXTEND, BM_GETCHECK, 0, 0);
-	plot->SetOptimalXuExtend(check==BST_CHECKED);
+	plot->SetXOptimalUExtend(check==BST_CHECKED);
 	check = SendDlgItemMessage(hWnd, IDC_PS_CHECK_YURANGEOPTEXTEND, BM_GETCHECK, 0, 0);
-	plot->SetOptimalYuExtend(check==BST_CHECKED);
+	plot->SetYOptimalUExtend(check==BST_CHECKED);
 }
 
 template<class PlotImplT>

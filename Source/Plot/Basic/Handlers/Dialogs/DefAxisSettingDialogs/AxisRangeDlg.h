@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -23,12 +23,14 @@
 #include "../ColorControl.h"
 
 Declare_Namespace_CChart
+template<class PlotImplT> struct AxisSettingParam;
 
 template<class PlotImplT>
 void SetupDataForRange(HWND hWnd, PlotImplT *plot, int location)
 {
 	CAxisImpl *axis = plot->GetAxisByLocation(location);
-	
+
+	tstring fmt = _TEXT("%Y-%m-%d %H:%M:%S");
 	tostringstream ostr;
 	tstring str;
 
@@ -51,7 +53,8 @@ void SetupDataForRange(HWND hWnd, PlotImplT *plot, int location)
 	//		ostr<<pow(10.0, axis->GetLowerRange());
 	if(!(bX?plot->IsXLogarithm():plot->IsYLogarithm()))
 	{
-		ostr<<range[0];
+		if(!axis->IsTime())ostr<<range[0];
+		else ostr<<MyTime2Str((time_t)range[0], fmt);
 	}
 	else
 	{
@@ -67,7 +70,8 @@ void SetupDataForRange(HWND hWnd, PlotImplT *plot, int location)
 	//		ostr<<pow(10.0, axis->GetUpperRange());
 	if(!(bX?plot->IsXLogarithm():plot->IsYLogarithm()))
 	{
-		ostr<<range[1];
+		if(!axis->IsTime())ostr<<range[1];
+		else ostr<<MyTime2Str((time_t)range[1], fmt);
 	}
 	else
 	{
@@ -85,6 +89,7 @@ template<class PlotImplT>
 void SaveDataForRange(HWND hWnd, PlotImplT *plot, int location)
 {
 	// local varibles
+	tstring fmt = _TEXT("%Y-%m-%d %H:%M:%S");
 	TCHAR	strtmp[nMaxString];
 	CAxisImpl	*axis = plot->GetAxisByLocation(location);
 	
@@ -101,9 +106,11 @@ void SaveDataForRange(HWND hWnd, PlotImplT *plot, int location)
 	// Deal with the range
 	GetWindowText(GetDlgItem(hWnd, IDC_AS_XRANGE_LOW), strtmp, nMaxString);
 	//xRange[0]=atof(strtmp);
-	range[0] = _tcstod(strtmp, 0);
+	if(!axis->IsTime())range[0] = _tcstod(strtmp, 0);
+	else range[0] = (double)MyStr2Time(strtmp, fmt);
 	GetWindowText(GetDlgItem(hWnd, IDC_AS_XRANGE_HIGH), strtmp, nMaxString);
-	range[1] = _tcstod(strtmp, 0);
+	if(!axis->IsTime())range[1] = _tcstod(strtmp, 0);
+	else range[1] = (double)MyStr2Time(strtmp, fmt);
 	check = SendDlgItemMessage(hWnd, IDC_AS_AUTO_XRANGE, BM_GETCHECK, 0, 0);
 
 	if(axis->IsTime())
@@ -111,20 +118,29 @@ void SaveDataForRange(HWND hWnd, PlotImplT *plot, int location)
 		MoveRange(range, bX?(double)plot->GetXStartTime():(double)plot->GetYStartTime());
 	}
 	
+	// [FIX CM2] A log axis needs strictly positive, finite, ordered bounds.
+	// Typing 0 / a negative number / a reversed pair used to inject -INF
+	// or NaN; keep the previous range in that case.
+	bool bRangeValid = true;
 	if(bX?plot->IsXLogarithm():plot->IsYLogarithm())
 	{
-		range[0] = log10(range[0]);
-		range[1] = log10(range[1]);
+		if(range[0] > 0.0 && range[1] > 0.0 && range[0] <= range[1]
+			&& range[0] < 1.0e300 && range[1] < 1.0e300)
+		{
+			range[0] = log10(range[0]);
+			range[1] = log10(range[1]);
+		}
+		else bRangeValid = false;
 	}
 	if(bX)
 	{
-		if(!(check == BST_CHECKED))plot->SetXRange(range[0], range[1]);
+		if(!(check == BST_CHECKED) && bRangeValid)plot->SetXRange(range[0], range[1]);
 		//plot->SetLastXRange(range);
 		plot->SetXAutoRange(check == BST_CHECKED);
 	}
 	else
 	{
-		if(!(check == BST_CHECKED))plot->SetYRange(range[0], range[1]);
+		if(!(check == BST_CHECKED) && bRangeValid)plot->SetYRange(range[0], range[1]);
 		//plot->SetLastYRange(range);
 		plot->SetYAutoRange(check == BST_CHECKED);
 	}

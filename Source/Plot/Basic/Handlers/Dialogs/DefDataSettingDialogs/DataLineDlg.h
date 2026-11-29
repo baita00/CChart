@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -23,6 +23,7 @@
 #include "../ColorControl.h"
 
 Declare_Namespace_CChart
+template<class PlotImplT> struct DataSettingParam;
 
 template<class PlotImplT>
 void SetupDataForLine(HWND hWnd, PlotImplT *plot, int whichDataSet)
@@ -50,11 +51,11 @@ void SetupDataForLine(HWND hWnd, PlotImplT *plot, int whichDataSet)
 		SendDlgItemMessage(hWnd, IDC_DS_LINESTYLE, CB_ADDSTRING, 0, (LPARAM)_TEXT("Dash-Dot-Dot _ . . _ . . _ . . _ . . _ ."));
 		break;
 	case kLangChinese:
-		SendDlgItemMessage(hWnd, IDC_DS_LINESTYLE, CB_ADDSTRING, 0, (LPARAM)_TEXT("实线 _______________________"));
-		SendDlgItemMessage(hWnd, IDC_DS_LINESTYLE, CB_ADDSTRING, 0, (LPARAM)_TEXT("虚划线 _ _ _ _ _ _ _ _ _ _ _ _ _ _"));
-		SendDlgItemMessage(hWnd, IDC_DS_LINESTYLE, CB_ADDSTRING, 0, (LPARAM)_TEXT("点线 . . . . . . . . . . . . . . . . . . . . . ."));
-		SendDlgItemMessage(hWnd, IDC_DS_LINESTYLE, CB_ADDSTRING, 0, (LPARAM)_TEXT("划点线 _ . _ . _ . _ . _ . _ . _ . _ ."));
-		SendDlgItemMessage(hWnd, IDC_DS_LINESTYLE, CB_ADDSTRING, 0, (LPARAM)_TEXT("划点点线 _ . . _ . . _ . . _ . . _ ."));
+		SendDlgItemMessage(hWnd, IDC_DS_LINESTYLE, CB_ADDSTRING, 0, (LPARAM)_TEXT("? _______________________"));
+		SendDlgItemMessage(hWnd, IDC_DS_LINESTYLE, CB_ADDSTRING, 0, (LPARAM)_TEXT("黮 _ _ _ _ _ _ _ _ _ _ _ _ _ _"));
+		SendDlgItemMessage(hWnd, IDC_DS_LINESTYLE, CB_ADDSTRING, 0, (LPARAM)_TEXT(" . . . . . . . . . . . . . . . . . . . . . ."));
+		SendDlgItemMessage(hWnd, IDC_DS_LINESTYLE, CB_ADDSTRING, 0, (LPARAM)_TEXT(" _ . _ . _ . _ . _ . _ . _ . _ ."));
+		SendDlgItemMessage(hWnd, IDC_DS_LINESTYLE, CB_ADDSTRING, 0, (LPARAM)_TEXT(" _ . . _ . . _ . . _ . . _ ."));
 		break;
 	}
 	SendDlgItemMessage(hWnd, IDC_DS_LINESTYLE, CB_SETCURSEL, (WPARAM)plot->GetDataLineStyle(plot->GetDataID(whichDataSet)), 0);

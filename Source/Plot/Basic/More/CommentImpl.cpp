@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,14 +12,17 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
+
+#include "../../Basic/MyGdiPlus.h"
 
 #include "CommentImpl.h"
 #include "../Global.h"
 #include "../../Resources/PlotResources.h"
+#include "../Renderring/RenderActions.h"	/* [DX-FULLSWAP-P4I-include] */
 #include "../AxisImpl.h"
 #include "../PlotImpl.h"
 
@@ -48,13 +51,18 @@ CCommentImpl::~CCommentImpl()
 void	CCommentImpl::OnDraw( HDC hDC )
 {
 	if(!m_bCommentShow)return;
-	
+
 	if(m_bTextComment)DrawTextComments(hDC);
 	else DrawPictureComments(hDC);
 }
 
 void	CCommentImpl::DrawTextComments( HDC hDC )
-{	
+{
+	if(m_strStrComment.length()<=0)
+	{
+		return;
+	}
+
 	RECT commentRect;
 	commentRect = GetTextCommentRect(hDC);
 
@@ -68,20 +76,32 @@ void	CCommentImpl::DrawTextComments( HDC hDC )
 	
 	hFont = CreateFontIndirect(&m_lfCommentFont);
 	hOldFont = (HFONT)SelectObject(hDC, hFont);
-	hPen = CreatePen(m_nBorderStyle, m_bDragMode?m_nBorderSize+1:m_nBorderSize, m_bDragMode?GetPlot()->GetSelectColor():m_crBorderColor);
+	hPen = CreatePen(m_nBorderStyle, m_bDragMode?m_nBorderSize+1:m_nBorderSize, GetTextColor());
 	hOldPen = (HPEN)SelectObject(hDC, hPen);
 
 	COLORREF oldColor = SetTextColor(hDC, m_crCommentColor);
 	
 	if(m_bBorderShow || m_bDragMode)
 	{
-		Rectangle(hDC, commentRect.left, commentRect.top, commentRect.right, commentRect.bottom);
+		RECT mixedBorderRect = {commentRect.left, commentRect.top, commentRect.right+1, commentRect.bottom+1};
+		if(!DrawRectMixedGuarded(hDC, mixedBorderRect))	/* [DX-FULLSWAP-P4L-commentcall] */
+			if(!DrawRectFullGuarded(hDC, commentRect.left, commentRect.top, commentRect.right+1, commentRect.bottom+1)) Rectangle(hDC, commentRect.left, commentRect.top, commentRect.right+1, commentRect.bottom+1) /* [DX-P6D-rect] */;
 	}
 	else
 	{
-		FillRect(hDC, &commentRect, hBrush);
+		if(m_bTransparent)
+			FillRect(hDC, &commentRect, hBrush);	/* [DX-FULLSWAP-P4I-transparent] */
+		else
+			FillRct(hDC, commentRect, m_crCommentBkColor);	/* [DX-FULLSWAP-P4I-call] */
 	}
-	DrawText(hDC, m_strComment.c_str(), (int)m_strComment.length(), &commentRect, m_nFormat);
+	if(!m_bColorText)
+	{
+		if(!DrawTextGuarded(hDC, m_strStrComment.c_str(), (int)m_strStrComment.length(), &commentRect, m_nCommentFormat)) DrawText(hDC, m_strStrComment.c_str(), (int)m_strStrComment.length(), &commentRect, m_nCommentFormat) /* [DX-P6A-text] */;
+	}
+	else
+	{
+		DrawColorTextInRect(hDC, commentRect, m_strStrComment, &m_lfCommentFont, TRANSPARENT, m_crCommentColor);
+	}
 	
 	SetTextColor(hDC, oldColor);
 	
@@ -95,24 +115,37 @@ void	CCommentImpl::DrawTextComments( HDC hDC )
 
 void	CCommentImpl::DrawPictureComments( HDC hDC )
 {
-	RECT commentRect;
-	
-	HDC hMemDC = CreateCompatibleDC(hDC);
-	HBITMAP hBitmap;
-
-	commentRect = GetPictureCommentRect(hDC);
-	Rectangle(hDC, commentRect.left, commentRect.top, commentRect.right, commentRect.bottom);
-	
-	hBitmap = m_hBitmap;
-	if(!hBitmap)
+	RECT commentRect = GetPictureCommentRect(hDC);
+	HBITMAP hBitmap = CopyHBitmap(m_hCommentBitmap);
+	if(hBitmap != NULL)
 	{
-		MessageBox(WindowFromDC(hDC), _TEXT("HBitmap is invalid"), _TEXT("Warning"), MB_OK);
-		return;
-	}
-	SelectObject(hMemDC, hBitmap);
-	BitBlt(hDC, commentRect.left, commentRect.top, commentRect.right - commentRect.left, commentRect.bottom - commentRect.top, hMemDC, 0, 0, m_nRop);
+		/* [FIX M1] GDI+ Bitmap(HBITMAP) does NOT own the handle: keep a scope so
+		   gp/bm destruct first, then DeleteObject the CopyHBitmap() result. */
+		{
+		Graphics gp(hDC);
+		Bitmap bm(hBitmap, NULL);
 
-	DeleteDC(hMemDC);
+		if(!m_bTransparent)
+		{
+			gp.DrawImage(&bm, (INT)commentRect.left, (INT)commentRect.top, (INT)Width(commentRect), (INT)Height(commentRect));
+		}
+		else
+		{
+			/* [FIX M3] COLORREF is 0x00BBGGRR; Color(ARGB) would give alpha=0 and
+			   swap R/B.  Construct from explicit channels (library convention). */
+			COLORREF crLow = min(m_crTransColorLow, m_crTransColorHigh);
+			COLORREF crHigh = max(m_crTransColorLow, m_crTransColorHigh);
+			Color crlow(GetRValue(crLow), GetGValue(crLow), GetBValue(crLow));
+			Color crhigh(GetRValue(crHigh), GetGValue(crHigh), GetBValue(crHigh));
+
+			ImageAttributes imAtt;
+			imAtt.SetColorKey(crlow, crhigh, ColorAdjustTypeBitmap);
+			
+			gp.DrawImage(&bm, Rect(commentRect.left, commentRect.top, Width(commentRect), Height(commentRect)), 0, 0, Width(commentRect),Height(commentRect), UnitPixel, &imAtt);
+		}
+		}
+		DeleteObject(hBitmap);
+	}
 }
 
 SIZE CCommentImpl::GetCommentSize(HDC hDC)
@@ -127,20 +160,95 @@ RECT	CCommentImpl::GetCommentRect(HDC hDC)
 	else return GetPictureCommentRect(hDC);
 }
 
+void	CCommentImpl::SetCommentCornerEdgePos(double x, double y, int nWhere)
+{
+	if(!m_pPlot)return;
+	HWND hWnd = m_pPlot->GetWnd();
+	if(!hWnd)return;
+	HDC hDC = GetDC(hWnd);
+
+	RECT plotRect = m_pPlot->GetLastPlotRect();
+
+	double xRange[2], yRange[2];
+	m_pPlot->GetXRange(xRange);
+	m_pPlot->GetYRange(yRange);
+
+	SIZE commentSize = GetCommentSize(hDC);
+	double dx = GetGapValue(commentSize.cx, plotRect, xRange, true);
+	double dy = GetGapValue(commentSize.cy, plotRect, yRange, false);
+
+	m_fDataX = x;
+	m_fDataY = y;
+
+	switch(nWhere)
+	{
+	case kCommentSetLeftTop:
+		break;
+	case kCommentSetLeftBottom:
+		m_fDataY += dy;
+		break;
+	case kCommentSetRightTop:
+		m_fDataX -= dx;
+		break;
+	case kCommentSetRightBottom:
+		m_fDataX -= dx;
+		m_fDataY += dy;
+		break;
+	case kCommentLeftCenter:
+		m_fDataY += dy/2;
+		break;
+	case kCommentBottomCenter:
+		m_fDataX -= dx/2;
+		m_fDataY += dy;
+		break;
+	case kCommentRightCenter:
+		m_fDataX -= dx;
+		m_fDataY += dy/2;
+		break;
+	case kCommentTopCenter:
+		m_fDataX -= dx/2;
+		break;
+	case kCommentCenterCE:
+		m_fDataX -= dx/2;
+		m_fDataY += dy/2;
+		break;
+
+	default:
+		break;
+	}
+
+	if(!IsPosRelative())
+	{
+		m_pPlot->DataToLPX(m_fDataX, m_nPosX);
+		m_pPlot->DataToLPY(m_fDataY, m_nPosY);
+	}
+	else
+	{			
+		m_pPlot->DataToLPX(m_fDataX+xRange[0], m_nPosX);
+		m_pPlot->DataToLPY(m_fDataY+yRange[0], m_nPosY);
+	}
+
+	ReleaseDC(hWnd, hDC);
+}
+
 SIZE	CCommentImpl::GetTextCommentSize(HDC hDC)
 {
 	SIZE commentSize = {0, 0};
 	RECT commentRect = {0, 0, 0, 0};
+
+	tstring text = m_strStrComment;
+	if(m_bColorText)trimpattern(text, _TEXT("<\\s*[Cc][Oo][Ll][Oo][Rr](\\s+\\w=\\d+){3}\\s*>"));
+	//if(m_bColorText)trimpattern(text, _TEXT("<.+>"));
 		
 	HFONT hFont, hOldFont;
 	hFont = CreateFontIndirect(&m_lfCommentFont);
 	hOldFont = (HFONT)SelectObject(hDC, hFont);
-	DrawText(hDC, m_strComment.c_str(), (int)m_strComment.length(), &commentRect, m_nFormat|DT_CALCRECT);
+	if(!DrawTextGuarded(hDC, text.c_str(), (int)text.length(), &commentRect, m_nCommentFormat|DT_CALCRECT)) DrawText(hDC, text.c_str(), (int)text.length(), &commentRect, m_nCommentFormat|DT_CALCRECT) /* [DX-P6A-text] */;
 	SelectObject(hDC, hOldFont);
 	DeleteObject(hFont);
 	
-	commentSize.cx = commentRect.right - commentRect.left;
-	commentSize.cy = commentRect.bottom - commentRect.top;
+	commentSize.cx = Width(commentRect);
+	commentSize.cy = Height(commentRect);
 	
 	return commentSize;
 }
@@ -149,7 +257,7 @@ SIZE	CCommentImpl::GetPictureCommentSize()
 {
 	SIZE commentSize = {0, 0};
 		
-	HBITMAP hBm = m_hBitmap;
+	HBITMAP hBm = m_hCommentBitmap;
 	if(!hBm)return commentSize;
 	
 	return GetBitmapSize(hBm);
@@ -194,8 +302,8 @@ RECT	CCommentImpl::GetPictureCommentRect(HDC hDC)
 void	CCommentImpl::RecalcCommentRect(int nPosition, SIZE sizeOffset, RECT &commentRect)
 {
 	int cx, cy;
-	cx = commentRect.right - commentRect.left;
-	cy = commentRect.bottom - commentRect.top;
+	cx = Width(commentRect);
+	cy = Height(commentRect);
 
 	switch(nPosition)
 	{
@@ -321,7 +429,7 @@ void	CCommentImpl::RecalcCommentRect(int nPosition, SIZE sizeOffset, RECT &comme
 		// restrict in the rectangle
 		int width = Width(commentRect);
 		int height = Height(commentRect);
-		RECT plotRect = GetPlot()->GetLastPlotRect();
+		RECT plotRect = GetLastPlotRect();
 		if(commentRect.right > plotRect.right)
 		{
 			commentRect.right = plotRect.right;
@@ -347,8 +455,7 @@ void	CCommentImpl::RecalcCommentRect(int nPosition, SIZE sizeOffset, RECT &comme
 
 POINT	CCommentImpl::GetInitCommentPoint(HDC hDC, int nPosition, int nPosX, int nPosY, bool bExcludeTitle)
 {
-	RECT destRect = GetPlot()->GetLastClientRect();
-	RECT plotRect = GetPlot()->GetLastPlotRect();
+	RECT plotRect = GetLastPlotRect();
 	
 	POINT pos;
 
@@ -358,18 +465,15 @@ POINT	CCommentImpl::GetInitCommentPoint(HDC hDC, int nPosition, int nPosX, int n
 	switch(nPosition)
 	{
 	case kCommentDataRegion:
-		pos.x = nPosX + plotRect.left;
-		pos.y = nPosY + plotRect.top;
-		break;
 	case kCommentClientRect:
-		pos.x = nPosX + destRect.left;
-		pos.y = nPosY + destRect.top;
+		pos.x = nPosX;
+		pos.y = nPosY;
 		break;
 	case kCommentLeftOut:
 		pos.x = plotRect.left;
 		pos.y = (plotRect.bottom + plotRect.top)/2;
 		axis = GetPlot()->GetAxisByLocation(kLocationLeft);
-		if(axis)
+		if(axis && axis->IsVisible())
 		{
 			axisSize = ((CAxisImpl *)axis)->GetSize(hDC);
 			pos.x -= axisSize.cx;
@@ -380,7 +484,7 @@ POINT	CCommentImpl::GetInitCommentPoint(HDC hDC, int nPosition, int nPosX, int n
 		pos.x = plotRect.right;
 		pos.y = (plotRect.bottom + plotRect.top)/2;
 		axis = GetPlot()->GetAxisByLocation(kLocationRight);
-		if(axis)
+		if(axis && axis->IsVisible())
 		{
 			axisSize = ((CAxisImpl *)axis)->GetSize(hDC);
 			pos.x += axisSize.cx;
@@ -391,7 +495,7 @@ POINT	CCommentImpl::GetInitCommentPoint(HDC hDC, int nPosition, int nPosX, int n
 		pos.x = (plotRect.left + plotRect.right)/2;
 		pos.y = plotRect.bottom;
 		axis = GetPlot()->GetAxisByLocation(kLocationBottom);
-		if(axis)
+		if(axis && axis->IsVisible())
 		{
 			axisSize = ((CAxisImpl *)axis)->GetSize(hDC);
 			pos.y += axisSize.cy;
@@ -402,7 +506,7 @@ POINT	CCommentImpl::GetInitCommentPoint(HDC hDC, int nPosition, int nPosX, int n
 		pos.x = (plotRect.left + plotRect.right)/2;
 		pos.y = plotRect.top;
 		axis = GetPlot()->GetAxisByLocation(kLocationTop);
-		if(axis)
+		if(axis && axis->IsVisible())
 		{
 			axisSize = ((CAxisImpl *)axis)->GetSize(hDC);
 			pos.y -= axisSize.cy;
@@ -419,14 +523,14 @@ POINT	CCommentImpl::GetInitCommentPoint(HDC hDC, int nPosition, int nPosX, int n
 		pos.x = plotRect.left;
 		pos.y = plotRect.top;
 		axis = GetPlot()->GetAxisByLocation(kLocationLeft);
-		if(axis)
+		if(axis && axis->IsVisible())
 		{
 			axisSize = ((CAxisImpl *)axis)->GetSize(hDC);
 			pos.x -= axisSize.cx;
 		}
 		
 		axis = GetPlot()->GetAxisByLocation(kLocationTop);
-		if(axis)
+		if(axis && axis->IsVisible())
 		{
 			axisSize = ((CAxisImpl *)axis)->GetSize(hDC);
 			pos.y -= axisSize.cy;
@@ -444,14 +548,14 @@ POINT	CCommentImpl::GetInitCommentPoint(HDC hDC, int nPosition, int nPosX, int n
 		pos.y = plotRect.bottom;
 
 		axis = GetPlot()->GetAxisByLocation(kLocationLeft);
-		if(axis)
+		if(axis && axis->IsVisible())
 		{
 			axisSize = ((CAxisImpl *)axis)->GetSize(hDC);
 			pos.x -= axisSize.cx;
 		}
 		
 		axis = GetPlot()->GetAxisByLocation(kLocationBottom);
-		if(axis)
+		if(axis && axis->IsVisible())
 		{
 			axisSize = ((CAxisImpl *)axis)->GetSize(hDC);
 			pos.y += axisSize.cy;
@@ -464,14 +568,14 @@ POINT	CCommentImpl::GetInitCommentPoint(HDC hDC, int nPosition, int nPosX, int n
 		pos.y = plotRect.top;
 
 		axis = GetPlot()->GetAxisByLocation(kLocationRight);
-		if(axis)
+		if(axis && axis->IsVisible())
 		{
 			axisSize = ((CAxisImpl *)axis)->GetSize(hDC);
 			pos.x += axisSize.cx;
 		}
 		
 		axis = GetPlot()->GetAxisByLocation(kLocationTop);
-		if(axis)
+		if(axis && axis->IsVisible())
 		{
 			axisSize = ((CAxisImpl *)axis)->GetSize(hDC);
 			pos.y -= axisSize.cy;
@@ -490,14 +594,14 @@ POINT	CCommentImpl::GetInitCommentPoint(HDC hDC, int nPosition, int nPosX, int n
 		pos.y = plotRect.bottom;
 
 		axis = GetPlot()->GetAxisByLocation(kLocationRight);
-		if(axis)
+		if(axis && axis->IsVisible())
 		{
 			axisSize = ((CAxisImpl *)axis)->GetSize(hDC);
 			pos.x += axisSize.cx;
 		}
 		
 		axis = GetPlot()->GetAxisByLocation(kLocationBottom);
-		if(axis)
+		if(axis && axis->IsVisible())
 		{
 			axisSize = ((CAxisImpl *)axis)->GetSize(hDC);
 			pos.y += axisSize.cy;
@@ -553,7 +657,7 @@ POINT	CCommentImpl::GetInitCommentPoint(HDC hDC, int nPosition, int nPosX, int n
 		pos.y = (3*plotRect.bottom + plotRect.top)/4;
 		break;
 	case kCommentLeftLowerIn:
-		pos.x = plotRect.right;
+		pos.x = plotRect.left;
 		pos.y = (7*plotRect.bottom + plotRect.top)/8;
 		break;
 	case kCommentRightHighIn:
@@ -597,4 +701,16 @@ POINT	CCommentImpl::GetInitCommentPoint(HDC hDC, int nPosition, int nPosX, int n
 		pos.y = 0;
 	}
 	return pos;
+}
+
+RECT	CCommentImpl::GetLastPlotRect()
+{
+	RECT last = {0, 0, 0, 0};
+	if(m_pPlot)last = m_pPlot->GetLastPlotRect();
+	return last;
+}
+
+COLORREF	CCommentImpl::GetTextColor()
+{
+	return m_bDragMode?GetPlot()->GetSelectColor():m_crBorderColor;
 }

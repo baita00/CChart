@@ -1,5 +1,6 @@
 #include "rectrgn.h"
 
+namespace NsMyGrid{
 
 CMyRect::CMyRect()
 {
@@ -1318,4 +1319,6 @@ bool CRectRgn::PtInRgn(int x, int y)
 	}
 	else
 		return false;
+}
+
 }

@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -22,10 +22,12 @@
 #include <windows.h>
 #include "../../Global.h"
 #include "../Dialogs/DefDataSettingDialogs/MultiDataOptionDlg.h"
+#include "../Dialogs/DefDataSettingDialogs/PointCommentDlg.h"
 
 #include "MyMenuID.h"
 
 #include "../DataProcessing.h"
+#include "../../MyDeclares.h"   // kLangEnglish enum (was visible via VC6 precompiled header)
 
 Declare_Namespace_CChart
 
@@ -37,7 +39,7 @@ void	AddDataLineSizePopup(PlotImplT *plot, HMENU addMenu, tstring titleString, i
 	UINT		flag;
 		
 	// Line size
-	for( int i = 0; i < nLineSizes; i++ )
+	for( int i = 0; i < nLineSizes; ++i )
 	{
 		flag = GetPopupCheckedFlag( plot->GetDataLineSize( dataID ) == i+1 );
 		tostringstream ostr;
@@ -149,7 +151,11 @@ void	AddMarkerPopup( PlotImplT *plot, HMENU addMenu, tstring titleString, int da
 		flag = GetPopupCheckedFlag( markerShape == kXYMarkerBar );
 		AppendMenu(shapeMenu, MF_STRING | flag, startVal + kMenuMarkerType + kXYMarkerBar, _TEXT("&Bar marker") );
 		flag = GetPopupCheckedFlag( markerShape == kXYMarkerDot );
-		AppendMenu(shapeMenu, MF_STRING | flag, startVal + kMenuMarkerType + kXYMarkerDot, _TEXT("&Dot marker") );
+		AppendMenu(shapeMenu, MF_STRING | flag, startVal + kMenuMarkerType + kXYMarkerDot, _TEXT("Dot mar&ker") );
+		flag = GetPopupCheckedFlag( markerShape == kXYMarkerStar );
+		AppendMenu(shapeMenu, MF_STRING | flag, startVal + kMenuMarkerType + kXYMarkerStar, _TEXT("&Star marker") );
+		flag = GetPopupCheckedFlag( markerShape == kXYMarkerImage );
+		AppendMenu(shapeMenu, MF_STRING | flag, startVal + kMenuMarkerType + kXYMarkerImage, _TEXT("&Image marker") );
 		
 		AppendMenu(subMenu, MF_POPUP, (UINT) shapeMenu, _TEXT("&Marker shape") );
 		break;
@@ -177,7 +183,11 @@ void	AddMarkerPopup( PlotImplT *plot, HMENU addMenu, tstring titleString, int da
 		flag = GetPopupCheckedFlag( markerShape == kXYMarkerBar );
 		AppendMenu(shapeMenu, MF_STRING | flag, startVal + kMenuMarkerType + kXYMarkerBar, _TEXT("颜色棒(&B)") );
 		flag = GetPopupCheckedFlag( markerShape == kXYMarkerDot );
-		AppendMenu(shapeMenu, MF_STRING | flag, startVal + kMenuMarkerType + kXYMarkerDot, _TEXT("点(&D)") );
+		AppendMenu(shapeMenu, MF_STRING | flag, startVal + kMenuMarkerType + kXYMarkerDot, _TEXT("点(&K)") );
+		flag = GetPopupCheckedFlag( markerShape == kXYMarkerStar );
+		AppendMenu(shapeMenu, MF_STRING | flag, startVal + kMenuMarkerType + kXYMarkerStar, _TEXT("星(&S)") );
+		flag = GetPopupCheckedFlag( markerShape == kXYMarkerImage );
+		AppendMenu(shapeMenu, MF_STRING | flag, startVal + kMenuMarkerType + kXYMarkerImage, _TEXT("图片(&I)") );
 		
 		AppendMenu(subMenu, MF_POPUP, (UINT) shapeMenu, _TEXT("标记形状(&M)") );
 		break;
@@ -185,7 +195,7 @@ void	AddMarkerPopup( PlotImplT *plot, HMENU addMenu, tstring titleString, int da
 	DestroyMenu(shapeMenu);
 	
 	// Marker Fill
-	flag = GetPopupCheckedFlag( plot->GetMarkerFillState( dataID ) );
+	flag = GetPopupCheckedFlag( plot->IsMarkerFill( dataID ) );
 	switch(CGlobal::m_nLangurage)
 	{
 	case kLangEnglish:
@@ -198,7 +208,7 @@ void	AddMarkerPopup( PlotImplT *plot, HMENU addMenu, tstring titleString, int da
 	
 	// Marker size
 	sizeMenu = CreatePopupMenu();
-	for( i = 0; i < nMarkerSizes; i++ )
+	for( i = 0; i < nMarkerSizes; ++i )
 	{
 		flag = GetPopupCheckedFlag( plot->GetMarkerSize( dataID ) == (i+1) );
 		ostr.str(_TEXT(""));
@@ -374,48 +384,54 @@ void	AddDataManagementPopup( PlotImplT *plot, HMENU addMenu, int dataID, int sta
 	case kLangEnglish:
 		AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManagement, _TEXT("&Load data...") );
 		AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManagement+1, _TEXT("S&ave data...") );
-		AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManagement+2, _TEXT("S&how data value...") );
+		AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManagement+2, _TEXT("Sho&w data value...") );
 		
 		AppendMenu(addMenu, MF_SEPARATOR, 0, (LPCTSTR)0 );
 		
-		AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManagement+3, _TEXT("Swap &XY") );
+		AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManageSwap, _TEXT("Swap &XY") );
 		
 		tMenu = CreatePopupMenu();
-		AppendMenu(tMenu, MF_STRING, startVal+kMenuDataManagement+4, _TEXT("Sort X &Inc") );
-		AppendMenu(tMenu, MF_STRING, startVal+kMenuDataManagement+5, _TEXT("Sort X &Dec") );
-		AppendMenu(tMenu, MF_STRING, startVal+kMenuDataManagement+6, _TEXT("Sort Y I&nc") );
-		AppendMenu(tMenu, MF_STRING, startVal+kMenuDataManagement+7, _TEXT("Sort Y D&ec") );
+		AppendMenu(tMenu, MF_STRING, startVal+kMenuDataManageSort, _TEXT("Sort X &Inc") );
+		AppendMenu(tMenu, MF_STRING, startVal+kMenuDataManageSort+1, _TEXT("Sort X &Dec") );
+		AppendMenu(tMenu, MF_STRING, startVal+kMenuDataManageSort+2, _TEXT("Sort Y I&nc") );
+		AppendMenu(tMenu, MF_STRING, startVal+kMenuDataManageSort+3, _TEXT("Sort Y D&ec") );
 		AppendMenu(addMenu, MF_POPUP, (UINT) tMenu, _TEXT("S&ort data") );
 		DestroyMenu(tMenu);
 		
 		AppendMenu(addMenu, MF_SEPARATOR, 0, (LPCTSTR)0 );
-		AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManagement+8, _TEXT("&Erase data") );
+		AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManagePtCmt, _TEXT("Add &Point Comment...") );
+		AppendMenu(addMenu, MF_SEPARATOR, 0, (LPCTSTR)0 );
+		AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManageRemain, _TEXT("&Erase data") );
+		AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManageRemain+1, _TEXT("E&mpty data") );
 		if(plot->IsVisible(plot->GetDataID(whichDataSet)))
-			AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManagement+9, _TEXT("&Hide  data") );
+			AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManageRemain+2, _TEXT("&Hide  data") );
 		else
-			AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManagement+9, _TEXT("&Show  data") );
+			AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManageRemain+2, _TEXT("&Show  data") );
 		break;
 	case kLangChinese:
 		AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManagement, _TEXT("载入数据(&L)...") );
 		AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManagement+1, _TEXT("保存数据(&A)...") );
-		AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManagement+2, _TEXT("显示数值(&A)...") );
+		AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManagement+2, _TEXT("显示数值(&W)...") );
 		AppendMenu(addMenu, MF_SEPARATOR, 0, (LPCTSTR)0 );
-		AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManagement+3, _TEXT("交换&XY") );
+		AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManageSwap, _TEXT("交换&XY") );
 
 		tMenu = CreatePopupMenu();
-		AppendMenu(tMenu, MF_STRING, startVal+kMenuDataManagement+4, _TEXT("X增(&I)") );
-		AppendMenu(tMenu, MF_STRING, startVal+kMenuDataManagement+5, _TEXT("X减(&D)") );
-		AppendMenu(tMenu, MF_STRING, startVal+kMenuDataManagement+6, _TEXT("Y增(&N)") );
-		AppendMenu(tMenu, MF_STRING, startVal+kMenuDataManagement+7, _TEXT("Y减(&E)") );
+		AppendMenu(tMenu, MF_STRING, startVal+kMenuDataManageSort, _TEXT("X增(&I)") );
+		AppendMenu(tMenu, MF_STRING, startVal+kMenuDataManageSort+1, _TEXT("X减(&D)") );
+		AppendMenu(tMenu, MF_STRING, startVal+kMenuDataManageSort+2, _TEXT("Y增(&N)") );
+		AppendMenu(tMenu, MF_STRING, startVal+kMenuDataManageSort+3, _TEXT("Y减(&E)") );
 		AppendMenu(addMenu, MF_POPUP, (UINT) tMenu, _TEXT("数据排序(&O)") );
 		DestroyMenu(tMenu);
 
 		AppendMenu(addMenu, MF_SEPARATOR, 0, (LPCTSTR)0 );
-		AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManagement+8, _TEXT("清除数据(&E)") );
+		AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManagePtCmt, _TEXT("添加点注释(&P)...") );
+		AppendMenu(addMenu, MF_SEPARATOR, 0, (LPCTSTR)0 );
+		AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManageRemain, _TEXT("删除数据(&E)") );
+		AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManageRemain, _TEXT("清空数据(&M)") );
 		if(plot->IsVisible(plot->GetDataID(whichDataSet)))
-			AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManagement+9, _TEXT("隐藏数据(&H)") );
+			AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManageRemain+2, _TEXT("隐藏数据(&H)") );
 		else
-			AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManagement+9, _TEXT("显示数据(&S)") );
+			AppendMenu(addMenu, MF_STRING, startVal+kMenuDataManageRemain+2, _TEXT("显示数据(&S)") );
 		break;
 	}
 }
@@ -545,7 +561,7 @@ void	AddDelPointPopup( PlotImplT *plot, HMENU menu, int startVal )
 		break;
 	case kLangChinese:
 		AppendMenu(subMenu, MF_STRING | lightGrayed?MF_DISABLED:MF_ENABLED, startVal, _TEXT("高亮点(&L)") );
-		AppendMenu(subMenu, MF_STRING | selectGrayed?MF_DISABLED:MF_ENABLED, startVal+1, _TEXT("选择点(&L)") );
+		AppendMenu(subMenu, MF_STRING | selectGrayed?MF_DISABLED:MF_ENABLED, startVal+1, _TEXT("选择点(&S)") );
 		name = _TEXT("删除数据点(&D)");
 		break;
 	}
@@ -684,7 +700,7 @@ int		InterpretDataProcessing( PlotImplT *plot, HWND hWnd, int whichDataSet, int 
 }
 
 template<class PlotImplT>
-int		InterpretDataSetPopupItem( PlotImplT *plot, HWND hWnd, int whichDataSet, int result )
+int		InterpretPlotDataPopupItem( PlotImplT *plot, HWND hWnd, int whichDataSet, int result )
 {
 	tstring		filename, fileext, filepath;
 	int			dataID = plot->GetDataID(whichDataSet);
@@ -732,7 +748,7 @@ int		InterpretDataSetPopupItem( PlotImplT *plot, HWND hWnd, int whichDataSet, in
 	else if( result - kMenuMarker == kMenuMarkerFill )
 	//else if( result - kMenuMarkerFill == 0 )
 	{
-		plot->SetMarkerFillState( dataID, !plot->GetMarkerFillState(dataID) );
+		plot->SetMarkerFill( dataID, !plot->IsMarkerFill(dataID) );
 		return kPopupUpdate;
 	}
 
@@ -804,7 +820,7 @@ int		InterpretDataSetPopupItem( PlotImplT *plot, HWND hWnd, int whichDataSet, in
 			plot->ShowDataInGrid(whichDataSet, hWnd);
 			return kPopupNoAction;
 		}
-		else if( result == kMenuDataManagement+3)
+		else if( result == kMenuDataManageSwap)
 		{
 			if(whichDataSet<0 || whichDataSet>=plot->GetPlotDataCount())return kPopupNoAction;
 			if(plot->GetAbsData(whichDataSet).size()<=0)return kPopupNoAction;
@@ -812,22 +828,36 @@ int		InterpretDataSetPopupItem( PlotImplT *plot, HWND hWnd, int whichDataSet, in
 
 			return kPopupUpdate;
 		}
-		else if( result - kMenuDataManagement >=4 && result - kMenuDataManagement <= 7)
+		else if( result - kMenuDataManageSort >= 0 && result - kMenuDataManageSort <= 3)
 		{
 			if(whichDataSet<0 || whichDataSet>=plot->GetPlotDataCount())return kPopupNoAction;
 			if(plot->GetAbsData(whichDataSet).size()<=0)return kPopupNoAction;
-			plot->SortData(dataID, result-kMenuDataManagement-4);
+			plot->SortData(dataID, result-kMenuDataManageSort);
 			
 			return kPopupUpdate;
 		}
+		// point comment
+		else if( result == kMenuDataManagePtCmt )
+		{
+			if(whichDataSet<0 || whichDataSet>=plot->GetPlotDataCount())return kPopupNoAction;
+			plot->SetDealIndex(whichDataSet);
+			if(ShowPointComment(plot, hWnd))return kPopupUpdate;
+			return kPopupNoAction;
+		}
 		// delete this curve
-		else if( result == kMenuDataManagement+8)
+		else if( result == kMenuDataManageRemain)
 		{
 			plot->DeleteData(plot->GetDataID(whichDataSet));
 			return kPopupUpdate;
 		}
+		// delete this curve
+		else if( result == kMenuDataManageRemain+1)
+		{
+			plot->EmptyData(plot->GetDataID(whichDataSet));
+			return kPopupUpdate;
+		}
 		// hide this curve
-		else if( result == kMenuDataManagement+9)
+		else if( result == kMenuDataManageRemain+2)
 		{
 			plot->SetVisible(plot->GetDataID(whichDataSet), !plot->IsVisible(plot->GetDataID(whichDataSet)));
 			return kPopupUpdate;		
@@ -853,7 +883,7 @@ void	CreateDataPopup(PlotImplT *plot, HMENU menu)
 	int i;
 	subMenu = CreatePopupMenu();
 	
-	for( i = 0; i < min( plot->GetPlotDataCount(),nMaxDataSetsMenus ); i++ )
+	for( i = 0; i < min( plot->GetPlotDataCount(),nMaxDataSetsMenus ); ++i )
 	{
 		AddDataPopup(plot, i, subMenu, (kMenuDataRange*i) + kMenuDataMinimum );
 	}
@@ -917,7 +947,7 @@ int		InterpretDataPopupItem( PlotImplT *plot, HWND hWnd, int result )
 			return ret;
 		}
 		
-		return InterpretDataSetPopupItem( plot, hWnd, whichDataSet, (result-kMenuDataMinimum) % kMenuDataRange );
+		return InterpretPlotDataPopupItem( plot, hWnd, whichDataSet, (result-kMenuDataMinimum) % kMenuDataRange );
 	}
 	else if(result <= kMenuDataSetsEnd)
 	{
@@ -992,7 +1022,7 @@ int		InterpretDataPopupItem( PlotImplT *plot, HWND hWnd, int result )
 template<class PlotImplT>
 bool	IsDataItem(PlotImplT *plot, int result)
 {
-	return ( result >= kMenuDataMinimum && result <= kMenuDataSetsEnd && !plot->IsNoDataPlot());
+	return ( result >= kMenuDataMinimum && result <= kMenuDataSetsEnd && !plot->IsDatalessPlot());
 }
 
 Declare_Namespace_End

@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -41,6 +41,15 @@ HMENU	CreateContextMenu(PlotImplT *plot)
 
 	menu = CreatePopupMenu();
 
+	if(plot->m_bPluginMenuOnly)
+	{
+		if(plot->m_fcnAddPluginMenu && plot->m_fcnInterpretPluginMenu)
+		{
+			plot->m_fcnAddPluginMenu(plot, menu, plot->m_pParaAddPluginMenu);
+			return menu;
+		}
+	}
+
 	// Check for a title, and put in title menu if needed
 	CreateTitlePopup(plot, menu);
 	CreateAxisPopup(plot, menu);
@@ -51,9 +60,9 @@ HMENU	CreateContextMenu(PlotImplT *plot)
 	CreateStatusPopup(plot, menu);
 
 	// For the Additional menus
-	if(plot->m_pFcnAddPluginMenu && plot->m_pFcnInterpretPluginMenu)
+	if(plot->m_fcnAddPluginMenu && plot->m_fcnInterpretPluginMenu)
 	{
-		plot->m_pFcnAddPluginMenu(plot, menu, plot->m_pParaAddPlugInMenu);
+		plot->m_fcnAddPluginMenu(plot, menu, plot->m_pParaAddPluginMenu);
 	}
 	
 	// Image
@@ -173,10 +182,10 @@ int		InterpretPopupItem( PlotImplT *plot, HWND hWnd, int result )
 	// The additional context menus
 	else
 	{
-		if(plot->m_pFcnInterpretPluginMenu && plot->m_pFcnAddPluginMenu)
+		if(plot->m_fcnInterpretPluginMenu && plot->m_fcnAddPluginMenu)
 		{
 			//plot->m_pParaPlugInMenu = plot;
-			int ret = plot->m_pFcnInterpretPluginMenu(plot, hWnd, result, plot->m_pParaInterpretPlugInMenu);
+			int ret = plot->m_fcnInterpretPluginMenu(plot, hWnd, result, plot->m_pParaInterpretPluginMenu);
 			if(ret) return ret;
 		}
 	}

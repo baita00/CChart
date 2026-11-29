@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -25,581 +25,512 @@
 #include <tchar.h>
 
 #include <vector>
+#include <commctrl.h>
 using namespace std;
 
 namespace NsCChart{
 
-#define	PLOT_CLASS_NAME		_TEXT("PlotWnd_Defined_by_Yang_Guojun")
+	#define	PLOT_CLASS_NAME		_TEXT("PlotWnd_Defined_by_Yang_Guojun")
 
-//////////////////////////////////////////////////////////////////////////////////////////////
-// This is a templated class, but a glabal value pThis must be used. it may cause trouble
-//
-template<class PlotImplT>
-struct stWndProcPara
-{
-	struct	stWndProc
+	//////////////////////////////////////////////////////////////////////////////////////////////
+	// This is a templated class. It used to rely on a global vector (pvpThis) that mapped
+	// every HWND back to its owning CPlotWnd instance, because the shared static window
+	// procedure has no `this`. That global is gone: each CPlotWnd now installs its own
+	// subclass entry (via SetWindowSubclass, keyed by a unique nPlotWndID) and the OS
+	// hands `this` back as dwRefData on every callback. Window-partition drawing
+	// (the same HWND attached to several CPlotWnd instances, and/or several plots within
+	// one instance) is preserved because each entry carries its own owner pointer.
+	//
+	template<class PlotImplT>
+	struct stWndProcPara
 	{
-		HWND hWnd;
-#ifndef _WIN64
-		UINT		uintOldWndProc;
-#else
-		LONG_PTR	uintOldWndProc;
-#endif
+		vector<PlotImplT*>	vpPlot;
+
+		// No global hWnd->owner registry. The owning CPlotWnd installs a subclass
+		// entry (id = nPlotWndID) and receives `this` as dwRefData on every call.
+		static	LRESULT	CALLBACK	PlotWindowProc(HWND hWnd, UINT msg, WPARAM wParam,
+		                                        LPARAM lParam, UINT_PTR uIdSubclass,
+		                                        DWORD_PTR dwRefData);
+		int				nPlotWndID;
+
+		int				nCurrPlotID;
 	};
-	vector<stWndProc>	vWndProc;
-	vector<PlotImplT*>	vpPlot;
-	
-	static	vector<stWndProcPara*> vpThis;
-	
-	static	LRESULT	CALLBACK	PlotWindowProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
-	int				nPlotWndID;
-
-	int				nCurrPlotID;
-};
 
 
-template<class PlotImplT>
-int	FindHWndByHWnd(HWND hWnd, stWndProcPara<PlotImplT> *para)
-{
-	int i;
-	for(i=0; i<(int)para->vWndProc.size(); i++)
+	template<class PlotImplT>
+	int	FindHWndByChart(HWND hWnd, stWndProcPara<PlotImplT> *para)
 	{
-		if(hWnd == para->vWndProc[i].hWnd)
+		if(!para)return -1;
+		
+		for(size_t i=0; i<para->vpPlot.size(); ++i)
 		{
-			return i;
-		}
-	}
-	return -1;
-}
-
-template<class PlotImplT>
-int	FindHWndByChart(HWND hWnd, stWndProcPara<PlotImplT> *para)
-{
-	int i;
-	for(i=0; i<(int)para->vpPlot.size(); i++)
-	{
-		if(hWnd == para->vpPlot[i]->GetWnd())
-		{
-			return i;
-		}
-	}
-	return -1;
-}
-
-
-template<class PlotImplT>
-class CPlotWnd
-{
-public:
-	CPlotWnd();
-	virtual	~CPlotWnd();
-
-private:
-	stWndProcPara<PlotImplT>*	m_pWndProcPara;
-	void	Release();
-	stWndProcPara<PlotImplT>*	GetPara();
-	
-public:
-	PlotImplT	*GetPlot(int nPlotIndex=0);
-	PlotImplT	*SetPlot(PlotImplT *pPlot, int nPlotIndex=0);
-	int		GetPlotCount();
-	int		GetPlotIndex(int nPlotID);
-	int		GetPlotID(int nPlotIndex);
-	
-	int		Attach(HWND hWnd);
-	int		Attach(HWND hWnd, RECT rtClient);
-	int		AttachDlg(HWND hDlg, HWND hCtrl);
-	int		AttachDlg(HWND hDlg, UINT nCtrlID);
-
-	bool	Detach();
-	bool	Detach(HWND hWnd);
-
-	void	ReDraw();
-	void	ReDraw(HWND hWnd);
-	void	ReDraw(int nPlotIndex);
-	void	ReDraw(PlotImplT *plot);
-};
-
-//////////////////////////////////////////////////////////////////////////////////////////////
-//
-
-template<class PlotImplT>
-vector<stWndProcPara<PlotImplT> *> stWndProcPara<PlotImplT>::vpThis;
-
-template<class PlotImplT>
-CPlotWnd<PlotImplT>::CPlotWnd( )
-{
-	static	int nPlotWndCount=0;
-
-	m_pWndProcPara = new stWndProcPara<PlotImplT>;
-	
-	m_pWndProcPara->vWndProc.clear();
-	m_pWndProcPara->nPlotWndID = nPlotWndCount;
-
-	stWndProcPara<PlotImplT>::vpThis.push_back(this->m_pWndProcPara);
-
-	nPlotWndCount++;
-
-	m_pWndProcPara->nCurrPlotID = 0;
-}
-
-template<class PlotImplT>
-CPlotWnd<PlotImplT>::~CPlotWnd()
-{
-	Release();
-	for(int i=0; i<(int)stWndProcPara<PlotImplT>::vpThis.size(); i++)
-	{
-		if(m_pWndProcPara->nPlotWndID == stWndProcPara<PlotImplT>::vpThis[i]->nPlotWndID)
-		{
-			stWndProcPara<PlotImplT>::vpThis.erase(stWndProcPara<PlotImplT>::vpThis.begin()+i);
-			break;
-		}
-	}
-	
-	delete m_pWndProcPara;
-	m_pWndProcPara = 0;
-}
-
-template<class PlotImplT>
-void	CPlotWnd<PlotImplT>::Release( )
-{
-	if(!m_pWndProcPara)return;
-	while(m_pWndProcPara->vpPlot.size()>0)
-	{
-		delete m_pWndProcPara->vpPlot[0];
-		m_pWndProcPara->vpPlot[0] = 0;
-		m_pWndProcPara->vpPlot.erase(m_pWndProcPara->vpPlot.begin());
-	}
-
-	m_pWndProcPara->vWndProc.clear();
-}
-
-template<class PlotImplT>
-stWndProcPara<PlotImplT>*	CPlotWnd<PlotImplT>::GetPara()
-{
-	return m_pWndProcPara;
-}
-
-template<class PlotImplT>
-PlotImplT	*CPlotWnd<PlotImplT>::GetPlot(int nPlotIndex)
-{
-	if(!m_pWndProcPara)return 0;
-	if(nPlotIndex<0 || nPlotIndex>=(int)m_pWndProcPara->vpPlot.size())return 0;
-	
-	return m_pWndProcPara->vpPlot[nPlotIndex];
-}
-
-template<class PlotImplT>
-PlotImplT	*CPlotWnd<PlotImplT>::SetPlot(PlotImplT *pPlot, int nPlotIndex)
-{
-	if(!m_pWndProcPara || !pPlot)return 0;
-	if(nPlotIndex<0 || nPlotIndex>=(int)m_pWndProcPara->vpPlot.size())return 0;
-	
-	PlotImplT *oldPlot = m_pWndProcPara->vpPlot[nPlotIndex];
-	pPlot->SetWnd(oldPlot->GetWnd());
-	m_pWndProcPara->vpPlot[nPlotIndex] = pPlot;
-	return oldPlot;
-}
-
-template<class PlotImplT>
-int		CPlotWnd<PlotImplT>::GetPlotCount()
-{
-	return (int)m_pWndProcPara->vpPlot.size();
-}
-
-template<class PlotImplT>
-int		CPlotWnd<PlotImplT>::GetPlotIndex(int nPlotID)
-{
-	int i;
-	for(i=0; i<(int)m_pWndProcPara->vpPlot.size(); i++)
-	{
-		if(m_pWndProcPara->vpPlot[i]->GetPlotID() == nPlotID)
-			return i;
-	}
-	return -1;
-}
-
-template<class PlotImplT>
-int		CPlotWnd<PlotImplT>::GetPlotID(int nPlotIndex)
-{
-	if(nPlotIndex<0 || nPlotIndex>=(int)m_pWndProcPara->vpPlot.size())return -1;
-	return m_pWndProcPara->vpPlot[nPlotIndex]->GetPlotID();
-}
-
-template<class PlotImplT>
-LRESULT	CALLBACK	stWndProcPara<PlotImplT>::PlotWindowProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
-{
-	int i, j, idx;
-	stWndProcPara *pT = 0;
-
-	PAINTSTRUCT ps;
-	HDC hDC;
-	
-	switch(msg)
-	{
-	case WM_PAINT:
-		hDC = BeginPaint(hWnd, &ps);
-
-		for(j=0; j<(int)stWndProcPara<PlotImplT>::vpThis.size(); j++)
-		{
-			if(FindHWndByHWnd<PlotImplT>(hWnd, stWndProcPara<PlotImplT>::vpThis[j])>=0 )
+			if(hWnd == para->vpPlot[i]->GetWnd())
 			{
-				pT = stWndProcPara<PlotImplT>::vpThis[j];
-				
-				for(i=0; i<(int)pT->vpPlot.size(); i++)
-				{
-					if(pT->vpPlot[i]->GetWnd() != hWnd)continue;
-
-					pT->vpPlot[i]->SetWnd(hWnd);
-					if(!pT->vpPlot[i]->IsRectConfined())
-					{
-						pT->vpPlot[i]->OnDraw(hWnd);
-					}
-					else
-					{
-						pT->vpPlot[i]->OnDraw(hWnd, pT->vpPlot[i]->GetConfineRect());
-					}
-				}
+				return i;
 			}
 		}
+		return -1;
+	}
 
-		EndPaint(hWnd, &ps);
-		if(!CGlobal::m_bContinuePaint)return 0;
 
-		idx = FindHWndByHWnd(hWnd, pT);
-		if(idx==-1)return 0;
-		return CallWindowProc((WNDPROC)pT->vWndProc[idx].uintOldWndProc, hWnd, msg, wParam, lParam);
-	case WM_LBUTTONDOWN:
-	case WM_LBUTTONUP:
-	case WM_LBUTTONDBLCLK:
-	case WM_MOUSEMOVE:
-	case WM_MOUSELEAVE:
-	case 0x020A://WM_MOUSEWHEEL:
-	case WM_CONTEXTMENU:
-	case WM_KEYDOWN:
-		for(j=0; j<(int)stWndProcPara<PlotImplT>::vpThis.size(); j++)
+	template<class PlotImplT>
+	class CPlotWnd
+	{
+	public:
+		CPlotWnd();
+		virtual	~CPlotWnd();
+		// Public so a regression harness can call the real PlotWindowProc with the
+		// exact dwRefData the OS would deliver (verifies dwRefData -> owner mapping
+		// without a global registry). Behavior is unchanged for normal users.
+		stWndProcPara<PlotImplT>*	GetPara();
+
+	private:
+		stWndProcPara<PlotImplT>*	m_pWndProcPara;
+		void	Release();
+
+	public:
+		PlotImplT	*GetPlot(int nPlotIndex=0);
+		PlotImplT	*GetPlot(HWND hWnd);
+		PlotImplT	*SetPlot(PlotImplT *pPlot, int nPlotIndex=0);
+
+		int		GetPlotCount();
+		int		GetPlotIndex(int nPlotID);
+		int		GetPlotIndex(HWND hWnd);
+		int		GetPlotIndex(PlotImplT *pPlot);
+		int		GetPlotID(int nPlotIndex);
+		
+		int		Attach(HWND hWnd);
+		int		Attach(HWND hWnd, RECT rtClient);
+		int		AttachDlg(HWND hDlg, HWND hCtrl);
+		int		AttachDlg(HWND hDlg, UINT nCtrlID);
+
+		bool	Detach();
+		bool	Detach(HWND hWnd);
+
+		void	ReDraw();
+		void	ReDraw(HWND hWnd);
+		void	ReDraw(int nPlotIndex);
+		void	ReDraw(PlotImplT *plot);
+	};
+
+	//////////////////////////////////////////////////////////////////////////////////////////////
+	//
+	template<class PlotImplT>
+	CPlotWnd<PlotImplT>::CPlotWnd( )
+	{
+		static	long nPlotWndCount=0;
+
+		CGlobal::MyLock();
+
+		this->m_pWndProcPara = new stWndProcPara<PlotImplT>;
+		this->m_pWndProcPara->nPlotWndID = InterlockedIncrement(&nPlotWndCount) - 1;
+		this->m_pWndProcPara->nCurrPlotID = 0;
+
+		CGlobal::MyUnlock();
+	}
+
+	template<class PlotImplT>
+	CPlotWnd<PlotImplT>::~CPlotWnd()
+	{
+		CGlobal::MyLock();
+
+		Release();
+
+		delete this->m_pWndProcPara;
+		this->m_pWndProcPara = 0;
+
+		CGlobal::MyUnlock();
+	}
+
+	template<class PlotImplT>
+	void	CPlotWnd<PlotImplT>::Release( )
+	{
+		if(!this->m_pWndProcPara)return;
+		while(this->m_pWndProcPara->vpPlot.size()>0)
 		{
-			if(FindHWndByHWnd(hWnd, stWndProcPara<PlotImplT>::vpThis[j])>=0)
+			if(this->m_pWndProcPara->vpPlot[0] && __IsValidAddress(this->m_pWndProcPara->vpPlot[0], sizeof(PlotImplT)))
 			{
-				pT = stWndProcPara<PlotImplT>::vpThis[j];
-				
-				for(i=0; i<(int)pT->vpPlot.size(); i++)
+				delete this->m_pWndProcPara->vpPlot[0];
+				this->m_pWndProcPara->vpPlot[0] = 0;
+			}
+			this->m_pWndProcPara->vpPlot.erase(this->m_pWndProcPara->vpPlot.begin());
+		}
+	}
+
+	template<class PlotImplT>
+	stWndProcPara<PlotImplT>*	CPlotWnd<PlotImplT>::GetPara()
+	{
+		return this->m_pWndProcPara;
+	}
+
+	template<class PlotImplT>
+	PlotImplT	*CPlotWnd<PlotImplT>::GetPlot(int nPlotIndex)
+	{
+		if(!this->m_pWndProcPara)return 0;
+		if(this->m_pWndProcPara->vpPlot.size()==0)return 0;
+		if(nPlotIndex<0)nPlotIndex=0;
+		if(nPlotIndex>=(int)this->m_pWndProcPara->vpPlot.size())nPlotIndex = (int)(this->m_pWndProcPara->vpPlot.size()-1);
+		
+		return this->m_pWndProcPara->vpPlot[nPlotIndex];
+	}
+
+	template<class PlotImplT>
+	PlotImplT	*CPlotWnd<PlotImplT>::GetPlot(HWND hWnd)
+	{
+		if(!this->m_pWndProcPara)return 0;
+		if(this->m_pWndProcPara->vpPlot.size()==0)return 0;
+		if(!hWnd)return 0;
+
+		int nPlotIndex = FindHWndByChart(hWnd, this->m_pWndProcPara);
+		if(nPlotIndex<0)return 0;
+		return this->m_pWndProcPara->vpPlot[nPlotIndex];
+	}
+
+	template<class PlotImplT>
+	PlotImplT	*CPlotWnd<PlotImplT>::SetPlot(PlotImplT *pPlot, int nPlotIndex)
+	{
+		if(!this->m_pWndProcPara || !pPlot)return 0;
+		if(nPlotIndex<0 || nPlotIndex>=(int)this->m_pWndProcPara->vpPlot.size())return 0;
+		
+		PlotImplT *oldPlot = this->m_pWndProcPara->vpPlot[nPlotIndex];
+		pPlot->SetWnd(oldPlot->GetWnd());
+		this->m_pWndProcPara->vpPlot[nPlotIndex] = pPlot;
+		return oldPlot;
+	}
+
+	template<class PlotImplT>
+	int		CPlotWnd<PlotImplT>::GetPlotCount()
+	{
+		return (int)this->m_pWndProcPara->vpPlot.size();
+	}
+
+	template<class PlotImplT>
+	int		CPlotWnd<PlotImplT>::GetPlotIndex(int nPlotID)
+	{
+		for(size_t i=0; i<this->m_pWndProcPara->vpPlot.size(); ++i)
+		{
+			if(this->m_pWndProcPara->vpPlot[i]->GetPlotID() == nPlotID)
+				return (int)i;
+		}
+		return -1;
+	}
+
+	template<class PlotImplT>
+	int		CPlotWnd<PlotImplT>::GetPlotIndex(HWND hWnd)
+	{
+		for(size_t i=0; i<this->m_pWndProcPara->vpPlot.size(); ++i)
+		{
+			if(this->m_pWndProcPara->vpPlot[i]->GetWnd() == hWnd)
+				return (int)i;
+		}
+		return -1;
+	}
+
+	template<class PlotImplT>
+	int		CPlotWnd<PlotImplT>::GetPlotIndex(PlotImplT *pPlot)
+	{
+		for(size_t i=0; i<this->m_pWndProcPara->vpPlot.size(); ++i)
+		{
+			if(this->m_pWndProcPara->vpPlot[i] == pPlot)
+				return (int)i;
+		}
+		return -1;
+	}
+
+	template<class PlotImplT>
+	int		CPlotWnd<PlotImplT>::GetPlotID(int nPlotIndex)
+	{
+		if(nPlotIndex<0 || nPlotIndex>=(int)this->m_pWndProcPara->vpPlot.size())return -1;
+		return this->m_pWndProcPara->vpPlot[nPlotIndex]->GetPlotID();
+	}
+
+	template<class PlotImplT>
+	LRESULT	CALLBACK	stWndProcPara<PlotImplT>::PlotWindowProc(HWND hWnd, UINT msg, WPARAM wParam,
+	                                                        LPARAM lParam, UINT_PTR uIdSubclass,
+	                                                        DWORD_PTR dwRefData)
+	{
+		// The OS hands us `this` (the owning stWndProcPara) directly via dwRefData,
+		// so no global hWnd->owner registry is needed. Each CPlotWnd installs its own
+		// subclass entry (id = nPlotWndID); for window-partition drawing the same hWnd
+		// may carry several entries (one per instance and/or several plots within one
+		// instance), and each entry is dispatched here.
+		stWndProcPara *pT = (stWndProcPara *)dwRefData;
+		if(!pT) return DefSubclassProc(hWnd, msg, wParam, lParam);
+
+		int i;
+		PAINTSTRUCT ps;
+		HDC hDC;
+
+		switch(msg)
+		{
+		case WM_PAINT:
+			hDC = BeginPaint(hWnd, &ps);
+
+			for(i=0; i<(int)pT->vpPlot.size(); ++i)
+			{
+				if(pT->vpPlot[i]->GetWnd() != hWnd)continue;
+
+				pT->vpPlot[i]->SetWnd(hWnd);
+				if(!pT->vpPlot[i]->IsRectConfined())
 				{
-					if(pT->vpPlot[i]->GetWnd() != hWnd)continue;
-					
-					if(!pT->vpPlot[i]->IsReact())continue;
-					pT->vpPlot[i]->Interactive(hWnd, msg, wParam, lParam);
+					pT->vpPlot[i]->OnDraw(hWnd);
+				}
+				else
+				{
+					pT->vpPlot[i]->OnDraw(hWnd, pT->vpPlot[i]->GetConfineRect());
 				}
 			}
-		}
-		if(!CGlobal::m_bContinueReact)return 0;
 
-		idx = FindHWndByHWnd(hWnd, pT);
-		if(idx==-1)return 0;
-		return CallWindowProc((WNDPROC)pT->vWndProc[idx].uintOldWndProc, hWnd, msg, wParam, lParam);
-	case WM_ERASEBKGND:
-		bool needErase;
-		needErase = false;
+			EndPaint(hWnd, &ps);
 
-		for(j=0; j<(int)stWndProcPara<PlotImplT>::vpThis.size(); j++)
-		{
-			if(FindHWndByHWnd(hWnd, stWndProcPara<PlotImplT>::vpThis[j])>=0)
+			// ALWAYS forward to the next subclass entry (and ultimately the
+			// original window proc). With window-partition drawing the same hWnd
+			// carries several CPlotWnd entries; if we returned here without
+			// forwarding, the other entries would never see the message. The
+			// only thing gated by m_bContinuePaint is the continuous-repaint
+			// InvalidateRect (animation loop).
+			if(CGlobal::m_bContinuePaint)
+				InvalidateRect(hWnd, NULL, TRUE);
+			return DefSubclassProc(hWnd, msg, wParam, lParam);
+		case WM_LBUTTONDOWN:
+		case WM_LBUTTONUP:
+		case WM_LBUTTONDBLCLK:
+		case WM_MOUSEMOVE:
+		case WM_MOUSELEAVE:
+		case 0x020A://WM_MOUSEWHEEL:
+		case WM_CONTEXTMENU:
+		case WM_KEYDOWN:
+			for(i=0; i<(int)pT->vpPlot.size(); ++i)
 			{
-				pT = stWndProcPara<PlotImplT>::vpThis[j];
-				for(i=0; i<(int)pT->vpPlot.size(); i++)
-				{
-					if(pT->vpPlot[i]->GetWnd() != hWnd)continue;
-
-					if(pT->vpPlot[i]->IsRectConfined())
-					{
-						needErase = true;
-						break;
-					}
-				}
-				if(needErase)break;
+				if(pT->vpPlot[i]->GetWnd() != hWnd)continue;
+				if(!pT->vpPlot[i]->IsReact())continue;
+				pT->vpPlot[i]->Interactive(hWnd, msg, wParam, lParam);
 			}
+			// Forward unconditionally (see WM_PAINT note): every co-installed
+			// CPlotWnd entry must get its chance to react.
+			return DefSubclassProc(hWnd, msg, wParam, lParam);
+		case WM_ERASEBKGND:
+			// Forward unconditionally. When a plot is rect-confined (the typical
+			// window-partition case), the default proc erases the whole window
+			// background once, which clears every partition's area before the
+			// per-entry WM_PAINT draws into it. Returning 0 here would suppress
+			// the erase for later entries sharing this hWnd.
+			return DefSubclassProc(hWnd, msg, wParam, lParam);
+		case WM_DESTROY:
+			RemoveWindowSubclass(hWnd, PlotWindowProc, uIdSubclass);
+			return DefSubclassProc(hWnd, msg, wParam, lParam);
+
+		default:
+			return DefSubclassProc(hWnd, msg, wParam, lParam);
 		}
-		if(needErase)
+		return 0;
+	}
+
+
+	template<class PlotImplT>
+	int	CPlotWnd<PlotImplT>::Attach(HWND hWnd)
+	{
+		if(!IsWindow(hWnd))
 		{
-			idx = FindHWndByHWnd(hWnd, pT);
-			if(idx==-1)return 0;
-			return CallWindowProc((WNDPROC)pT->vWndProc[idx].uintOldWndProc, hWnd, msg, wParam, lParam);
+			return -1;
+		}
+		
+		if(!this->m_pWndProcPara)
+			return -1;
+
+		////////////////////////////////////////////////////
+
+		PlotImplT *plot;
+		plot = new PlotImplT;
+		
+		// Ensure comctl32 (which provides SetWindowSubclass / DefSubclassProc) is loaded.
+		static bool s_comctl_inited = false;
+		if(!s_comctl_inited)
+		{
+			InitCommonControls();
+			s_comctl_inited = true;
+		}
+
+		// Install (or refresh) OUR subclass entry for this hWnd, keyed by this instance's
+		// unique id. SetWindowSubclass is idempotent per (hWnd, proc, id), so re-attaching
+		// the same hWnd to the same CPlotWnd merely updates dwRefData; attaching the same
+		// hWnd to a different CPlotWnd adds a second entry on the chain (window-partition
+		// drawing across instances). comctl32 owns the bookkeeping, so there is no global
+		// table and no manual original-wndproc save/restore.
+		SetWindowSubclass(hWnd, stWndProcPara<PlotImplT>::PlotWindowProc,
+		                  (UINT_PTR)this->m_pWndProcPara->nPlotWndID,
+		                  (DWORD_PTR)this->m_pWndProcPara);
+
+		plot->SetPlotID(this->m_pWndProcPara->nCurrPlotID);
+		plot->SetWnd(hWnd);
+		this->m_pWndProcPara->vpPlot.push_back(plot);
+
+		this->m_pWndProcPara->nCurrPlotID++;
+		
+		return (this->m_pWndProcPara->nCurrPlotID - 1);
+	}
+
+	template<class PlotImplT>
+	int		CPlotWnd<PlotImplT>::Attach(HWND hWnd, RECT rtClient)
+	{
+		int chartID = Attach(hWnd);
+		if(chartID>=0)
+		{
+			this->m_pWndProcPara->vpPlot.back()->SetRectConfined(true);
+			this->m_pWndProcPara->vpPlot.back()->SetConfineRect(rtClient);
+			return chartID;
 		}
 		else
 		{
-			return 0;
-		}		
-//	case WM_SIZE:
-//		GetClientRect(hWnd, &rt);
-//		InvalidateRect(hWnd, &rt,TRUE);
-//		break;
-	case WM_DESTROY:
-		// anyone is ok 
-		for(j=0; j<(int)stWndProcPara<PlotImplT>::vpThis.size(); j++)
-		{
-			if(FindHWndByHWnd(hWnd, stWndProcPara<PlotImplT>::vpThis[j])>=0)
-			{
-				pT = stWndProcPara<PlotImplT>::vpThis[j];
-				break;
-			}
+			return -1;
 		}
-		if(!pT)return 0;
-		idx = FindHWndByHWnd(hWnd, pT);
-		if(idx==-1)return 0;
-#ifndef _WIN64
-		SetWindowLong(hWnd, GWL_WNDPROC, pT->vWndProc[idx].uintOldWndProc);
-#else
-		SetWindowLongPtr(hWnd, GWLP_WNDPROC, pT->vWndProc[idx].uintOldWndProc);
-#endif
-		return CallWindowProc((WNDPROC)pT->vWndProc[idx].uintOldWndProc, hWnd, msg, wParam, lParam);
-
-	default:
-		for(j=0; j<(int)stWndProcPara<PlotImplT>::vpThis.size(); j++)
-		{
-			if(FindHWndByHWnd(hWnd, stWndProcPara<PlotImplT>::vpThis[j])>=0)
-			{
-				pT = stWndProcPara<PlotImplT>::vpThis[j];
-				break;
-			}
-		}
-		if(!pT)return 0;
-		idx = FindHWndByHWnd(hWnd, pT);
-		if(idx==-1)return 0;
-		return CallWindowProc((WNDPROC)pT->vWndProc[idx].uintOldWndProc, hWnd, msg, wParam, lParam);
-	}
-	return 0;
-}
-
-
-template<class PlotImplT>
-int	CPlotWnd<PlotImplT>::Attach(HWND hWnd)
-{
-	if(!IsWindow(hWnd))
-	{
-		return -1;
-	}
-	
-	if(!m_pWndProcPara)
-		return -1;
-
-	////////////////////////////////////////////////////
-
-	PlotImplT *plot;
-	plot = new PlotImplT;
-	
-	int i;
-	int nhWndOld = FindHWndByHWnd(hWnd, m_pWndProcPara);
-
-	stWndProcPara<PlotImplT>::stWndProc wp;
-	int nPlots = 0;
-	for(i=0; i<(int)m_pWndProcPara->vpPlot.size(); i++)
-	{
-		if(m_pWndProcPara->vpPlot[i]->GetWnd() == hWnd)
-			nPlots++;
 	}
 
-	if(nPlots == 0 || nhWndOld == -1)
+	template<class PlotImplT>
+	int		CPlotWnd<PlotImplT>::AttachDlg(HWND hDlg, HWND hCtrl)
 	{
-		// the following code ensure that the unitOldWndProc
-		// is correct for any hwnd and cchartwnd
-		int old = -1;
-		for(i=0; i<(int)stWndProcPara<PlotImplT>::vpThis.size(); i++)
-		{
-			if(FindHWndByHWnd(hWnd, stWndProcPara<PlotImplT>::vpThis[i])==i && stWndProcPara<PlotImplT>::vpThis[i] != m_pWndProcPara)
-			{
-				old = i;
-				break;
-			}
-		}
+		if(!IsWindow(hCtrl))
+			return false;
 		
-		wp.hWnd = hWnd;
-		if(old<0)
+		RECT rtWCtrl, rtWParent;
+		GetWindowRect(hCtrl, &rtWCtrl);
+		GetWindowRect(hDlg, &rtWParent);
+		
+		POINT point = {rtWCtrl.left, rtWCtrl.top};
+		ScreenToClient(hDlg, &point);
+		
+		RECT rtCtrlClient;  
+		GetClientRect(hCtrl, &rtCtrlClient);  
+		OffsetRect(&rtCtrlClient, point.x, point.y);  
+		
+		int ret = Attach(hDlg, rtCtrlClient); 
+		if(ret>=0)
 		{
-#ifndef _WIN64	
-			wp.uintOldWndProc = SetWindowLong(hWnd, GWL_WNDPROC, (long)m_pWndProcPara->PlotWindowProc);
-#else
-			wp.uintOldWndProc = SetWindowLongPtr(hWnd, GWLP_WNDPROC, (LONG_PTR)m_pWndProcPara->PlotWindowProc);
-#endif
+			GetPlot((int)this->m_pWndProcPara->vpPlot.size()-1)->SetBkgndColor(GetSysColor(COLOR_3DFACE));
+			GetPlot((int)this->m_pWndProcPara->vpPlot.size()-1)->SetEdgeShow(true);
 		}
-		else
+		return ret;
+	}
+
+	template<class PlotImplT>
+	int		CPlotWnd<PlotImplT>::AttachDlg(HWND hDlg, UINT nCtrlID)
+	{
+		HWND hCtrl = GetDlgItem(hDlg, nCtrlID);
+		if(!hCtrl)
+			return -1;
+		return AttachDlg(hDlg, hCtrl);
+	}
+
+	template<class PlotImplT>
+	bool	CPlotWnd<PlotImplT>::Detach()
+	{
+		if(this->m_pWndProcPara)
 		{
-			for(i=0; i<(int)stWndProcPara<PlotImplT>::vpThis[old]->vWndProc.size(); i++)
+			// Remove OUR subclass entry from every distinct hWnd we attached. comctl32
+			// restores the original window procedure automatically. Because removal is
+			// per (hWnd, id), a hWnd shared with another CPlotWnd instance keeps working.
+			for(size_t i=0; i<this->m_pWndProcPara->vpPlot.size(); ++i)
 			{
-				if(hWnd == stWndProcPara<PlotImplT>::vpThis[old]->vWndProc[i].hWnd)
+				HWND h = this->m_pWndProcPara->vpPlot[i]->GetWnd();
+				if(IsWindow(h))
 				{
-					wp.uintOldWndProc = stWndProcPara<PlotImplT>::vpThis[old]->vWndProc[i].uintOldWndProc;
-					break;
+					RemoveWindowSubclass(h, stWndProcPara<PlotImplT>::PlotWindowProc,
+					                    (UINT_PTR)this->m_pWndProcPara->nPlotWndID);
 				}
 			}
+
+			while(this->m_pWndProcPara->vpPlot.size()>0)
+			{
+				if(this->m_pWndProcPara->vpPlot[0] && __IsValidAddress(this->m_pWndProcPara->vpPlot[0], sizeof(PlotImplT)))
+				{
+					delete this->m_pWndProcPara->vpPlot[0];
+					this->m_pWndProcPara->vpPlot[0]=0;
+				}
+				this->m_pWndProcPara->vpPlot.erase(this->m_pWndProcPara->vpPlot.begin());
+			}
 		}
-		m_pWndProcPara->vWndProc.push_back(wp);
+		return true;
 	}
-	
-	plot->SetPlotID(m_pWndProcPara->nCurrPlotID);
-	plot->SetWnd(hWnd);
-	m_pWndProcPara->vpPlot.push_back(plot);
 
-	m_pWndProcPara->nCurrPlotID++;
-	
-	return (m_pWndProcPara->nCurrPlotID - 1);
-}
-
-template<class PlotImplT>
-int		CPlotWnd<PlotImplT>::Attach(HWND hWnd, RECT rtClient)
-{
-	int chartID = Attach(hWnd);
-	if(chartID>=0)
+	template<class PlotImplT>
+	bool	CPlotWnd<PlotImplT>::Detach(HWND hWnd)
 	{
-		m_pWndProcPara->vpPlot[m_pWndProcPara->vpPlot.size()-1]->SetRectConfined(true);
-		m_pWndProcPara->vpPlot[m_pWndProcPara->vpPlot.size()-1]->SetConfineRect(rtClient);
-		return chartID;
-	}
-	else
-	{
-		return -1;
-	}
-}
-
-template<class PlotImplT>
-int		CPlotWnd<PlotImplT>::AttachDlg(HWND hDlg, HWND hCtrl)
-{
-	if(!IsWindow(hCtrl))
-		return false;
-	
-	RECT rtWCtrl, rtWParent;
-	GetWindowRect(hCtrl, &rtWCtrl);
-	GetWindowRect(hDlg, &rtWParent);
-	
-	POINT point = {rtWCtrl.left, rtWCtrl.top};
-	ScreenToClient(hDlg, &point);
-	
-    RECT rtCtrlClient;  
-    GetClientRect(hCtrl, &rtCtrlClient);  
-    OffsetRect(&rtCtrlClient, point.x, point.y);  
-	
-    int ret = Attach(hDlg, rtCtrlClient); 
-	if(ret)
-	{
-		GetPlot((int)m_pWndProcPara->vpPlot.size()-1)->SetBkgndColor(GetSysColor(COLOR_3DFACE));
-		GetPlot((int)m_pWndProcPara->vpPlot.size()-1)->SetEdgeShow(true);
-	}
-	return ret;
-}
-
-template<class PlotImplT>
-int		CPlotWnd<PlotImplT>::AttachDlg(HWND hDlg, UINT nCtrlID)
-{
-	HWND hCtrl = GetDlgItem(hDlg, nCtrlID);
-	if(!hCtrl)
-		return -1;
-	return AttachDlg(hDlg, hCtrl);
-}
-
-template<class PlotImplT>
-bool	CPlotWnd<PlotImplT>::Detach()
-{
-	int i;
-	for(i=0; i<(int)m_pWndProcPara->vWndProc.size(); i++)
-	{
-		if(!IsWindow(m_pWndProcPara->vWndProc[i].hWnd))continue;
+		if(FindHWndByChart(hWnd, this->m_pWndProcPara)==-1)return false;
 		
-#ifndef _WIN64
-		SetWindowLong(m_pWndProcPara->vWndProc[i].hWnd, GWL_WNDPROC, m_pWndProcPara->vWndProc[i].uintOldWndProc);
-#else
-		SetWindowLongPtr(m_pWndProcPara->vWndProc[i].hWnd, GWLP_WNDPROC, m_pWndProcPara->vWndProc[i].uintOldWndProc);
-#endif
+		if(!IsWindow(hWnd))return true;
 		
+		RemoveWindowSubclass(hWnd, stWndProcPara<PlotImplT>::PlotWindowProc,
+		                     (UINT_PTR)this->m_pWndProcPara->nPlotWndID);
+
+		for(int i=(int)this->m_pWndProcPara->vpPlot.size()-1; i>=0; i--)
+		{
+			if(hWnd == this->m_pWndProcPara->vpPlot[i]->GetWnd())
+			{
+				delete this->m_pWndProcPara->vpPlot[i];
+				this->m_pWndProcPara->vpPlot.erase(this->m_pWndProcPara->vpPlot.begin()+i);
+			}
+		}
+		return true;
 	}
-	m_pWndProcPara->vWndProc.clear();
-	
-	for(i=(int)m_pWndProcPara->vpPlot.size()-1; i>=0; i--)
+
+	template<class PlotImplT>
+	void	CPlotWnd<PlotImplT>::ReDraw()
 	{
-		delete m_pWndProcPara->vpPlot[i];
-		m_pWndProcPara->vpPlot[i]=0;
-		m_pWndProcPara->vpPlot.erase(m_pWndProcPara->vpPlot.begin()+i);
+		CGlobal::MyLock();
+		for(size_t i=0; i<this->m_pWndProcPara->vpPlot.size(); ++i)
+		{
+			ReDraw((int)i);
+		}
+		CGlobal::MyUnlock();
+	}
+
+	template<class PlotImplT>
+	void	CPlotWnd<PlotImplT>::ReDraw(HWND hWnd)
+	{
+		if(!IsWindow(hWnd))return;
+
+		CGlobal::MyLock();
+		for(size_t i=0; i<this->m_pWndProcPara->vpPlot.size(); ++i)
+		{
+			PlotImplT *plot = this->m_pWndProcPara->vpPlot[i];
+			if(!plot || !IsWindow(plot->GetWnd()))continue;
+
+			if(plot->GetWnd() == hWnd)
+			{
+				plot->OptionalDraw();
+			}
+		}
+		CGlobal::MyUnlock();
+	}
+
+	template<class PlotImplT>
+	void	CPlotWnd<PlotImplT>::ReDraw(int nPlotIndex)
+	{
+		if(nPlotIndex<0 || nPlotIndex>=(int)this->m_pWndProcPara->vpPlot.size())return;
 		
-	}
-	
-	return true;
-}
+		PlotImplT *plot = this->m_pWndProcPara->vpPlot[nPlotIndex];
+		if(!plot || !IsWindow(plot->GetWnd()))return;
 
-template<class PlotImplT>
-bool	CPlotWnd<PlotImplT>::Detach(HWND hWnd)
-{
-	if(FindHWndByHWnd(hWnd, m_pWndProcPara)==-1)return false;
-	
-	if(!IsWindow(hWnd))return true;
-	//	if(!m_pPara->uintOldWndProc)return false;		
-	
-	int i;
-	for(i=(int)m_pWndProcPara->vWndProc.size()-1; i>=0; i--)
+		CGlobal::MyLock();
+		plot->OptionalDraw();
+		CGlobal::MyUnlock();
+	}
+
+	template<class PlotImplT>
+	void	CPlotWnd<PlotImplT>::ReDraw(PlotImplT *plot)
 	{
-		if(hWnd == m_pWndProcPara->vWndProc[i].hWnd)
+		if(!plot || !IsWindow(plot->GetWnd()))return;
+
+		CGlobal::MyLock();
+		for(size_t i=0; i<this->m_pWndProcPara->vpPlot.size(); ++i)
 		{
-#ifndef _WIN64
-			SetWindowLong(hWnd, GWL_WNDPROC, m_pWndProcPara->vWndProc[i].uintOldWndProc);
-#else
-			SetWindowLongPtr(hWnd, GWLP_WNDPROC, m_pWndProcPara->vWndProc[i].uintOldWndProc);
-#endif
-			m_pWndProcPara->vWndProc.erase(m_pWndProcPara->vWndProc.begin()+i);
+			if(plot == this->m_pWndProcPara->vpPlot[i])
+			{
+				plot->OptionalDraw();
+			}
 		}
+		CGlobal::MyUnlock();
 	}
-	for(i=(int)m_pWndProcPara->vpPlot.size()-1; i>=0; i--)
-	{
-		if(hWnd == m_pWndProcPara->vpPlot[i]->GetWnd())
-		{
-			delete m_pWndProcPara->vpPlot[i];
-			m_pWndProcPara->vpPlot.erase(m_pWndProcPara->vpPlot.begin()+i);
-		}
-	}
-	return true;
-}
-
-template<class PlotImplT>
-void	CPlotWnd<PlotImplT>::ReDraw()
-{
-	int i; 
-	for(i=0; i<(int)m_pWndProcPara->vpPlot.size(); i++)
-	{
-		ReDraw(i);
-	}
-}
-
-template<class PlotImplT>
-void	CPlotWnd<PlotImplT>::ReDraw(HWND hWnd)
-{
-	int i;
-	for(i=0; i<(int)m_pWndProcPara->vpPlot.size(); i++)
-	{
-		if(m_pWndProcPara->vpPlot[i]->GetWnd() == hWnd)
-		{
-			m_pWndProcPara->vpPlot[i]->OnDraw(hWnd);
-		}
-	}
-}
-
-template<class PlotImplT>
-void	CPlotWnd<PlotImplT>::ReDraw(int nPlotIndex)
-{
-	if(nPlotIndex<0 || nPlotIndex>=(int)m_pWndProcPara->vpPlot.size())return;
-	
-	m_pWndProcPara->vpPlot[nPlotIndex]->OnDraw(m_pWndProcPara->vpPlot[nPlotIndex]->GetWnd());
-}
-
-template<class PlotImplT>
-void	CPlotWnd<PlotImplT>::ReDraw(PlotImplT *plot)
-{
-	if(!plot)return;
-	int i;
-	for(i=0; i<(int)m_pWndProcPara->vpPlot.size(); i++)
-	{
-		if(plot == m_pWndProcPara->vpPlot[i])
-		{
-			plot->OnDraw(plot->GetWnd());
-			break;
-		}
-	}
-}
 
 //////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////////////////////////////////////

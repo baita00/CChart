@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -31,6 +31,19 @@
 #define m_Y1(A, B) GetClsRange(1)->A(B)
 #define m_Y2(A, B, C) GetClsRange(1)->A(B, C)
 
+#define Declare_Range_Func_BOOL(FunName)\
+	inline	bool	Is##X##FunName(){return m_X0(Is##FunName);}\
+	inline	void	Set##X##FunName(bool bV){m_X1(Set##FunName, bV);}\
+	inline	bool	Is##Y##FunName(){return m_Y0(Is##FunName);}\
+	inline	void	Set##Y##FunName(bool bV){m_Y1(Set##FunName, bV);}\
+	inline	void	Set##FunName(bool bV){Set##X##FunName(bV);Set##Y##FunName(bV);}\
+
+#define Declare_Range_Func_GENE(FunType, FunName)\
+	inline	FunType	Get##X##FunName(){return m_X0(Get##FunName);}\
+	inline	void	Set##X##FunName(FunType val){m_X1(Set##FunName, val);}\
+	inline	FunType	Get##Y##FunName(){return m_Y0(Get##FunName);}\
+	inline	void	Set##Y##FunName(FunType val){m_Y1(Set##FunName, val);}\
+
 Declare_Namespace_CChart
 
 template<int nDims>
@@ -42,14 +55,18 @@ public:
 
 protected:
 	void	SetDefaults();
+
+	DECLARE_SETTING_FUNCS(CRanges);
+	DECLARE_MYSERIAL(CRanges);
+
 protected:
 	std::vector<CRangeImpl *>	m_vpRanges;
 	
-	bool		m_bEqualXYRange;
-	//bool		m_bStaticRange;
+	DECLARE_FIELD_BOOL_V(bool, EqualXYRange, b);
 
 public:
 	CRangeImpl*				GetClsRange(int nIndex);
+	CRangeImpl*				GetClsRangeConst(int nIndex)const;
 	CRangeImpl*				GetXClsRange();
 	CRangeImpl*				GetYClsRange();
 	CRangeImpl*				GetZClsRange();
@@ -60,41 +77,51 @@ public:
 	inline	bool			IsYAutoRange(){return m_Y0(IsAutoRange);}
 	inline	void			SetYAutoRange(bool bAuto){m_Y1(SetAutoRange, bAuto); if(bAuto)m_Y1(SetRangeSet, false);}
 
-	inline	bool			IsExactXRange() { return m_X0(IsExactRange); }
-	inline	void			SetExactXRange(bool exact) { m_X1(SetExactRange, exact); }
-	inline	bool			IsExactYRange() { return m_Y0(IsExactRange); }
-	inline	void			SetExactYRange(bool exact) { m_Y1(SetExactRange, exact); }
-	inline	void			SetExactRange(bool exact) { SetExactYRange(exact); SetExactXRange(exact); }
+	Declare_Range_Func_BOOL(ExactRange);
+	Declare_Range_Func_BOOL(OptimalExactRange);
+	Declare_Range_Func_BOOL(OptimalZeroRepair);
+	Declare_Range_Func_BOOL(OptimalSymetryRepair);
+	Declare_Range_Func_BOOL(OptimalLExtend);
+	Declare_Range_Func_BOOL(OptimalUExtend);
+	Declare_Range_Func_BOOL(StaticRange);
+	Declare_Range_Func_BOOL(AutoMajorTick);
+	Declare_Range_Func_BOOL(AutoMinorTick);
+	Declare_Range_Func_BOOL(DenseTicks);
+	Declare_Range_Func_BOOL(FloatTicks);
+	Declare_Range_Func_BOOL(FloatTicksOld);
+	Declare_Range_Func_BOOL(GapDetermined);
+	Declare_Range_Func_BOOL(DefExpandWhileGapDet);
+	Declare_Range_Func_BOOL(RangeByInterval);
+	Declare_Range_Func_BOOL(Logarithm);
+	Declare_Range_Func_BOOL(RangeSet);
+	// [FIX CM9] Plot-level forwarders for the UNGATED preference getter.
+	inline	bool			IsXFloatTicksPref(){return m_X0(IsFloatTicksPref);}
+	inline	bool			IsYFloatTicksPref(){return m_Y0(IsFloatTicksPref);}
+	Declare_Range_Func_GENE(int, TickCount);
+	Declare_Range_Func_GENE(int, MinorTickCount);
+	Declare_Range_Func_GENE(double, TickMin);
+	Declare_Range_Func_GENE(double, TickMax);
+	Declare_Range_Func_GENE(double, Atom);
+	Declare_Range_Func_GENE(double, AtomZero);
+	Declare_Range_Func_GENE(int, SegsPrefer);
+	Declare_Range_Func_GENE(double, TickGap);
+	Declare_Range_Func_GENE(double, TicksInterval);
+
+	Declare_Range_Func_BOOL(EdgeRangeEnable);
+	void				GetEdgeRange( double *xEdgeRange, double *yEdgeRange ){GetXEdgeRange(xEdgeRange); GetYEdgeRange(yEdgeRange);}
+	void				GetXEdgeRange( double *range ){m_X1(GetEdgeRange, range);}
+	void				GetYEdgeRange( double *range ){m_Y1(GetEdgeRange, range);}
+	double*				GetXEdgeRange(){return m_X0(GetEdgeRange);}
+	double*				GetYEdgeRange(){return m_Y0(GetEdgeRange);}
+
+	void				SetXEdgeRange( double *range ){m_X1(SetEdgeRange, range);}
+	void				SetXEdgeRange( double low, double high ){double range[2]={low, high};SetXEdgeRange(range);}
+	void				SetYEdgeRange( double *range ){m_Y1(SetEdgeRange, range);}
+	void				SetYEdgeRange( double low, double high ){double range[2]={low, high};SetYEdgeRange(range);}
 	
-	inline	bool			IsOptimalExactXRange() { return m_X0(IsOptimalExactRange); }
-	inline	void			SetOptimalExactXRange(bool exact) { m_X1(SetOptimalExactRange, exact); }
-	inline	bool			IsOptimalExactYRange() { return m_Y0(IsOptimalExactRange); }
-	inline	void			SetOptimalExactYRange(bool exact) { m_Y1(SetOptimalExactRange, exact); }
-	inline	void			SetOptimalExactRange(bool exact) { SetOptimalExactYRange(exact); SetOptimalExactXRange(exact); }
-	
-	inline	bool			IsOptimalXZeroRepair() { return m_X0(IsOptimalZeroRepair); }
-	inline	void			SetOptimalXZeroRepair(bool repair) { m_X1(SetOptimalZeroRepair, repair); }
-	inline	bool			IsOptimalYZeroRepair() { return m_Y0(IsOptimalZeroRepair); }
-	inline	void			SetOptimalYZeroRepair(bool repair) { m_Y1(SetOptimalZeroRepair, repair); }
-	inline	void			SetOptimalZeroRepair(bool repair) { SetOptimalXZeroRepair(repair); SetOptimalYZeroRepair(repair); }
-	
-	inline	bool			IsOptimalXSymetryRepair() { return m_X0(IsOptimalSymetryRepair); }
-	inline	void			SetOptimalXSymetryRepair(bool repair) { m_X1(SetOptimalSymetryRepair, repair); }
-	inline	bool			IsOptimalYSymetryRepair() { return m_Y0(IsOptimalSymetryRepair); }
-	inline	void			SetOptimalYSymetryRepair(bool repair) { m_Y1(SetOptimalSymetryRepair, repair); }
-	inline	void			SetOptimalSymetryRepair(bool repair) { SetOptimalXSymetryRepair(repair); SetOptimalYSymetryRepair(repair); }
-	
-	inline	bool			IsOptimalXlExtend() { return m_X0(IsOptimalLExtend); }
-	inline	void			SetOptimalXlExtend(bool extend) { m_X1(SetOptimalLExtend, extend); }
-	inline	bool			IsOptimalXuExtend() { return m_X0(IsOptimalUExtend); }
-	inline	void			SetOptimalXuExtend(bool extend) { m_X1(SetOptimalUExtend, extend); }
-	inline	void			SetOptimalXExtend(bool extend) { SetOptimalXlExtend(extend); SetOptimalXuExtend(extend); }
-	inline	bool			IsOptimalYlExtend() { return m_Y0(IsOptimalLExtend); }
-	inline	void			SetOptimalYlExtend(bool extend) { m_Y1(SetOptimalLExtend, extend); }
-	inline	bool			IsOptimalYuExtend() { return m_Y0(IsOptimalUExtend); }
-	inline	void			SetOptimalYuExtend(bool extend) { m_Y1(SetOptimalUExtend, extend); }
-	inline	void			SetOptimalYExtend(bool extend) { SetOptimalYlExtend(extend); SetOptimalYuExtend(extend); }
-	inline	void			SetOptimalExtend(bool extend) { SetOptimalXExtend(extend); SetOptimalYExtend(extend); }
+	inline	void			SetXOptimalExtend(bool extend) { SetXOptimalLExtend(extend); SetXOptimalUExtend(extend); }
+	inline	void			SetYOptimalExtend(bool extend) { SetYOptimalLExtend(extend); SetYOptimalUExtend(extend); }
+	inline	void			SetOptimalExtend(bool extend) { SetXOptimalExtend(extend); SetYOptimalExtend(extend); }
 	
 	void				GetRange( double *xRange, double *yRange ){GetXRange(xRange); GetYRange(yRange);}
 	void				GetXRange( double *range ){m_X1(GetRange, range);}
@@ -125,109 +152,36 @@ public:
 	void				SetRange( double *xRange, double *yRange ){m_X2(SetRange, xRange[0], xRange[1]); m_Y2(SetRange, yRange[0], yRange[1]);}
 	void				SetRange( double xl, double xu, double yl, double yu ){m_X2(SetRange, xl, xu); m_Y2(SetRange, yl, yu);}
 
-	void				SetXRange( double *range ){m_X1(SetRange, range);}
+	virtual	void		SetXRange( double *range ){m_X1(SetRange, range);}
 	void				SetXRange( double low, double high, bool bRangeSet){m_X2(SetRange,low, high); m_X1(SetRangeSet, bRangeSet);}
 	virtual	void		SetXRange( double low, double high ){SetXRange(low, high, true);}
 	void				SetXRange( double low, double high, int nTicks, int nMinorTicks, double fTickMin, double fTickMax){GetClsRange(0)->SetRange(low, high, nTicks, nMinorTicks, fTickMin, fTickMax, true);}
-	void				SetYRange( double *range ){m_Y1(SetRange, range);}
+	virtual	void		SetYRange( double *range ){m_Y1(SetRange, range);}
 	void				SetYRange( double low, double high, bool bRangeSet){m_Y2(SetRange, low, high); m_Y1(SetRangeSet, bRangeSet);}
 	virtual	void		SetYRange( double low, double high ){SetYRange(low, high, true);}
 	void				SetYRange( double low, double high, int nTicks, int nMinorTicks, double fTickMin, double fTickMax){GetClsRange(1)->SetRange(low, high, nTicks, nMinorTicks, fTickMin, fTickMax, true);}
 
 	void				SetOptimalXRange( double low, double high ){m_X2(SetOptimalRange, low, high);}
 	void				SetOptimalYRange( double low, double high ){m_Y2(SetOptimalRange, low, high);}
-	
-	inline	bool			IsEqualXYRange(){ return m_bEqualXYRange; }
-	inline	void			SetEqualXYRange( bool equal ){ m_bEqualXYRange=equal; }
 
-	inline	void			SetStaticRange( bool staticrange ){ SetStaticXRange(staticrange); SetStaticYRange(staticrange); }
-	inline	bool			IsStaticXRange(){ return m_X0(IsStaticRange); }
-	inline	void			SetStaticXRange( bool staticrange ){ m_X1(SetStaticRange, staticrange); }
-	inline	bool			IsStaticYRange(){ return m_Y0(IsStaticRange); }
-	inline	void			SetStaticYRange( bool staticrange ){ m_Y1(SetStaticRange, staticrange); }
-
-	inline bool				IsAutoMajorTickX( void ) { return m_X0(IsAutoMajorTick); }
-	inline void				SetAutoMajorTickX( bool at ) { m_X1(SetAutoMajorTick, at); }
-	inline bool				IsAutoMajorTickY( void ) { return m_Y0(IsAutoMajorTick); }
-	inline void				SetAutoMajorTickY( bool at ) { m_Y1(SetAutoMajorTick, at); }
-	inline bool				IsAutoMinorTickX( void ) { return m_X0(IsAutoMinorTick); }
-	inline void				SetAutoMinorTickX( bool amt ) { m_X1(SetAutoMinorTick, amt); }
-	inline bool				IsAutoMinorTickY( void ) { return m_Y0(IsAutoMinorTick); }
-	inline void				SetAutoMinorTickY( bool amt ) { m_Y1(SetAutoMinorTick, amt); }
-	
-	inline	bool			IsFloatXTicks( void ) { return m_X0(IsFloatTicks); }
-	inline	void			SetFloatXTicks( bool flt ) { m_X1(SetFloatTicks, flt); }
-	inline	bool			IsFloatYTicks( void ) { return m_Y0(IsFloatTicks); }
-	inline	void			SetFloatYTicks( bool flt ) { m_Y1(SetFloatTicks, flt); }
-	inline	bool			IsFloatXTicksOld( void ) { return m_X0(IsFloatTicksOld); }
-	inline	void			SetFloatXTicksOld( bool flt ) { m_X1(SetFloatTicksOld, flt); }
-	inline	bool			IsFloatYTicksOld( void ) { return m_Y0(IsFloatTicksOld); }
-	inline	void			SetFloatYTicksOld( bool flt ) { m_Y1(SetFloatTicksOld, flt); }
-	inline	int				GetXTickCount(){ return m_X0(GetTickCount); }
-	inline	void			SetXTickCount(int count){ if(count<0)return; m_X1(SetTickCount, count); }
-	inline	int				GetYTickCount(){ return m_Y0(GetTickCount); }
-	inline	void			SetYTickCount(int count){ if(count<0)return; m_Y1(SetTickCount, count); }
-	inline	int				GetXMinorTickCount(){ return m_X0(GetMinorTickCount); }
-	inline	void			SetXMinorTickCount(int count){ if(count<=0)return; m_X1(SetMinorTickCount, count); }
-	inline	int				GetYMinorTickCount(){ return m_Y0(GetMinorTickCount); }
-	inline	void			SetYMinorTickCount(int count){ if(count<=0)return; m_Y1(SetMinorTickCount, count); }
-	inline	double			GetXTickMin(){ return m_X0(GetTickMin); }
-	inline	void			SetXTickMin(double val){ m_X1(SetTickMin, val); }
-	inline	double			GetXTickMax(){ return m_X0(GetTickMax); }
-	inline	void			SetXTickMax(double val){ m_X1(SetTickMax, val); }
-	inline	double			GetYTickMin(){ return m_Y0(GetTickMin); }
-	inline	void			SetYTickMin(double val){ m_Y1(SetTickMin, val); }
-	inline	double			GetYTickMax(){ return m_Y0(GetTickMax); }
-	inline	void			SetYTickMax(double val){ m_Y1(SetTickMax, val); }
-	inline	double			GetAtomX() { return m_X0(GetAtom); }
-	inline	void			SetAtomX( double val ) { m_X1(SetAtom, val); }
-	inline	double			GetAtomY() { return m_Y0(GetAtom); }
-	inline	void			SetAtomY( double val ) { m_Y1(SetAtom, val); }
-	inline	double			GetAtomZeroX() { return m_X0(GetAtomZero); }
-	inline	void			SetAtomZeroX( double val ) { m_X1(SetAtomZero, val); }
-	inline	double			GetAtomZeroY() { return m_Y0(GetAtomZero); }
-	inline	void			SetAtomZeroY( double val ) { m_Y1(SetAtomZero, val); }
-	inline	int				GetSegsPreferX() { return m_X0(GetSegsPrefer); }
-	inline	void			SetSegsPreferX( int val ) { m_X1(SetSegsPrefer, val); }
-	inline	int				GetSegsPreferY() { return m_Y0(GetSegsPrefer); }
-	inline	void			SetSegsPreferY( int val ) { m_Y1(SetSegsPrefer, val); }
-	inline	bool			IsXGapDetermined() { return m_X0(IsGapDetermined); }
-	inline	void			SetXGapDetermined(bool det) { m_X1(SetGapDetermined, det);}
-	inline	bool			IsYGapDetermined() { return m_Y0(IsGapDetermined); }
-	inline	void			SetYGapDetermined(bool det) { m_Y1(SetGapDetermined, det);}
-	inline	double			GetXTickGap() { return m_X0(GetTickGap); }
-	inline	void			SetXTickGap( double val ) { m_X1(SetTickGap, val); }
-	inline	double			GetYTickGap() { return m_Y0(GetTickGap); }
-	inline	void			SetYTickGap( double val ) { m_Y1(SetTickGap, val); }
-	inline	bool			IsXDefExpandWhileGapDet() { return m_X0(IsDefExpandWhileGapDet); }
-	inline	void			SetXDefExpandWhileGapDet( bool de ) { m_X1(SetDefExpandWhileGapDet, de); }
-	inline	bool			IsYDefExpandWhileGapDet() { return m_Y0(IsDefExpandWhileGapDet); }
-	inline	void			SetYDefExpandWhileGapDet( bool de ) { m_Y1(SetDefExpandWhileGapDet, de); }
-	
-	inline	bool			IsXLogarithm( void ) { return m_X0(IsLogarithm); }
-	inline	void			SetXLogarithm( bool log ){m_X1(SetLogarithm, log);}
-	inline	bool			IsYLogarithm( void ) { return m_Y0(IsLogarithm); }
-	inline	void			SetYLogarithm( bool log ){m_Y1(SetLogarithm, log);}
-
-	inline	bool			IsXRangeSet() { return m_X0(IsRangeSet); }
-	inline	void			SetXRangeSet(bool set) { m_X1(SetRangeSet, set); }
-	inline	bool			IsYRangeSet() { return m_Y0(IsRangeSet); }
-	inline	void			SetYRangeSet(bool set) { m_Y1(SetRangeSet, set); }
 	inline	void			IsRangeSet( bool &xRangeSet, bool &yRangeSet ) { xRangeSet = m_X0(IsRangeSet); yRangeSet = m_Y0(IsRangeSet); }
 	inline	void			SetRangeSet(bool xRangeSet, bool yRangeSet){ m_X1(SetRangeSet, xRangeSet); m_Y1(SetRangeSet, yRangeSet); }
-	inline  void			SetRangeSet(bool bRangeSet){for(int i=0; i<(int)m_vpRanges.size(); i++)GetClsRange(i)->SetRangeSet(bRangeSet);}
+	inline	void			ResetXRange(){SetXRangeSet(false);}
+	inline	void			ResetYRange(){SetYRangeSet(false);}
+	inline	void			ResetRanges(){SetXRangeSet(false); SetYRangeSet(false);}
+	
 
-	inline	void			ExpandXL(){int tick=GetXTickCount(); double range[2]; GetXRange(range); double len=MyRange(range); range[0]-=len/(tick+1); tick++; SetXRange(range); SetXTickCount(tick);}
-	inline	void			ExpandXH(){int tick=GetXTickCount(); double range[2]; GetXRange(range); double len=MyRange(range); range[1]+=len/(tick+1); tick++; SetXRange(range); SetXTickCount(tick);}
+	inline	void			ExpandXL(){int tick=GetXTickCount(); double range[2]; GetXRange(range); double len=MyRange(range); range[0]-=len/(tick+1); ++tick; SetXRange(range); SetXTickCount(tick);}
+	inline	void			ExpandXH(){int tick=GetXTickCount(); double range[2]; GetXRange(range); double len=MyRange(range); range[1]+=len/(tick+1); ++tick; SetXRange(range); SetXTickCount(tick);}
 	inline	void			ExpandXLH(){ExpandXL(); ExpandXH();}
-	inline	void			ExpandYL(){int tick=GetYTickCount(); double range[2]; GetYRange(range); double len=MyRange(range); range[0]-=len/(tick+1); tick++; SetYRange(range); SetYTickCount(tick);}
-	inline	void			ExpandYH(){int tick=GetYTickCount(); double range[2]; GetYRange(range); double len=MyRange(range); range[1]+=len/(tick+1); tick++; SetYRange(range); SetYTickCount(tick);}
+	inline	void			ExpandYL(){int tick=GetYTickCount(); double range[2]; GetYRange(range); double len=MyRange(range); range[0]-=len/(tick+1); ++tick; SetYRange(range); SetYTickCount(tick);}
+	inline	void			ExpandYH(){int tick=GetYTickCount(); double range[2]; GetYRange(range); double len=MyRange(range); range[1]+=len/(tick+1); ++tick; SetYRange(range); SetYTickCount(tick);}
 	inline	void			ExpandYLH(){ExpandYL(); ExpandYH();}
-	inline	void			ShrinkXL(){int tick=GetXTickCount(); if(tick==0)return; double range[2]; GetXRange(range); double len=MyRange(range); range[0]+=len/(tick+1); tick--; SetXRange(range); SetXTickCount(tick);}
-	inline	void			ShrinkXH(){int tick=GetXTickCount(); if(tick==0)return; double range[2]; GetXRange(range); double len=MyRange(range); range[1]-=len/(tick+1); tick--; SetXRange(range); SetXTickCount(tick);}
+	inline	void			ShrinkXL(){int tick=GetXTickCount(); if(tick==0)return; double range[2]; GetXRange(range); double len=MyRange(range); range[0]+=len/(tick+1); --tick; SetXRange(range); SetXTickCount(tick);}
+	inline	void			ShrinkXH(){int tick=GetXTickCount(); if(tick==0)return; double range[2]; GetXRange(range); double len=MyRange(range); range[1]-=len/(tick+1); --tick; SetXRange(range); SetXTickCount(tick);}
 	inline	void			ShrinkXLH(){ExpandXL(); ExpandXH();}
-	inline	void			ShrinkYL(){int tick=GetYTickCount(); if(tick==0)return; double range[2]; GetYRange(range); double len=MyRange(range); range[0]+=len/(tick+1); tick--; SetYRange(range); SetYTickCount(tick);}
-	inline	void			ShrinkYH(){int tick=GetYTickCount(); if(tick==0)return; double range[2]; GetYRange(range); double len=MyRange(range); range[1]-=len/(tick+1); tick--; SetYRange(range); SetYTickCount(tick);}
+	inline	void			ShrinkYL(){int tick=GetYTickCount(); if(tick==0)return; double range[2]; GetYRange(range); double len=MyRange(range); range[0]+=len/(tick+1); --tick; SetYRange(range); SetYTickCount(tick);}
+	inline	void			ShrinkYH(){int tick=GetYTickCount(); if(tick==0)return; double range[2]; GetYRange(range); double len=MyRange(range); range[1]-=len/(tick+1); --tick; SetYRange(range); SetYTickCount(tick);}
 	inline	void			ShrinkYLH(){ExpandYL(); ExpandYH();}
 
 	inline	void			MoveXL(){ExpandXL(); ShrinkXH();}
@@ -247,12 +201,12 @@ public:
 template<int nDims>
 CRanges<nDims>::CRanges()
 {
-	m_vpRanges.resize(nDims);
+	this->m_vpRanges.resize(nDims);
 	CRangeImpl *pRI;
-	for(int i=0; i<nDims; i++)
+	for(int i=0; i<nDims; ++i)
 	{
 		pRI = new CRangeImpl;
-		m_vpRanges[i] = pRI;
+		this->m_vpRanges[i] = pRI;
 	}
 	SetDefaults();
 }
@@ -260,73 +214,70 @@ CRanges<nDims>::CRanges()
 template<int nDims>
 CRanges<nDims>::~CRanges()
 {
-	while(m_vpRanges.size()>0)
+	while(this->m_vpRanges.size()>0)
 	{
-		delete m_vpRanges[0];
-		m_vpRanges.erase(m_vpRanges.begin());
+		if(this->m_vpRanges.back())delete this->m_vpRanges.back();
+		this->m_vpRanges.pop_back();
 	}
 }
 
 template<int nDims>
 void	CRanges<nDims>::SetDefaults()
 {
-	//	m_pfXPlotRange[0] = 0.0;
-	//	m_pfXPlotRange[1] = 1.0;
-	//	m_pfYPlotRange[0] = 0.0;
-	//	m_pfYPlotRange[1] = 1.0;
-	//	m_pfLastXPlotRange[0] = 0.0;
-	//	m_pfLastXPlotRange[1] = 1.0;
-	//	m_pfLastYPlotRange[0] = 0.0;
-	//	m_pfLastYPlotRange[1] = 1.0;
-	//m_bXRangeSet = false;
-	//m_bYRangeSet = false;
-	
-	m_bEqualXYRange = false;
-	//m_bStaticRange = false;
-	
-	//	m_bXAutoRange = true;
-	//	m_bYAutoRange = true;
-	
-	//	m_bExactXRange = false;
-	//	m_bExactYRange = false;
-	//	m_bOptimalExactXRange = true;
-	//	m_bOptimalExactYRange = true;
-	//	m_bOptimalXZeroRepair = true;
-	//	m_bOptimalYZeroRepair = true;
-	//	m_bOptimalXSymetryRepair = true;
-	//	m_bOptimalYSymetryRepair = true;
-	//	m_bOptimalXlExtend	= false;
-	//	m_bOptimalXuExtend	= false;
-	//	m_bOptimalYlExtend	= false;
-	//	m_bOptimalYuExtend	= false;
-	
-	//	m_bAutoMajorTickX = true;
-	//	m_bAutoMajorTickY = true;
-	//	m_bAutoMinorTickX = true;
-	//	m_bAutoMinorTickY = true;
-	
-	//	m_fAtomX = 1.0;
-	//	m_fAtomY = 1.0;
-	//	m_fAtomZeroX = 0.0;
-	//	m_fAtomZeroY = 0.0;
-	
-	//	m_bXLogarithm = false;
-	//	m_bYLogarithm = false;
-	
-	//	m_bFloatXTicks = false;
-	//	m_bFloatYTicks = false;
-	
-	//	m_bFloatXTicksOld = false;
-	//	m_bFloatYTicksOld = false;
+	this->m_bEqualXYRange = false;
+}
+
+template<int nDims>
+void	CRanges<nDims>::CopySettings(const CRanges *src)
+{
+	DECLARE_MEMBER_SET(EqualXYRange, b);
+	for(size_t i=0; i<nDims; ++i)
+	{
+		this->m_vpRanges[i]->CopySettings(src->GetClsRangeConst((int)i));
+	}
+}
+
+template<int nDims>
+void	CRanges<nDims>::CopyAll(const CRanges *src)
+{
+	CopySettings(src);
+}
+
+template<int nDims>
+void	CRanges<nDims>::Serialize(CMyArchive &ar)
+{
+	if(ar.IsStoreing())
+	{
+		ar<<_TEXT("ForRanges");
+	}
+	else
+	{
+		tstring buf;
+		ar>>buf;
+	}
+	DECLARE_SERIAL_MEMBER(EqualXYRange, b);
+	for(size_t i=0; i<nDims; ++i)
+	{
+		this->m_vpRanges[i]->Serialize(ar);
+	}
 }
 
 template<int nDims>
 CRangeImpl*		CRanges<nDims>::GetClsRange(int nIndex)
 {
-	if(nIndex<0 || nIndex>(int)m_vpRanges.size())
+	if(nIndex<0 || nIndex>(int)this->m_vpRanges.size())
 		return 0;
 	else
-		return m_vpRanges[nIndex];
+		return this->m_vpRanges[nIndex];
+}
+
+template<int nDims>
+CRangeImpl*		CRanges<nDims>::GetClsRangeConst(int nIndex)const
+{
+	if(nIndex<0 || nIndex>(int)this->m_vpRanges.size())
+		return 0;
+	else
+		return this->m_vpRanges[nIndex];
 }
 
 template<int nDims>

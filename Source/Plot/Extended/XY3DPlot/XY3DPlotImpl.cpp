@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,33 +12,101 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
 #pragma warning(disable:4786)
 #include "../../Basic/MyGdiPlus.h"
-#include "../../Basic/PlotData.h"
+#include "../../Basic/Renderring/RenderActions.h"	/* [DX-P6A-text] */
+#include "../../Basic/PlotData/PlotData.h"
 #include "XY3DPlotImpl.h"
 #include "../../Basic/MyConst.h"
+#include "../../Basic/MyMemDC.h"
 
 using namespace NsCChart;
 
 CXY3DPlotImpl::CXY3DPlotImpl()
 {
 	m_pAxisZ	=	new CAxisImpl(this);
-	m_pAxisZ->SetTickLabelSEOnly(true);
+	//m_pAxisZ->SetTickLabelSEOnly(true);
 	m_pAxisZ->SetShowMinorTicks(false);
 
 	SetXRange(0.0, 1.0);
 	SetYRange(0.0, 1.0);
+
+	SetShowXYMajorGrid(true);
+
+//	AddBLAxis();
+
+	// [FIX Z1] These members are serialized (ZRange[0/1], ZRangeSet, MajorTicksZ, MinorTicksZ)
+	// but were never initialized. An uninitialized bool (m_bZRangeSet) is 0xCD=205 in debug;
+	// the bool extractor (istream>>bool) only accepts 0/1, so a LoadPlot of a saved-default
+	// XY3D plot fails the extraction (failbit) and desyncs the whole archive token stream
+	// (same root cause as [Y6]). Initialize to sane defaults.
+	m_pfZRange[0]	=	0.0;
+	m_pfZRange[1]	=	1.0;
+	m_bZRangeSet	=	false;
+	m_nMajorTicksZ	=	5;
+	m_nMinorTicksZ	=	5;
 }
 
 CXY3DPlotImpl::~CXY3DPlotImpl()
 {
 	delete	m_pAxisZ;
 	DeleteAllData();
+}
+
+void	CXY3DPlotImpl::CopySettings(const CXY3DPlotImpl *src)
+{
+	CXY3DPlot::CopySettings(src);
+	CXYPlotImpl::CopySettings(src);
+
+	m_pAxisZ->CopySettings(src->m_pAxisZ);
+
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+	memcpy_s(m_pfZRange, 2*sizeof(double), src->m_pfZRange, 2*sizeof(double));
+#else
+	memcpy(m_pfZRange, src->m_pfZRange, 2*sizeof(double));
+#endif
+	DECLARE_MEMBER_SET(ZRangeSet, b);
+	DECLARE_MEMBER_SET(MajorTicksZ, n);
+	DECLARE_MEMBER_SET(MinorTicksZ, n);
+}
+
+void	CXY3DPlotImpl::CopyAll(const CXY3DPlotImpl *src)
+{
+	CXY3DPlot::CopyAll(src);
+	CXYPlotImpl::CopyAll(src);
+
+	m_pAxisZ->CopyAll(src->m_pAxisZ);
+
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+	memcpy_s(m_pfZRange, 2*sizeof(double), src->m_pfZRange, 2*sizeof(double));
+#else
+	memcpy(m_pfZRange, src->m_pfZRange, 2*sizeof(double));
+#endif
+	DECLARE_MEMBER_SET(ZRangeSet, b);
+	DECLARE_MEMBER_SET(MajorTicksZ, n);
+	DECLARE_MEMBER_SET(MinorTicksZ, n);
+}
+
+void		CXY3DPlotImpl::Serialize(CMyArchive &ar)
+{
+	DECLARE_SERIAL_HEADER(ForXY3DPlotImpl);
+
+	CXY3DPlot::Serialize(ar);
+	CXYPlotImpl::Serialize(ar);
+
+	m_pAxisZ->Serialize(ar);
+
+	DECLARE_SERIAL_MEMBER(ZRange[0], pf);
+	DECLARE_SERIAL_MEMBER(ZRange[1], pf);
+
+	DECLARE_SERIAL_MEMBER(ZRangeSet, b);
+	DECLARE_SERIAL_MEMBER(MajorTicksZ, n);
+	DECLARE_SERIAL_MEMBER(MinorTicksZ, n);
 }
 
 int			CXY3DPlotImpl::GetZTickCount()
@@ -58,8 +126,7 @@ void		CXY3DPlotImpl::SetZMinorTickCount(int count)
 	m_nMinorTicksZ = count;
 }
 
-
-void		CXY3DPlotImpl::DrawPlotDataEach( HDC hDC, double *xRange, double *yRange )
+void		CXY3DPlotImpl::DrawPlotDataEach( HDC hDC, const double **ppfRange )
 {
 	RECT plotRect = GetLastPlotRect();
 	RECT plotRectL = GetPlotRectL(plotRect);
@@ -67,30 +134,30 @@ void		CXY3DPlotImpl::DrawPlotDataEach( HDC hDC, double *xRange, double *yRange )
 	double zRange[2];
 	GetPlotZRange(zRange);
 
-	vector<DataPoint2D> vData;
+	MyVData2D vData;
 
 	SetLastPlotRect(plotRectL);
 
 	int i;
-	for( i = 0; i < GetPlotDataCount(); i++ )
+	for( i = 0; i < GetPlotDataCount(); ++i )
 	{
 		// modify data
-		Get2DData(i, vData, plotRectL, xRange, yRange, zRange);
+		Get2DData(i, vData, plotRectL, ppfRange[0], ppfRange[1], zRange);
 		// draw data
-		DrawSinglePlotData(i, hDC, xRange, yRange);
+		DrawSinglePlotData(i, hDC, ppfRange);
 		// restore data
 		Reset2DData(i, vData);
 	}
 	SetLastPlotRect(plotRect);
 }
 
-void		CXY3DPlotImpl::DrawFillArea(  int which, HDC hDC, RECT plotRect, double *xRange, double *yRange )
+void		CXY3DPlotImpl::DrawFillArea(  int which, HDC hDC, const RECT &plotRect, const double **ppfRange )
 {
 	if(!GetAbsPlotData(which)->IsVisible())return;
 	if(!GetAbsPlotData(which)->IsDataFill())return;
 
 	if(GetAbsPlotData(which)->GetDataFillMode() == kDataFillClosed)
-		GetAbsPlotData(which)->DrawFillArea(hDC, plotRect, xRange, yRange);
+		GetAbsPlotData(which)->DrawFillArea(hDC, plotRect, ppfRange);
 
 	HBRUSH		hBrush, hOldBrush;
 	HPEN		hPen, hOldPen;
@@ -104,10 +171,11 @@ void		CXY3DPlotImpl::DrawFillArea(  int which, HDC hDC, RECT plotRect, double *x
 	double xScale, yScale;
 	POINT *myPoints;
 	int nPts4Fill;
-	xScale = GetAbsPlotData(which)->xScale;
-	yScale = GetAbsPlotData(which)->yScale;
-	myPoints = GetAbsPlotData(which)->pPointsGdi;
-	nPts4Fill = GetAbsPlotData(which)->nPts4Fill;
+	xScale = GetAbsPlotData(which)->m_xScale;
+	yScale = GetAbsPlotData(which)->m_yScale;
+	//myPoints = GetAbsPlotData(which)->pPointsGdi;
+	myPoints = GetAbsPlotData(which)->m_lnSeg.m_pPoints;
+	nPts4Fill = GetAbsPlotData(which)->m_lnSeg.m_nPts4Fill;
 
 	nDatas = dataSet->GetDataCount();
 	
@@ -124,7 +192,7 @@ void		CXY3DPlotImpl::DrawFillArea(  int which, HDC hDC, RECT plotRect, double *x
 	double scaleZ;
 	double zRange[2];
 	GetPlotZRange(zRange);
-	scaleZ = m_fLenZAxis / (zRange[1] - zRange[0]);
+	scaleZ = (zRange[1]==zRange[0]) ? 0.0 : m_fLenZAxis / (zRange[1] - zRange[0]);	/* [FIX G-19] */
 
 	switch(GetAbsPlotData(which)->GetDataFillBrushType())
 	{
@@ -148,18 +216,18 @@ void		CXY3DPlotImpl::DrawFillArea(  int which, HDC hDC, RECT plotRect, double *x
 	hPen = (HPEN)GetStockObject(NULL_PEN);
 	hOldPen = (HPEN)SelectObject(hDC, hPen);
 		
-	for(i=0; i<nDatas-1; i++)
+	for(i=0; i<nDatas-1; ++i)
 	{
 		PtsForSeg[0] = myPoints[i];
 		PtsForSeg[1] = myPoints[i+1];
 
-		if(i+1 >= (int)((XY3DProp*)GetAbsPlotData(which)->GetExtProp())->vfZData.size())break;
-		z = (((XY3DProp*)GetAbsPlotData(which)->GetExtProp())->vfZData[i] - zRange[0])*scaleZ;
+		if(i+1 >= (int)((XY3DProp*)GetAbsPlotData(which)->GetExtProp())->m_vfZData.size())break;
+		z = (((XY3DProp*)GetAbsPlotData(which)->GetExtProp())->m_vfZData[i] - zRange[0])*scaleZ;
 		zx1 = z * cos(m_fAngleZAxis*myPi/180.0);
 		zy1 = z * sin(m_fAngleZAxis*myPi/180.0);
 		x1 = myPoints[i].x - zx1;///xScale;
 		y1 = myPoints[i].y + zy1;///yScale;
-		z = (((XY3DProp*)GetAbsPlotData(which)->GetExtProp())->vfZData[i+1] - zRange[0])*scaleZ;
+		z = (((XY3DProp*)GetAbsPlotData(which)->GetExtProp())->m_vfZData[i+1] - zRange[0])*scaleZ;
 		zx2 = z * cos(m_fAngleZAxis*myPi/180.0);
 		zy2 = z * sin(m_fAngleZAxis*myPi/180.0);
 		x2 = myPoints[i+1].x - zx2;///xScale;
@@ -198,7 +266,8 @@ void		CXY3DPlotImpl::DrawFillArea(  int which, HDC hDC, RECT plotRect, double *x
 		if(GetAbsPlotData(which)->GetDataFillAlpha() == 255)
 		{
 			// GDI+ not needed
-			StrokeAndFillPath(hDC);
+			if(!FillCurrentPathBrush(hDC, hBrush))	/* [DX-P5A-pathcall] */
+				StrokeAndFillPath(hDC);
 		}
 		else
 		{
@@ -222,20 +291,21 @@ void		CXY3DPlotImpl::DrawFillArea(  int which, HDC hDC, RECT plotRect, double *x
 	}
 		
 	SelectObject(hDC,hOldBrush);
-	DeleteObject(hBrush);
+	if(hBrush!=(HBRUSH)GetStockObject(NULL_BRUSH))DeleteObject(hBrush);	/* [FIX G-20] */
 	SelectObject(hDC, hOldPen);
-	DeleteObject(hPen);
+	if(hPen!=(HPEN)GetStockObject(NULL_PEN))DeleteObject(hPen);	/* [FIX G-20] */
 }
 
-void		CXY3DPlotImpl::DrawAxes( HDC hDC )//, RECT clientRect, RECT plotRect )
+void		CXY3DPlotImpl::DrawAxes( HDC hDC, const RECT &clientRect, const RECT &plotRect )
 {
-	RECT plotRect = GetLastPlotRect();
+//	RECT plotRect = GetLastPlotRect();
+	RECT backRect = plotRect;
 	RECT plotRectL = GetPlotRectL(plotRect);
 	RECT plotRectU = GetPlotRectU(plotRect);
 
 	CAxisImpl *axis;
 	// Draw the axes
-	for( int i = 0; i < GetAxesCount(); i++ )
+	for( int i = 0; i < GetAxesCount(); ++i )
 	{
 		axis = GetAxis(i);
 		if(axis->IsVisible())
@@ -243,21 +313,21 @@ void		CXY3DPlotImpl::DrawAxes( HDC hDC )//, RECT clientRect, RECT plotRect )
 			if(axis->GetLocation() == kLocationLeft || axis->GetLocation() == kLocationBottom)
 			{
 				SetLastPlotRect(plotRectL);
-				axis->OnDraw( hDC);
+				axis->OnDraw( hDC, clientRect, plotRectL);
 			}
 			else if(axis->GetLocation() == kLocationRight || axis->GetLocation() == kLocationTop)
 			{
 				SetLastPlotRect(plotRectU);
-				axis->OnDraw( hDC );
+				axis->OnDraw( hDC, clientRect, plotRectU );
 			}
 		}
 	}
-	SetLastPlotRect(plotRect);
+	SetLastPlotRect(backRect);
 
-	DrawZAxis(hDC, plotRect);
+	DrawZAxis(hDC, backRect);
 }
 
-void		CXY3DPlotImpl::Get2DData( int which, vector<DataPoint2D> &vData, RECT plotRectL, double *xRange, double *yRange, double *zRange )
+void		CXY3DPlotImpl::Get2DData( int which, MyVData2D &vData, const RECT plotRectL, const double *xRange, const double *yRange, const double *zRange )
 {
 	if(which <0 || which >= GetPlotDataCount())return;
 	CPlotData<DataPoint2D> *pDataSet = GetAbsPlotData(which);
@@ -266,15 +336,15 @@ void		CXY3DPlotImpl::Get2DData( int which, vector<DataPoint2D> &vData, RECT plot
 	
 	scaleX = (plotRectL.right - plotRectL.left) / (xRange[1] - xRange[0]);
 	scaleY = (plotRectL.bottom - plotRectL.top) / (yRange[1] - yRange[0]);
-	scaleZ = m_fLenZAxis / (zRange[1] - zRange[0]);
+	scaleZ = (zRange[1]==zRange[0]) ? 0.0 : m_fLenZAxis / (zRange[1] - zRange[0]);	/* [FIX G-19] */
 
 	double z, zx, zy;
 
 	vData = pDataSet->GetData();
-	for( int j = 0; j < (int)pDataSet->GetDataCount(); j++)
+	for( int j = 0; j < (int)pDataSet->GetDataCount(); ++j)
 	{
-		if(j >= (int)((XY3DProp*)GetAbsPlotData(which)->GetExtProp())->vfZData.size())break;
-		z = (((XY3DProp*)GetAbsPlotData(which)->GetExtProp())->vfZData[j] - zRange[0])*scaleZ;
+		if(j >= (int)((XY3DProp*)GetAbsPlotData(which)->GetExtProp())->m_vfZData.size())break;
+		z = (((XY3DProp*)GetAbsPlotData(which)->GetExtProp())->m_vfZData[j] - zRange[0])*scaleZ;
 		zx = z * cos(m_fAngleZAxis*myPi/180.0);
 		zy = z * sin(m_fAngleZAxis*myPi/180.0);
 		pDataSet->GetData()[j].val[0] += zx/scaleX;
@@ -282,7 +352,7 @@ void		CXY3DPlotImpl::Get2DData( int which, vector<DataPoint2D> &vData, RECT plot
 	}
 }
 
-void		CXY3DPlotImpl::Reset2DData( int which, vector<DataPoint2D> &vData )
+void		CXY3DPlotImpl::Reset2DData( int which, MyVData2D &vData )
 {
 	if(which <0 || which >= GetPlotDataCount())return;
 
@@ -291,7 +361,7 @@ void		CXY3DPlotImpl::Reset2DData( int which, vector<DataPoint2D> &vData )
 	pDataSet->GetData() = vData;
 }
 
-void		CXY3DPlotImpl::DrawZAxis( HDC hDC, RECT plotRect )
+void		CXY3DPlotImpl::DrawZAxis( HDC hDC, const RECT &plotRect )
 {
 	DrawZAxisLine(hDC, plotRect);
 	DrawZAxisMajorTicks(hDC, plotRect);
@@ -299,7 +369,7 @@ void		CXY3DPlotImpl::DrawZAxis( HDC hDC, RECT plotRect )
 	DrawZAxisTickLabels(hDC, plotRect);
 }
 
-void		CXY3DPlotImpl::DrawZAxisLine( HDC hDC, RECT plotRect )
+void		CXY3DPlotImpl::DrawZAxisLine( HDC hDC, const RECT &plotRect )
 {
 	CAxisImpl *axis = m_pAxisZ;
 		
@@ -312,13 +382,13 @@ void		CXY3DPlotImpl::DrawZAxisLine( HDC hDC, RECT plotRect )
 	GetZAxisDist(dx, dy);
 	
 	MoveToEx(hDC, int(plotRect.right - dx), plotRect.bottom, NULL);
-	LineTo(hDC, plotRect.right, int(plotRect.bottom - dy));
+	if(!LineToGuarded(hDC, plotRect.right, int(plotRect.bottom - dy))) LineTo(hDC, plotRect.right, int(plotRect.bottom - dy)) /* [DX-P6B-line] */;
 	
 	SelectObject(hDC,hOldPen);
 	DeleteObject(hPen);
 }
 
-void		CXY3DPlotImpl::DrawZAxisMajorTicks( HDC hDC, RECT plotRect )
+void		CXY3DPlotImpl::DrawZAxisMajorTicks( HDC hDC, const RECT &plotRect )
 {
 	CAxisImpl *axis = m_pAxisZ;
 
@@ -351,7 +421,7 @@ void		CXY3DPlotImpl::DrawZAxisMajorTicks( HDC hDC, RECT plotRect )
 	ddy = dy / (GetZTickCount() + 1);
 
 	int			i;
-	for( i = 0; i <= GetZTickCount()+1; i++ )
+	for( i = 0; i <= GetZTickCount()+1; ++i )
 	{
 		switch(axis->GetTickPosition())
 		{
@@ -360,21 +430,21 @@ void		CXY3DPlotImpl::DrawZAxisMajorTicks( HDC hDC, RECT plotRect )
 			tickPoint.y = long(plotRect.bottom - i* ddy);
 			MoveToEx(hDC, tickPoint.x, tickPoint.y, NULL);
 			tickPoint.y -= tickMarkLength;
-			LineTo(hDC, tickPoint.x, tickPoint.y);
+			if(!LineToGuarded(hDC, tickPoint.x, tickPoint.y)) LineTo(hDC, tickPoint.x, tickPoint.y) /* [DX-P6B-line] */;
 			break;
 		case kTickPositionInner:
 			tickPoint.x = long(plotRect.right - dx + i*ddx);
 			tickPoint.y = long(plotRect.bottom - i* ddy);
 			MoveToEx(hDC, tickPoint.x, tickPoint.y, NULL);
 			tickPoint.y += tickMarkLength;
-			LineTo(hDC, tickPoint.x, tickPoint.y);
+			if(!LineToGuarded(hDC, tickPoint.x, tickPoint.y)) LineTo(hDC, tickPoint.x, tickPoint.y) /* [DX-P6B-line] */;
 			break;
 		case kTickPositionBoth:
 			tickPoint.x = long(plotRect.right - dx + i*ddx);
 			tickPoint.y = long(plotRect.bottom - i* ddy - tickMarkLength/2.0);
 			MoveToEx(hDC, tickPoint.x, tickPoint.y, NULL);
 			tickPoint.y += tickMarkLength;
-			LineTo(hDC, tickPoint.x, tickPoint.y);
+			if(!LineToGuarded(hDC, tickPoint.x, tickPoint.y)) LineTo(hDC, tickPoint.x, tickPoint.y) /* [DX-P6B-line] */;
 			break;
 		default:
 			break;
@@ -385,7 +455,7 @@ void		CXY3DPlotImpl::DrawZAxisMajorTicks( HDC hDC, RECT plotRect )
 	DeleteObject(hPen);
 }
 
-void		CXY3DPlotImpl::DrawZAxisMinorTicks( HDC hDC, RECT plotRect )
+void		CXY3DPlotImpl::DrawZAxisMinorTicks( HDC hDC, const RECT &plotRect )
 {
 	CAxisImpl *axis = m_pAxisZ;
 	
@@ -422,9 +492,9 @@ void		CXY3DPlotImpl::DrawZAxisMinorTicks( HDC hDC, RECT plotRect )
 	dddx = ddx / GetZMinorTickCount();
 	dddy = ddy / GetZMinorTickCount();
 	
-	for( i = 0; i < GetZTickCount()+1; i++ )
+	for( i = 0; i < GetZTickCount()+1; ++i )
 	{
-		for( j = 1; j < GetZMinorTickCount(); j++)
+		for( j = 1; j < GetZMinorTickCount(); ++j)
 		{
 			switch(axis->GetTickPosition())
 			{
@@ -433,21 +503,21 @@ void		CXY3DPlotImpl::DrawZAxisMinorTicks( HDC hDC, RECT plotRect )
 				tickPoint.y = long(plotRect.bottom - i* ddy - j*dddy);
 				MoveToEx(hDC, tickPoint.x, tickPoint.y, NULL);
 				tickPoint.y -= tickMarkLength;
-				LineTo(hDC, tickPoint.x, tickPoint.y);
+				if(!LineToGuarded(hDC, tickPoint.x, tickPoint.y)) LineTo(hDC, tickPoint.x, tickPoint.y) /* [DX-P6B-line] */;
 				break;
 			case kTickPositionInner:
 				tickPoint.x = long(plotRect.right - dx + i*ddx + j*dddx);
 				tickPoint.y = long(plotRect.bottom - i* ddy - j*dddy);
 				MoveToEx(hDC, tickPoint.x, tickPoint.y, NULL);
 				tickPoint.y += tickMarkLength;
-				LineTo(hDC, tickPoint.x, tickPoint.y);
+				if(!LineToGuarded(hDC, tickPoint.x, tickPoint.y)) LineTo(hDC, tickPoint.x, tickPoint.y) /* [DX-P6B-line] */;
 				break;
 			case kTickPositionBoth:
 				tickPoint.x = long(plotRect.right - dx + i*ddx + j*dddx);
 				tickPoint.y = long(plotRect.bottom - i* ddy - j*dddy - tickMarkLength/2.0);
 				MoveToEx(hDC, tickPoint.x, tickPoint.y, NULL);
 				tickPoint.y += tickMarkLength;
-				LineTo(hDC, tickPoint.x, tickPoint.y);
+				if(!LineToGuarded(hDC, tickPoint.x, tickPoint.y)) LineTo(hDC, tickPoint.x, tickPoint.y) /* [DX-P6B-line] */;
 				break;
 			default:
 				break;
@@ -460,7 +530,7 @@ void		CXY3DPlotImpl::DrawZAxisMinorTicks( HDC hDC, RECT plotRect )
 	DeleteObject(hPen);
 }
 
-void		CXY3DPlotImpl::DrawZAxisTickLabels( HDC hDC, RECT plotRect )
+void		CXY3DPlotImpl::DrawZAxisTickLabels( HDC hDC, const RECT &plotRect )
 {
 	CAxisImpl *axis = m_pAxisZ;
 
@@ -507,7 +577,7 @@ void		CXY3DPlotImpl::DrawZAxisTickLabels( HDC hDC, RECT plotRect )
 	SetBkMode(hDC, TRANSPARENT );
 	SetTextColor(hDC, ticklabelcolor );
 
-	for( i = 0; i <= GetZTickCount()+1; i++ )
+	for( i = 0; i <= GetZTickCount()+1; ++i )
 	{
 		if(axis->IsTickLabelSEOnly())
 		{
@@ -529,7 +599,7 @@ void		CXY3DPlotImpl::DrawZAxisTickLabels( HDC hDC, RECT plotRect )
 		textRect.right = textRect.left + tmSize.cx;
 		textRect.bottom = textRect.top + tmSize.cy;
 
-		DrawText(hDC, tickLabel.c_str(), (int)tickLabel.length(), &textRect, DT_LEFT);
+		if(!DrawTextGuarded(hDC, tickLabel.c_str(), (int)tickLabel.length(), &textRect, DT_LEFT)) DrawText(hDC, tickLabel.c_str(), (int)tickLabel.length(), &textRect, DT_LEFT) /* [DX-P6A-text] */;
 	}
 
 	SelectObject( hDC, hOldFont);
@@ -560,19 +630,19 @@ void		CXY3DPlotImpl::DrawFrame( HDC hDC )//, RECT plotRect )
 	
 	//
 	MoveToEx(hDC, int(plotRect.left + dx), int(plotRect.bottom - dy), NULL);
-	LineTo(hDC, plotRect.right, int(plotRect.bottom - dy));
-	LineTo(hDC, plotRect.right, plotRect.top);
-	LineTo(hDC, int(plotRect.left + dx), plotRect.top);
-	LineTo(hDC, int(plotRect.left + dx), int(plotRect.bottom - dy));
+	if(!LineToGuarded(hDC, plotRect.right, int(plotRect.bottom - dy))) LineTo(hDC, plotRect.right, int(plotRect.bottom - dy)) /* [DX-P6B-line] */;
+	if(!LineToGuarded(hDC, plotRect.right, plotRect.top)) LineTo(hDC, plotRect.right, plotRect.top) /* [DX-P6B-line] */;
+	if(!LineToGuarded(hDC, int(plotRect.left + dx), plotRect.top)) LineTo(hDC, int(plotRect.left + dx), plotRect.top) /* [DX-P6B-line] */;
+	if(!LineToGuarded(hDC, int(plotRect.left + dx), int(plotRect.bottom - dy))) LineTo(hDC, int(plotRect.left + dx), int(plotRect.bottom - dy)) /* [DX-P6B-line] */;
 
 	MoveToEx(hDC, int(plotRect.left + dx), plotRect.top, NULL);
-	LineTo(hDC, plotRect.left, int(plotRect.top + dy));
-	LineTo(hDC, plotRect.left, plotRect.bottom);
-	LineTo(hDC, int(plotRect.left + dx), int(plotRect.bottom - dy));
+	if(!LineToGuarded(hDC, plotRect.left, int(plotRect.top + dy))) LineTo(hDC, plotRect.left, int(plotRect.top + dy)) /* [DX-P6B-line] */;
+	if(!LineToGuarded(hDC, plotRect.left, plotRect.bottom)) LineTo(hDC, plotRect.left, plotRect.bottom) /* [DX-P6B-line] */;
+	if(!LineToGuarded(hDC, int(plotRect.left + dx), int(plotRect.bottom - dy))) LineTo(hDC, int(plotRect.left + dx), int(plotRect.bottom - dy)) /* [DX-P6B-line] */;
 
 	MoveToEx(hDC, plotRect.left, plotRect.bottom, NULL);
-	LineTo(hDC, int(plotRect.right - dx), plotRect.bottom);
-	LineTo(hDC, plotRect.right, int(plotRect.bottom - dy));
+	if(!LineToGuarded(hDC, int(plotRect.right - dx), plotRect.bottom)) LineTo(hDC, int(plotRect.right - dx), plotRect.bottom) /* [DX-P6B-line] */;
+	if(!LineToGuarded(hDC, plotRect.right, int(plotRect.bottom - dy))) LineTo(hDC, plotRect.right, int(plotRect.bottom - dy)) /* [DX-P6B-line] */;
 
 	SelectObject(hDC, hOldBrush);
 	DeleteObject(hBrush);
@@ -588,179 +658,181 @@ void		CXY3DPlotImpl::DrawGrids( HDC hDC )//, RECT plotRect )
 	DrawZXGrids(hDC, plotRect);
 }
 
-void		CXY3DPlotImpl::DrawXYGrids( HDC hDC, RECT plotRect )
+void		CXY3DPlotImpl::DrawXYGrids( HDC hDC, const RECT &plotRect )
 {
-	plotRect = GetPlotRectU(plotRect);
+	RECT pltRect = GetPlotRectU(plotRect);
 	RECT plotRect0 = GetLastPlotRect();
-	SetLastPlotRect(plotRect);
+	SetLastPlotRect(pltRect);
 	CXYPlotImpl::DrawGrids(hDC);
 	SetLastPlotRect(plotRect0);
 }
 
-void		CXY3DPlotImpl::DrawYZGrids( HDC hDC, RECT plotRect )
+void		CXY3DPlotImpl::DrawYZGrids( HDC hDC, const RECT &plotRect )
 {
 	double dx, dy, ddx, ddy, dddx, dddy;
 	GetZAxisDist(dx, dy);
 
 	int i, j;
-	CAxisImpl	*axis;
 	
 	RECT rectL = GetPlotRectL(plotRect);
-
-	HPEN	hPen, hMinorPen, hOldPen;
-	hPen = CreatePen( m_nMajorGridLineStyle, m_nMajorGridLineSize, m_crMajorGridColor );
-	hMinorPen = CreatePen( m_nMinorGridLineStyle, m_nMinorGridLineSize, m_crMinorGridColor );
 	
 	double dMajor, dMinor;
 
+	POINT pt1, pt2;
+
 	//Draw YZ Major Horizontal Grids
-	hOldPen = (HPEN)SelectObject(hDC, hPen);
 	if(m_bYZMajorHGrids)
 	{
-		//axis = GetYMainAxis();
-		//if(!axis)goto YZGridsReturn;
-		//dMajor = (rectL.bottom - rectL.top)/(axis->GetTickCount() + 1.0);
 		dMajor = (rectL.bottom - rectL.top)/(GetYTickCount() + 1.0);
-		//for(i = 1; i<= axis->GetTickCount(); i++)
-		for(i = 1; i<= GetYTickCount(); i++)
+		for(i = 1; i<= GetYTickCount(); ++i)
 		{
-			MoveToEx(hDC, rectL.left, int(rectL.bottom - i*dMajor), NULL);
-			LineTo(hDC, int(rectL.left + dx), int(rectL.bottom - i*dMajor - dy));
+			pt1.x = rectL.left;
+			pt1.y = long(rectL.bottom - i*dMajor);
+			pt2.x = long(rectL.left + dx);
+			pt2.y = long(rectL.bottom - i*dMajor - dy);
+			DrawLine(hDC, pt1, pt2, m_nMajorGridLineStyle, m_nMajorGridLineSize, m_crMajorGridColor);
+			//MoveToEx(hDC, rectL.left, int(rectL.bottom - i*dMajor), NULL);
+			//LineTo(hDC, int(rectL.left + dx), int(rectL.bottom - i*dMajor - dy));
 		}
 	}
 	if(m_bYZMajorVGrids)
 	{
-		axis = m_pAxisZ;
 		ddx = dx / (GetZTickCount() + 1);
 		ddy = dy / (GetZTickCount() + 1);
-		for(i = 1; i<= GetZTickCount(); i++)
+		for(i = 1; i<= GetZTickCount(); ++i)
 		{
-			MoveToEx(hDC, int(rectL.left + i*ddx), int(rectL.bottom - i*ddy), NULL);
-			LineTo(hDC, int(rectL.left + i*ddx), int(rectL.top - i*ddy));
+			pt1.x = long(rectL.left + i*ddx);
+			pt1.y = long(rectL.bottom - i*ddy);
+			pt2.x = pt1.x;
+			pt2.y = long(rectL.top - i*ddy);
+			DrawLine(hDC, pt1, pt2, m_nMajorGridLineStyle, m_nMajorGridLineSize, m_crMajorGridColor);
+			//MoveToEx(hDC, int(rectL.left + i*ddx), int(rectL.bottom - i*ddy), NULL);
+			//LineTo(hDC, int(rectL.left + i*ddx), int(rectL.top - i*ddy));
 		}
 	}
 
-	SelectObject(hDC, hMinorPen);
 	if(m_bYZMinorHGrids)
 	{
-		//axis = GetYMainAxis();
-		//if(!axis)goto YZGridsReturn;
-		//dMajor = (rectL.bottom - rectL.top)/(axis->GetTickCount() + 1.0);
-		//dMinor = dMajor / axis->GetMinorTickCount();
 		dMajor = (rectL.bottom - rectL.top)/(GetYTickCount() + 1.0);
 		dMinor = dMajor / GetYMinorTickCount();
-		for(i = 0; i<= GetZTickCount(); i++)
+		for(i = 0; i<= GetYTickCount(); ++i)
 		{
-			for(j = 1; j<GetZMinorTickCount(); j++)
+			for(j = 1; j<GetZMinorTickCount(); ++j)
 			{
-				MoveToEx(hDC, rectL.left, int(rectL.bottom - i*dMajor - j*dMinor), NULL);
-				LineTo(hDC, int(rectL.left + dx), int(rectL.bottom - i*dMajor - j*dMinor - dy));
+				pt1.x = rectL.left;
+				pt1.y = long(rectL.bottom - i*dMajor - j*dMinor);
+				pt2.x = long(rectL.left + dx);
+				pt2.y = long(rectL.bottom - i*dMajor - j*dMinor - dy);
+				DrawLine(hDC, pt1, pt2, m_nMinorGridLineStyle, m_nMinorGridLineSize, m_crMinorGridColor);
+				//MoveToEx(hDC, rectL.left, int(rectL.bottom - i*dMajor - j*dMinor), NULL);
+				//LineTo(hDC, int(rectL.left + dx), int(rectL.bottom - i*dMajor - j*dMinor - dy));
 			}
 		}
 	}
 	if(m_bYZMinorVGrids)
 	{
-		axis = m_pAxisZ;
 		ddx = dx / (GetZTickCount() + 1);
 		ddy = dy / (GetZTickCount() + 1);
 		dddx = ddx / GetZMinorTickCount();
 		dddy = ddy / GetZMinorTickCount();
-		for(i = 0; i<= GetZTickCount(); i++)
+		for(i = 0; i<= GetZTickCount(); ++i)
 		{
-			for(j = 1; j<GetZMinorTickCount(); j++)
+			for(j = 1; j<GetZMinorTickCount(); ++j)
 			{
-				MoveToEx(hDC, int(rectL.left + i*ddx + j*dddx), int(rectL.bottom - i*ddy - j*dddy), NULL);
-				LineTo(hDC, int(rectL.left + i*ddx + j*dddx), int(rectL.top - i*ddy - j*dddy));
+				pt1.x = long(rectL.left + i*ddx + j*dddx);
+				pt1.y = long(rectL.bottom - i*ddy - j*dddy);
+				pt2.x = pt1.x;
+				pt2.y = long(rectL.top - i*ddy - j*dddy);
+				DrawLine(hDC, pt1, pt2, m_nMinorGridLineStyle, m_nMinorGridLineSize, m_crMinorGridColor);
+				//MoveToEx(hDC, int(rectL.left + i*ddx + j*dddx), int(rectL.bottom - i*ddy - j*dddy), NULL);
+				//LineTo(hDC, int(rectL.left + i*ddx + j*dddx), int(rectL.top - i*ddy - j*dddy));
 			}
 		}
 	}
-
-//YZGridsReturn:
-	SelectObject(hDC, hOldPen);
-	DeleteObject(hMinorPen);
-	DeleteObject(hPen);
 }
 
-void		CXY3DPlotImpl::DrawZXGrids( HDC hDC, RECT plotRect )
+void		CXY3DPlotImpl::DrawZXGrids( HDC hDC, const RECT &plotRect )
 {
 	double dx, dy, ddx, ddy, dddx, dddy;
 	GetZAxisDist(dx, dy);
 	
 	int i, j;
-	CAxisImpl	*axis;
 	
 	RECT rectL = GetPlotRectL(plotRect);
-	
-	HPEN	hPen, hMinorPen, hOldPen;
-	hPen = CreatePen( m_nMajorGridLineStyle, m_nMajorGridLineSize, m_crMajorGridColor );
-	hMinorPen = CreatePen( m_nMinorGridLineStyle, m_nMinorGridLineSize, m_crMinorGridColor );
-	
+		
 	double dMajor, dMinor;
+
+	POINT pt1, pt2;
+
 	//Draw YZ Major Horizontal Grids
-	hOldPen = (HPEN)SelectObject(hDC, hPen);
 	if(m_bZXMajorHGrids)
 	{
-		axis = m_pAxisZ;
 		ddx = dx / (GetZTickCount() + 1);
 		ddy = dy / (GetZTickCount() + 1);
-		for(i = 1; i<= GetZTickCount(); i++)
+		for(i = 1; i<= GetZTickCount(); ++i)
 		{
-			MoveToEx(hDC, int(rectL.left + i*ddx), int(rectL.bottom - i*ddy), NULL);
-			LineTo(hDC, int(rectL.right + i*ddx), int(rectL.bottom - i*ddy));
+			pt1.x = long(rectL.left + i*ddx);
+			pt1.y = long(rectL.bottom - i*ddy);
+			pt2.x = long(rectL.right + i*ddx);
+			pt2.y = pt1.y;
+			DrawLine(hDC, pt1, pt2, m_nMajorGridLineStyle, m_nMajorGridLineSize, m_crMajorGridColor);
+			//MoveToEx(hDC, int(rectL.left + i*ddx), int(rectL.bottom - i*ddy), NULL);
+			//LineTo(hDC, int(rectL.right + i*ddx), int(rectL.bottom - i*ddy));
 		}
 	}
 	if(m_bZXMajorVGrids)
 	{
-		//axis = GetXMainAxis();
-		//if(!axis)goto ZXGridsReturn;
-		//dMajor = (rectL.right - rectL.left)/(axis->GetTickCount() + 1.0);
-		dMajor = (rectL.right - rectL.left)/(GetZTickCount() + 1.0);
-		for(i = 1; i<= GetZTickCount(); i++)
+		dMajor = (rectL.right - rectL.left)/(GetXTickCount() + 1.0);
+		for(i = 1; i<= GetXTickCount(); ++i)
 		{
-			MoveToEx(hDC, int(rectL.left + i*dMajor), rectL.bottom, NULL);
-			LineTo(hDC, int(rectL.left + i*dMajor + dx), int(rectL.bottom - dy));
+			pt1.x = long(rectL.left + i*dMajor);
+			pt1.y = rectL.bottom;
+			pt2.x = long(rectL.left + i*dMajor + dx);
+			pt2.y = long(rectL.bottom - dy);
+			DrawLine(hDC, pt1, pt2, m_nMajorGridLineStyle, m_nMajorGridLineSize, m_crMajorGridColor);
+			//MoveToEx(hDC, int(rectL.left + i*dMajor), rectL.bottom, NULL);
+			//LineTo(hDC, int(rectL.left + i*dMajor + dx), int(rectL.bottom - dy));
 		}
 	}
-	SelectObject(hDC, hMinorPen);
 	if(m_bZXMinorHGrids)
 	{
-		axis = m_pAxisZ;
 		ddx = dx / (GetZTickCount() + 1);
 		ddy = dy / (GetZTickCount() + 1);
 		dddx = ddx / GetZMinorTickCount();
 		dddy = ddy / GetZMinorTickCount();
-		for(i = 0; i<= GetZTickCount(); i++)
+		for(i = 0; i<= GetZTickCount(); ++i)
 		{
-			for(j = 1; j<GetZMinorTickCount(); j++)
+			for(j = 1; j<GetZMinorTickCount(); ++j)
 			{
-				MoveToEx(hDC, int(rectL.left + i*ddx + j*dddx), int(rectL.bottom - i*ddy - j*dddy), NULL);
-				LineTo(hDC, int(rectL.right + i*ddx + j*dddx), int(rectL.bottom - i*ddy - j*dddy));
+				pt1.x = long(rectL.left + i*ddx + j*dddx);
+				pt1.y = long(rectL.bottom - i*ddy - j*dddy);
+				pt2.x = long(rectL.right + i*ddx + j*dddx);
+				pt2.y = long(rectL.bottom - i*ddy - j*dddy);
+				DrawLine(hDC, pt1, pt2, m_nMinorGridLineStyle, m_nMinorGridLineSize, m_crMinorGridColor);
+				//MoveToEx(hDC, int(rectL.left + i*ddx + j*dddx), int(rectL.bottom - i*ddy - j*dddy), NULL);
+				//LineTo(hDC, int(rectL.right + i*ddx + j*dddx), int(rectL.bottom - i*ddy - j*dddy));
 			}
 		}
 		
 	}
 	if(m_bZXMinorVGrids)
 	{
-		//axis = GetXMainAxis();
-		//if(!axis)goto ZXGridsReturn;
-		//dMajor = (rectL.right - rectL.left)/(axis->GetTickCount() + 1.0);
-		//dMinor = dMajor / axis->GetMinorTickCount();
-		dMajor = (rectL.right - rectL.left)/(GetZTickCount() + 1.0);
-		dMinor = dMajor / GetZMinorTickCount();
-		for(i = 0; i<= GetZTickCount(); i++)
+		dMajor = (rectL.right - rectL.left)/(GetXTickCount() + 1.0);
+		dMinor = dMajor / GetXMinorTickCount();
+		for(i = 0; i<= GetXTickCount(); ++i)
 		{
-			for(j = 1; j<GetZMinorTickCount(); j++)
+			for(j = 1; j<GetXMinorTickCount(); ++j)
 			{
-				MoveToEx(hDC, int(rectL.left + i*dMajor + j*dMinor), rectL.bottom, NULL);
-				LineTo(hDC, int(rectL.left + i*dMajor + j*dMinor + dx), int(rectL.bottom - dy));
+				pt1.x = long(rectL.left + i*dMajor + j*dMinor);
+				pt1.y = rectL.bottom;
+				pt2.x = long(rectL.left + i*dMajor + j*dMinor + dx);
+				pt2.y = long(rectL.bottom - dy);
+				DrawLine(hDC, pt1, pt2, m_nMinorGridLineStyle, m_nMinorGridLineSize, m_crMinorGridColor);
+				//MoveToEx(hDC, int(rectL.left + i*dMajor + j*dMinor), rectL.bottom, NULL);
+				//LineTo(hDC, int(rectL.left + i*dMajor + j*dMinor + dx), int(rectL.bottom - dy));
 			}
 		}
 	}
-
-//ZXGridsReturn:
-	SelectObject(hDC, hOldPen);
-	DeleteObject(hMinorPen);
-	DeleteObject(hPen);
 }
 
 void		CXY3DPlotImpl::GetZAxisDist(double &dx, double &dy)
@@ -769,7 +841,7 @@ void		CXY3DPlotImpl::GetZAxisDist(double &dx, double &dy)
 	dy = m_fLenZAxis * sin(m_fAngleZAxis * myPi / 180.0);
 }
 
-RECT		CXY3DPlotImpl::AdjustPlotSizeForZAxis( HDC hDC, RECT plotRect )
+RECT		CXY3DPlotImpl::AdjustPlotSizeForZAxis( HDC hDC, const RECT &plotRect )
 {
 	CAxisImpl *axis = m_pAxisZ;
 
@@ -786,7 +858,7 @@ RECT		CXY3DPlotImpl::AdjustPlotSizeForZAxis( HDC hDC, RECT plotRect )
 	double xpadding = 0.0;
 	double rightmost;
 
-	for( i = 0; i <= GetZTickCount()+1; i++ )
+	for( i = 0; i <= GetZTickCount()+1; ++i )
 	{
 		if(axis->IsTickLabelSEOnly())
 		{
@@ -804,52 +876,57 @@ RECT		CXY3DPlotImpl::AdjustPlotSizeForZAxis( HDC hDC, RECT plotRect )
 		}
 	}
 
-	plotRect.right -= (int)xpadding;
+	RECT pltRect = plotRect;
+	pltRect.right -= (int)xpadding;
 
-	return plotRect;
+	return pltRect;
 }
 
-RECT		CXY3DPlotImpl::GetPlotRect( HDC hDC, RECT clientRect )
+RECT		CXY3DPlotImpl::GetPlotRect( HDC hDC, const RECT &clientRect )
 {
 	RECT plotRect = CXYPlotImpl::GetPlotRect(hDC, clientRect);
 	plotRect = AdjustPlotSizeForZAxis(hDC, plotRect);
 	return plotRect;
 }
 
-RECT		CXY3DPlotImpl::GetPlotRectL( HDC hDC, RECT clientRect )
+RECT		CXY3DPlotImpl::GetPlotRectL( HDC hDC, const RECT &clientRect )
 {
 	RECT plotRect = GetPlotRect(hDC, clientRect);
 
 	return GetPlotRectL(plotRect);
 }
 
-RECT		CXY3DPlotImpl::GetPlotRectL( RECT plotRect )
+RECT		CXY3DPlotImpl::GetPlotRectL( const RECT &plotRect )
 {
 	double dx, dy;
 	GetZAxisDist(dx, dy);
+
+	RECT pltRect = plotRect;
 	
-	plotRect.right -= (int)dx;
-	plotRect.top += (int)dy;
+	pltRect.right -= (int)dx;
+	pltRect.top += (int)dy;
 	
-	return plotRect;
+	return pltRect;
 }
 
-RECT		CXY3DPlotImpl::GetPlotRectU( HDC hDC, RECT clientRect )
+RECT		CXY3DPlotImpl::GetPlotRectU( HDC hDC, const RECT &clientRect )
 {
 	RECT plotRect = GetPlotRect(hDC, clientRect);
 	
 	return GetPlotRectU(plotRect);
 }
 
-RECT		CXY3DPlotImpl::GetPlotRectU( RECT plotRect )
+RECT		CXY3DPlotImpl::GetPlotRectU( const RECT &plotRect )
 {
 	double dx, dy;
 	GetZAxisDist(dx, dy);
+
+	RECT pltRect = plotRect;
 	
-	plotRect.left += (int)dx;
-	plotRect.bottom -= (int)dy;
+	pltRect.left += (int)dx;
+	pltRect.bottom -= (int)dy;
 	
-	return plotRect;
+	return pltRect;
 }
 
 void	CXY3DPlotImpl::GetZDataRange( int dataID )
@@ -866,19 +943,19 @@ void	CXY3DPlotImpl::GetZDataRange( int dataID )
 	minZ = fMaxVal;
 	maxZ = - fMaxVal;
 
-	for(j=0; j<(int)((XY3DProp*)plotdata->GetExtProp())->vfZData.size(); j++)
+	for(j=0; j<(int)((XY3DProp*)plotdata->GetExtProp())->m_vfZData.size(); ++j)
 	{
-		if(((XY3DProp*)plotdata->GetExtProp())->vfZData[j] < minZ)minZ = ((XY3DProp*)plotdata->GetExtProp())->vfZData[j];
-		if(((XY3DProp*)plotdata->GetExtProp())->vfZData[j] > maxZ)maxZ = ((XY3DProp*)plotdata->GetExtProp())->vfZData[j];
+		if(((XY3DProp*)plotdata->GetExtProp())->m_vfZData[j] < minZ)minZ = ((XY3DProp*)plotdata->GetExtProp())->m_vfZData[j];
+		if(((XY3DProp*)plotdata->GetExtProp())->m_vfZData[j] > maxZ)maxZ = ((XY3DProp*)plotdata->GetExtProp())->m_vfZData[j];
 	}
 
-	((XY3DProp*)plotdata->GetExtProp())->pfZDataRange[0] = minZ;
-	((XY3DProp*)plotdata->GetExtProp())->pfZDataRange[1] = maxZ;
+	((XY3DProp*)plotdata->GetExtProp())->m_pfZDataRange[0] = minZ;
+	((XY3DProp*)plotdata->GetExtProp())->m_pfZDataRange[1] = maxZ;
 }
 
 void	CXY3DPlotImpl::GetZDataRanges( void )
 {
-	for( int i = 0; i < GetPlotDataCount(); i++ )
+	for( int i = 0; i < GetPlotDataCount(); ++i )
 	{
 		GetZDataRange( GetDataID(i) );
 	}
@@ -891,11 +968,11 @@ void	CXY3DPlotImpl::GetZDataRanges(double zRange[2])
 	zRange[1]=-fMaxVal;
 
 	CPlotData<DataPoint2D> *plotdata;
-	for( int i = 0; i < GetPlotDataCount(); i++ )
+	for( int i = 0; i < GetPlotDataCount(); ++i )
 	{
 		plotdata = GetAbsPlotData(i);
-		if(((XY3DProp*)plotdata->GetExtProp())->pfZDataRange[0] < zRange[0])zRange[0] = ((XY3DProp*)plotdata->GetExtProp())->pfZDataRange[0];
-		if(((XY3DProp*)plotdata->GetExtProp())->pfZDataRange[1] > zRange[1])zRange[1] = ((XY3DProp*)plotdata->GetExtProp())->pfZDataRange[1];
+		if(((XY3DProp*)plotdata->GetExtProp())->m_pfZDataRange[0] < zRange[0])zRange[0] = ((XY3DProp*)plotdata->GetExtProp())->m_pfZDataRange[0];
+		if(((XY3DProp*)plotdata->GetExtProp())->m_pfZDataRange[1] > zRange[1])zRange[1] = ((XY3DProp*)plotdata->GetExtProp())->m_pfZDataRange[1];
 	}
 }
 
@@ -922,19 +999,24 @@ void	CXY3DPlotImpl::GetPlotZRange( double *zRange )
 	double optRange[2];
 	//int nTicks, nMinorTicks;
 	GetOptimalRange(zRange, optRange, &m_nMajorTicksZ, &m_nMinorTicksZ, true, true, true, true, false, false);
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+	memcpy_s(zRange, 2*sizeof(double), optRange, 2*sizeof(double));
+	memcpy_s(m_pfZRange, 2*sizeof(double), optRange, 2*sizeof(double));
+#else
 	memcpy(zRange, optRange, 2*sizeof(double));
 	memcpy(m_pfZRange, optRange, 2*sizeof(double));
+#endif
 
 	//m_pAxisZ->SetRange(false, zRange[0], zRange[1]);
 	//SetZTickCount(m_nMajorTicksZ);
 	//SetZMinorTickCount(m_nMinorTicksZ);
 }
 
-int		CXY3DPlotImpl::GetNeareastPlotData( HDC hDC, POINT point )
+int		CXY3DPlotImpl::GetNearestPlotData( HDC hDC, POINT point )
 {
 	if(GetPlotDataCount() <= 0)return -1;
 
-	vector<vector<DataPoint2D> > vvData;
+	vector<MyVData2D> vvData;
 	vvData.resize(GetPlotDataCount());
 
 	RECT plotRect = GetLastPlotRect();
@@ -944,13 +1026,13 @@ int		CXY3DPlotImpl::GetNeareastPlotData( HDC hDC, POINT point )
 	GetPlotZRange(zRange);
 	SetLastPlotRect(plotRectL);
 	int i;
-	for( i = 0; i < GetPlotDataCount(); i++ )
+	for( i = 0; i < GetPlotDataCount(); ++i )
 	{
 		Get2DData(i, vvData[i], plotRectL, xRange, yRange, zRange);
 	}
-	int dataID = CXYPlotImpl::GetNeareastPlotData(hDC, point);
+	int dataID = CXYPlotImpl::GetNearestPlotData(hDC, point);
 	
-	for( i = 0; i < GetPlotDataCount(); i++ )
+	for( i = 0; i < GetPlotDataCount(); ++i )
 	{
 		Reset2DData(i, vvData[i]);
 	}
@@ -962,7 +1044,7 @@ int		CXY3DPlotImpl::GetNeareastDataPoint(int dataID, HDC hDC, POINT point, doubl
 {
 	if(GetPlotDataCount() <= 0)return -1;
 	
-	vector<vector<DataPoint2D> > vvData;
+	vector<MyVData2D> vvData;
 	vvData.resize(GetPlotDataCount());
 
 	RECT rt;
@@ -975,14 +1057,14 @@ int		CXY3DPlotImpl::GetNeareastDataPoint(int dataID, HDC hDC, POINT point, doubl
 	GetPlotZRange(zRange);
 	SetLastPlotRect(plotRectL);
 	int i;
-	for( i = 0; i < GetPlotDataCount(); i++ )
+	for( i = 0; i < GetPlotDataCount(); ++i )
 	{
 		Get2DData(i, vvData[i], plotRectL, xRange, yRange, zRange);
 	}
 	rt = GetLastPlotRect();
 	int index = CXYPlotImpl::GetNeareastDataPoint(dataID, hDC, point, data);
 	
-	for( i = 0; i < GetPlotDataCount(); i++ )
+	for( i = 0; i < GetPlotDataCount(); ++i )
 	{
 		Reset2DData(i, vvData[i]);
 	}
@@ -998,7 +1080,7 @@ int		CXY3DPlotImpl::AddCurve( double *pX, double *pY, double *pZ, int nLen )
 	DataPoint2D dp;
 
 	int i, dataID;
-	for(i=0;i<nLen;i++)
+	for(i=0;i<nLen;++i)
 	{
 		dp.val[0]=pX[i];
 		dp.val[1]=pY[i];
@@ -1010,11 +1092,12 @@ int		CXY3DPlotImpl::AddCurve( double *pX, double *pY, double *pZ, int nLen )
 
 	CPlotData<DataPoint2D> *plotdata = GetPlotData(dataID);
 	XY3DProp *pPP = new XY3DProp;
-	for(i=0; i<nLen; i++)
+	for(i=0; i<nLen; ++i)
 	{
-		pPP->vfZData.push_back(pZ[i]);
+		pPP->m_vfZData.push_back(pZ[i]);
 	}
 	plotdata->SetExtProp(pPP);
+	plotdata->m_fcnExtPropCopier = CExtPropCopier<CXY3DProp>::FcnCopier;
 	GetZDataRange(dataID);
 
 	m_bNewDataComming = true;
@@ -1044,7 +1127,8 @@ int		CXY3DPlotImpl::AddPoint(double x, double y, double z, int nWhich)
 
 		GetAbsPlotData(nWhich)->SetExtProp(pPP);
 	}
-	((XY3DProp*)GetPlotData(dataID)->GetExtProp())->vfZData.push_back(z);
+	((XY3DProp*)GetPlotData(dataID)->GetExtProp())->m_vfZData.push_back(z);
+	GetPlotData(dataID)->m_fcnExtPropCopier = CExtPropCopier<CXY3DProp>::FcnCopier;
 
 	GetZDataRange(dataID);
 	
@@ -1072,4 +1156,75 @@ bool	CXY3DPlotImpl::ReadFromFile( tstring pathName )
 bool	CXY3DPlotImpl::ReadFromFile( int which, tstring pathName )
 {
 	return CXYPlotImpl::ReadFromFile(which, pathName);
+}
+
+//////////////////////////////////////////////////////////////////////////////////////////////
+//////////////////////////////////////////////////////////////////////////////////////////////
+
+CXY3DPlotImplI::CXY3DPlotImplI()
+{
+
+}
+
+CXY3DPlotImplI::~CXY3DPlotImplI()
+{
+
+}
+
+void	CXY3DPlotImplI::CopySettings(const CXY3DPlotImplI *src)
+{
+	CXY3DPlotImpl::CopySettings(src);
+	CTooltipImpl<CXY3DPlotImplI>::CopySettings(src);
+	CXYHandler<CXY3DPlotImplI>::CopySettings(src);
+	CRangeManageImpl<CXY3DPlotImplI>::CopySettings(src);
+	COscilloScopeImpl<CXY3DPlotImplI>::CopySettings(src);
+}
+
+void	CXY3DPlotImplI::CopyAll(const CXY3DPlotImplI *src)
+{
+	CXY3DPlotImpl::CopyAll(src);
+	CTooltipImpl<CXY3DPlotImplI>::CopyAll(src);
+	CXYHandler<CXY3DPlotImplI>::CopyAll(src);
+	CRangeManageImpl<CXY3DPlotImplI>::CopyAll(src);
+	COscilloScopeImpl<CXY3DPlotImplI>::CopyAll(src);
+}
+
+void	CXY3DPlotImplI::Serialize(CMyArchive &ar)
+{
+	DECLARE_SERIAL_HEADER(ForXY3DPlotImplI);
+
+	CXY3DPlotImpl::Serialize(ar);
+	CTooltipImpl<CXY3DPlotImplI>::Serialize(ar);
+//	CXYHandler<CXY3DPlotImplI>::CopyAll(src);
+	CRangeManageImpl<CXY3DPlotImplI>::Serialize(ar);
+	COscilloScopeImpl<CXY3DPlotImplI>::Serialize(ar);
+}
+
+void	CXY3DPlotImplI::FinalDraw( HDC hDC, const RECT &destRect )
+{
+	if(!hDC)
+	{
+		CGlobal::SetLastError(_TEXT("Drawing HDC is null."));
+		return;
+	}
+	
+	if(IsDefDraw())
+	{
+		CMyMemDC mdc(hDC);
+		DrawDefScreen(mdc, destRect);
+		CGlobal::SetLastError(_TEXT("There is nothing for drawing."));
+		return;
+	}
+	
+	CGlobal::MyLock();
+	RangeManageOptions();
+	ParentDraw(CXYPlotImpl, hDC, hdc);
+	
+	if(CGlobal::m_bEnableToolTip)
+	{
+		DrawTooltip(hdc, GetLastPlotRect());
+	}
+	
+	DrawOscilloScope(hdc);
+	CGlobal::MyUnlock();
 }

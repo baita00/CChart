@@ -72,14 +72,14 @@ int		CShareXPlot::ResizePlots(int nLayers)
 	int i, nL = (int)m_vpLayers.size();
 	if(nLayers > nL)
 	{
-		for(i=nL; i<nLayers; i++)
+		for(i=nL; i<nLayers; ++i)
 		{
 			AddLayer();
 		}
 	}
 	else if(nLayers < nL)
 	{
-		for(i=nLayers-1; i>=nL; i--)
+		for(i=nLayers-1; i>=nL; --i)
 		{
 			delete m_vpLayers[i];
 			m_vpLayers.pop_back();

@@ -27,7 +27,7 @@ CFG=Plot - Win32 DebugU
 # PROP AllowPerConfigDependencies 0
 # PROP Scc_ProjName ""
 # PROP Scc_LocalPath ""
-CPP=cl.exe
+CPP=xicl6.exe
 F90=df.exe
 RSC=rc.exe
 
@@ -40,19 +40,19 @@ RSC=rc.exe
 # PROP BASE Target_Dir ""
 # PROP Use_MFC 0
 # PROP Use_Debug_Libraries 0
-# PROP Output_Dir "Release"
+# PROP Output_Dir "Bin"
 # PROP Intermediate_Dir "Release"
 # PROP Target_Dir ""
 # ADD BASE CPP /nologo /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_MBCS" /D "_LIB" /YX /FD /c
-# ADD CPP /nologo /MT /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_MBCS" /D "_LIB" /YX /FD /Zm600 /c
+# ADD CPP /nologo /MT /W3 /GX /O2 /D "NDEBUG" /D "_MBCS" /D "WIN32" /D "_LIB" /D "_OPENMP" /YX /FD /Zm600 /c
 # ADD BASE RSC /l 0x804 /d "NDEBUG"
 # ADD RSC /l 0x804 /d "NDEBUG"
 BSC32=bscmake.exe
 # ADD BASE BSC32 /nologo
 # ADD BSC32 /nologo
-LIB32=link.exe -lib
+LIB32=xilink6.exe -lib
 # ADD BASE LIB32 /nologo
-# ADD LIB32 /nologo /out:"Bin\Plot.lib"
+# ADD LIB32 /nologo
 # Begin Special Build Tool
 SOURCE="$(InputPath)"
 PostBuild_Cmds=lib /out:Bin\Plot.lib Bin\Plot.lib plot\accessary\gdiplus\lib\gdiplus.lib
@@ -67,17 +67,17 @@ PostBuild_Cmds=lib /out:Bin\Plot.lib Bin\Plot.lib plot\accessary\gdiplus\lib\gdi
 # PROP BASE Target_Dir ""
 # PROP Use_MFC 0
 # PROP Use_Debug_Libraries 1
-# PROP Output_Dir "Debug"
+# PROP Output_Dir "Bin"
 # PROP Intermediate_Dir "Debug"
 # PROP Target_Dir ""
 # ADD BASE CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_MBCS" /D "_LIB" /YX /FD /GZ /c
-# ADD CPP /nologo /MTd /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_MBCS" /D "_LIB" /FR /YX /FD /GZ /Zm600 /c
+# ADD CPP /nologo /MTd /W3 /Gm /GX /ZI /Od /D "_DEBUG" /D "_MBCS" /D "WIN32" /D "_LIB" /D "_OPENMP" /FR /YX /FD /GZ /Zm600 /c
 # ADD BASE RSC /l 0x804 /d "_DEBUG"
 # ADD RSC /l 0x804 /d "_DEBUG"
 BSC32=bscmake.exe
 # ADD BASE BSC32 /nologo
 # ADD BSC32 /nologo
-LIB32=link.exe -lib
+LIB32=xilink6.exe -lib
 # ADD BASE LIB32 /nologo
 # ADD LIB32 /nologo /out:"Bin\Plotd.lib"
 # Begin Special Build Tool
@@ -94,17 +94,17 @@ PostBuild_Cmds=lib /out:Bin\Plotd.lib Bin\Plotd.lib plot\accessary\gdiplus\lib\g
 # PROP BASE Target_Dir ""
 # PROP Use_MFC 0
 # PROP Use_Debug_Libraries 0
-# PROP Output_Dir "ReleaseU"
+# PROP Output_Dir "Bin"
 # PROP Intermediate_Dir "ReleaseU"
 # PROP Target_Dir ""
 # ADD BASE CPP /nologo /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_MBCS" /D "_LIB" /YX /FD /c
-# ADD CPP /nologo /MT /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_LIB" /D "_UNICODE" /D "UNICODE" /YX /FD /Zm600 /c
+# ADD CPP /nologo /MT /W3 /GX /O2 /D "NDEBUG" /D "_UNICODE" /D "UNICODE" /D "WIN32" /D "_LIB" /D "_OPENMP" /YX /FD /Zm600 /c
 # ADD BASE RSC /l 0x804 /d "NDEBUG"
 # ADD RSC /l 0x804 /d "NDEBUG"
 BSC32=bscmake.exe
 # ADD BASE BSC32 /nologo
 # ADD BSC32 /nologo
-LIB32=link.exe -lib
+LIB32=xilink6.exe -lib
 # ADD BASE LIB32 /nologo /out:"Bin\Plot.lib"
 # ADD LIB32 /nologo /out:"Bin\Plotu.lib"
 # Begin Special Build Tool
@@ -121,17 +121,17 @@ PostBuild_Cmds=lib /out:Bin\Plotu.lib Bin\Plotu.lib plot\accessary\gdiplus\lib\g
 # PROP BASE Target_Dir ""
 # PROP Use_MFC 0
 # PROP Use_Debug_Libraries 1
-# PROP Output_Dir "DebugU"
+# PROP Output_Dir "Bin"
 # PROP Intermediate_Dir "DebugU"
 # PROP Target_Dir ""
 # ADD BASE CPP /nologo /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_MBCS" /D "_LIB" /FR /YX /FD /GZ /c
-# ADD CPP /nologo /MTd /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_LIB" /D "_UNICODE" /D "UNICODE" /FR /YX /FD /GZ /Zm600 /c
+# ADD CPP /nologo /MTd /W3 /Gm /GX /ZI /Od /D "_DEBUG" /D "_UNICODE" /D "UNICODE" /D "WIN32" /D "_LIB" /D "_OPENMP" /FR /YX /FD /GZ /Zm600 /c
 # ADD BASE RSC /l 0x804 /d "_DEBUG"
 # ADD RSC /l 0x804 /d "_DEBUG"
 BSC32=bscmake.exe
 # ADD BASE BSC32 /nologo
 # ADD BSC32 /nologo
-LIB32=link.exe -lib
+LIB32=xilink6.exe -lib
 # ADD BASE LIB32 /nologo /out:"Bin\Plotd.lib"
 # ADD LIB32 /nologo /out:"Bin\Plotud.lib"
 # Begin Special Build Tool
@@ -147,17 +147,15 @@ PostBuild_Cmds=lib /out:Bin\Plotud.lib Bin\Plotud.lib plot\accessary\gdiplus\lib
 # Name "Plot - Win32 Debug"
 # Name "Plot - Win32 ReleaseU"
 # Name "Plot - Win32 DebugU"
+# Begin Source File
+SOURCE=".\Plot\Wrapper\VectorExport.cpp"
+# End Source File
+# Begin Source File
+SOURCE=".\Plot\Wrapper\VectorExport.h"
+# End Source File
 # Begin Group "Source Files"
 
 # PROP Default_Filter "cpp;c;cxx;rc;def;r;odl;idl;hpj;bat"
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Clock\AnalogClock.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Clock\AnalogClockImpl.cpp
-# End Source File
 # Begin Source File
 
 SOURCE=.\Plot\Basic\Handlers\Dialogs\DefPlotSettingDialogs\AutoSettingDlg.cpp
@@ -228,43 +226,11 @@ SOURCE=.\Plot\Basic\Handlers\Dialogs\DefAxisSettingDialogs\AxisTitleDlg.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Extended\BendingPlot\BendingPlot.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\BendingPlot\BendingPlotImpl.cpp
-# End Source File
-# Begin Source File
-
 SOURCE=.\Plot\Basic\Handlers\Dialogs\DefPlotSettingDialogs\BkgndDlg.cpp
 # End Source File
 # Begin Source File
 
 SOURCE=.\Plot\Basic\Handlers\ContextMenu\BkgndPopup.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Accessary\Numerical\Powell\Bobyqa.c
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\BoxPlot\BoxHandler.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\BoxPlot\BoxPlot.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\BoxPlot\BoxPlotImpl.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\BubblePlot\BubblePlot.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\BubblePlot\BubblePlotImpl.cpp
 # End Source File
 # Begin Source File
 
@@ -285,14 +251,6 @@ SOURCE=.\Plot\Wrapper\Chart.cpp
 # Begin Source File
 
 SOURCE=.\Plot\Wrapper\Classless.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Clock\Clock.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Accessary\Numerical\libf2c\close.c
 # End Source File
 # Begin Source File
 
@@ -348,14 +306,6 @@ SOURCE=.\Plot\Basic\More\CommentsImpl.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Instruments\Compass\Compass.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Compass\CompassImpl.cpp
-# End Source File
-# Begin Source File
-
 SOURCE=.\Plot\Extended\ContourLinePlot\Contour.cpp
 # End Source File
 # Begin Source File
@@ -376,6 +326,10 @@ SOURCE=.\Plot\Extended\ContourLinePlot\ContourLinePlotImpl.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\Plot\Extended\ContourLinePlot\ContourPlanes.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\Plot\Extended\ContourPlot\ContourPlot.cpp
 # End Source File
 # Begin Source File
@@ -384,15 +338,23 @@ SOURCE=.\Plot\Extended\ContourPlot\ContourPlotImpl.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\Plot\Extended\ContourLinePlot\ContourPoints.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Extended\ContourLinePlot\ContourPointsInterpolate.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\Plot\Basic\Handlers\Dialogs\DefPlotSettingDialogs\CopyRightDlg.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Accessary\Numerical\libf2c\ctype.c
+SOURCE=.\Plot\Basic\Handlers\Dialogs\DefPlotSettingDialogs\CursorDlg.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\Handlers\Dialogs\DefPlotSettingDialogs\CursorDlg.cpp
+SOURCE=.\Plot\Basic\Handlers\Dialogs\DefDataSettingDialogs\DataBaselineDlg.cpp
 # End Source File
 # Begin Source File
 
@@ -468,11 +430,7 @@ SOURCE=.\Plot\Basic\Handlers\Dialogs\DefPlotSettingDialogs.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Instruments\Dial\Dial.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Dial\DialImpl.cpp
+SOURCE=".\Plot\Accessary\Numerical\nn-c\delaunay.c"
 # End Source File
 # Begin Source File
 
@@ -480,24 +438,10 @@ SOURCE=.\Plot\Accessary\Dib\DIB.CPP
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Instruments\Clock\DigitalClock.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Clock\DigitalClockImpl.cpp
-# End Source File
-# Begin Source File
-
 SOURCE=.\Plot\Basic\DragStatus.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Accessary\Numerical\libf2c\endfile.c
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Accessary\Numerical\libf2c\err.c
-# End Source File
 # Begin Source File
 
 SOURCE=.\Plot\Basic\Handlers\Dialogs\DefPlotSettingDialogs\ExtraFunctionDlg.cpp
@@ -516,18 +460,6 @@ SOURCE=.\Plot\Extended\FixAxisPlot\FixAxisPlotImpl.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Accessary\Numerical\libf2c\fmt.c
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Accessary\Numerical\libf2c\fmtlib.c
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Accessary\Numerical\libf2c\ftruncate.c
-# End Source File
-# Begin Source File
-
 SOURCE=.\Plot\Accessary\grid_lib\g_cellseries.cpp
 # End Source File
 # Begin Source File
@@ -540,11 +472,7 @@ SOURCE=.\Plot\Accessary\grid_lib\g_editbox.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Extended\GanttPlot\GanttPlot.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\GanttPlot\GanttPlotImpl.cpp
+SOURCE=.\Plot\Basic\Renderring\GdiBase.cpp
 # End Source File
 # Begin Source File
 
@@ -553,14 +481,6 @@ SOURCE=.\Plot\ThreeDim\TDPlot\GlFont.cpp
 # Begin Source File
 
 SOURCE=.\Plot\Basic\Global.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Gradienter\Gradienter.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Gradienter\GradienterImpl.cpp
 # End Source File
 # Begin Source File
 
@@ -588,19 +508,15 @@ SOURCE=.\Plot\Basic\Handler.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Extended\HistoPlot\HistoPlot.cpp
+SOURCE=".\Plot\Accessary\Numerical\nn-c\hash.c"
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Extended\HistoPlot\HistoPlotImpl.cpp
+SOURCE=.\Plot\Extended\HeatPlot\HeatPlot.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Extended\HugePlot\HugePlot.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\HugePlot\HugePlotImpl.cpp
+SOURCE=.\Plot\Extended\HeatPlot\HeatPlotImpl.cpp
 # End Source File
 # Begin Source File
 
@@ -608,19 +524,9 @@ SOURCE=.\Plot\Basic\Handlers\ContextMenu\ImagePopup.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Instruments\InstruBase\InstruBase.cpp
-# End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Instruments\InstruBase\InstruBaseImpl.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Basic\InterConnect.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Basic\InterConnectImpl.cpp
+SOURCE=".\Plot\Accessary\Numerical\nn-c\istack.c"
 # End Source File
 # Begin Source File
 
@@ -680,7 +586,21 @@ SOURCE=.\Plot\Extended\ContourLinePlot\ListContour.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=".\Plot\Accessary\Numerical\nn-c\lpi.c"
+# End Source File
+# Begin Source File
+
+# Begin Source File
+
 SOURCE=.\Plot\Basic\Handlers\Dialogs\DefPlotSettingDialogs\MajorGridsDlg.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Extended\ContourLinePlot\MapColor.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Extended\ContourLinePlot\MapRange.cpp
 # End Source File
 # Begin Source File
 
@@ -704,7 +624,23 @@ SOURCE=.\Plot\Accessary\grid_lib\mergemanager.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\Plot\Basic\MetaGraph.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\MetaGraphImpl.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=".\Plot\Accessary\Numerical\nn-c\minell.c"
+# End Source File
+# Begin Source File
+
 SOURCE=.\Plot\Basic\Handlers\Dialogs\DefPlotSettingDialogs\MinorGridsDlg.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\MmTimer.cpp
 # End Source File
 # Begin Source File
 
@@ -720,15 +656,51 @@ SOURCE=.\Plot\Extended\SplitPlot\MultiPlotImpl.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\Plot\Accessary\MuParser\muParser.cpp
+# ADD CPP /YX
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Accessary\MuParser\muParserBase.cpp
+# ADD CPP /YX
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Accessary\MuParser\muParserBytecode.cpp
+# ADD CPP /YX
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Accessary\MuParser\muParserCallback.cpp
+# ADD CPP /YX
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Accessary\MuParser\muParserDLL.cpp
+# ADD CPP /YX
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Accessary\MuParser\muParserError.cpp
+# ADD CPP /YX
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Accessary\MuParser\muParserInt.cpp
+# ADD CPP /YX
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Accessary\MuParser\muParserTokenReader.cpp
+# ADD CPP /YX
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\MyArchive.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\Plot\Basic\MyGdiPlus.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\InstruBase\MyGroupBox.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\InstruBase\MyGroupBoxImpl.cpp
 # End Source File
 # Begin Source File
 
@@ -748,15 +720,23 @@ SOURCE=.\Plot\Accessary\Numerical\NlFit\NlFit.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Extended\ObjectPlot\ObjectPlot.cpp
+SOURCE=".\Plot\Accessary\Numerical\nn-c\nnai.c"
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Extended\ObjectPlot\ObjectPlotImpl.cpp
+SOURCE=".\Plot\Accessary\Numerical\nn-c\nnbathy.c"
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Accessary\Numerical\libf2c\open.c
+SOURCE=".\Plot\Accessary\Numerical\nn-c\nncommon-vulnerable.c"
+# End Source File
+# Begin Source File
+
+SOURCE=".\Plot\Accessary\Numerical\nn-c\nncommon.c"
+# End Source File
+# Begin Source File
+
+SOURCE=".\Plot\Accessary\Numerical\nn-c\nnpi.c"
 # End Source File
 # Begin Source File
 
@@ -788,14 +768,6 @@ SOURCE=.\Plot\Accessary\Dib\PALETTE.CPP
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Instruments\Dial\PartialDial.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Dial\PartialDialImpl.cpp
-# End Source File
-# Begin Source File
-
 SOURCE=.\Plot\Extended\PiePlot\PieHandler.cpp
 # End Source File
 # Begin Source File
@@ -808,6 +780,10 @@ SOURCE=.\Plot\Extended\PiePlot\PiePlotImpl.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\Plot\Extended\ContourLinePlot\PlaneInterpolators.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\Plot\Basic\Plot.cpp
 # End Source File
 # Begin Source File
@@ -816,75 +792,151 @@ SOURCE=.\Plot\Basic\PlotBasicImpl.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotData.cpp
+SOURCE=.\Plot\Basic\PlotData\PlotData.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataBar.cpp
+SOURCE=.\Plot\Basic\PlotData\PlotDataBar.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataBarImpl.cpp
+SOURCE=.\Plot\Basic\PlotData\PlotDataBarImpl.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataComplexColor.cpp
+SOURCE=.\Plot\Basic\PlotData\PlotDataBase.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataComplexColorImpl.cpp
+SOURCE=.\Plot\Basic\PlotData\PlotDataBaseLine.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataErrorBar.cpp
+SOURCE=.\Plot\Basic\PlotData\PlotDataBaseLineImpl.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataErrorBarImpl.cpp
+SOURCE=.\Plot\Basic\PlotData\PlotDataClipData.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataFill.cpp
+SOURCE=.\Plot\Basic\PlotData\PlotDataComplexColor.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataFillImpl.cpp
+SOURCE=.\Plot\Basic\PlotData\PlotDataComplexColorImpl.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataHisto.cpp
+SOURCE=.\Plot\Basic\PlotData\PlotDataDrag.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataHistoImpl.cpp
+SOURCE=.\Plot\Basic\PlotData\PlotDataDraw.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataImpl.cpp
+SOURCE=.\Plot\Basic\PlotData\PlotDataErrorBar.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataMarker.cpp
+SOURCE=.\Plot\Basic\PlotData\PlotDataErrorBarImpl.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataMarkerImpl.cpp
+SOURCE=.\Plot\Basic\PlotData\PlotDataFill.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataPointInfo.cpp
+SOURCE=.\Plot\Basic\PlotData\PlotDataFillImpl.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataPointInfoImpl.cpp
+SOURCE=.\Plot\Basic\PlotData\PlotDataHisto.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataSpan.cpp
+SOURCE=.\Plot\Basic\PlotData\PlotDataHistoImpl.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataSpanImpl.cpp
+SOURCE=.\Plot\Basic\PlotData\PlotDataImpl.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataInfo.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataInfoImpl.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataInterConnect.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataInterConnectImpl.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataMarker.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataMarkerImpl.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataMvsMixMode.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataPointComments.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataPointInfo.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataPointInfoImpl.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataRange.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataReadWrite.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataReadWriteImpl.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataSegHide.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataSequency.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataSequencyImpl.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataSpan.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataSpanImpl.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataUnits.cpp
 # End Source File
 # Begin Source File
 
@@ -916,11 +968,7 @@ SOURCE=.\Plot\Extended\PlotWnd\PlotWnd.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Extended\PolarPlot\PolarPlot.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\PolarPlot\PolarPlotImpl.cpp
+SOURCE=.\Plot\Basic\Handlers\Dialogs\DefDataSettingDialogs\PointCommentDlg.cpp
 # End Source File
 # Begin Source File
 
@@ -928,15 +976,11 @@ SOURCE=.\Plot\Accessary\Numerical\Powell\Powell.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=".\Plot\Accessary\Numerical\nn-c\preader.c"
+# End Source File
+# Begin Source File
+
 SOURCE=.\Plot\Basic\PreferHandler.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\RadarPlot\RadarPlot.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\RadarPlot\RadarPlotImpl.cpp
 # End Source File
 # Begin Source File
 
@@ -980,11 +1024,7 @@ SOURCE=.\Plot\Accessary\grid_lib\rectrgn.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Extended\RegionPlot\RegionPlot.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\RegionPlot\RegionPlotImpl.cpp
+SOURCE=.\Plot\Basic\Renderring\RenderActions.cpp
 # End Source File
 # Begin Source File
 
@@ -996,35 +1036,7 @@ SOURCE=.\Plot\Extended\PiePlot\RingPlotImpl.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Instruments\Ruler\Ruler.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Ruler\RulerImpl.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\ScrollBar\ScrollBar.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\ScrollBar\ScrollBarImpl.cpp
-# End Source File
-# Begin Source File
-
 SOURCE=.\Plot\Basic\Handlers\Dialogs\DefPlotSettingDialogs\SelZoneDlg.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\SevenSegmentCode\SevenSegmentCode.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\SevenSegmentCode\SevenSegmentCodeImpl.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Accessary\Numerical\libf2c\sfe.c
 # End Source File
 # Begin Source File
 
@@ -1060,30 +1072,6 @@ SOURCE=.\Plot\Extended\LayeredPlot\ShareXReactStatus.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Accessary\Numerical\libf2c\sig_die.c
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Slider\Slider.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Slider\SliderImpl.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\SplinePlot\Spline.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\SplinePlot\SplinePlot.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\SplinePlot\SplinePlotImpl.cpp
-# End Source File
-# Begin Source File
-
 SOURCE=.\Plot\Extended\SplitPlot\SplitHandler.cpp
 # End Source File
 # Begin Source File
@@ -1093,6 +1081,14 @@ SOURCE=.\Plot\Extended\SplitPlot\SplitPlot.cpp
 # Begin Source File
 
 SOURCE=.\Plot\Extended\SplitPlot\SplitReactStatus.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Accessary\Sqlite\sqlite.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Accessary\Sqlite\sqlite3.c
 # End Source File
 # Begin Source File
 
@@ -1117,18 +1113,6 @@ SOURCE=.\Plot\Extended\StemPlot\StemPlotImpl.cpp
 # Begin Source File
 
 SOURCE=.\Plot\Basic\SubtitleImpl.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\TabbedPlot\TabbedHandler.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\TabbedPlot\TabbedPlot.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\TabbedPlot\TabbedPlotImpl.cpp
 # End Source File
 # Begin Source File
 
@@ -1157,14 +1141,6 @@ SOURCE=.\Plot\ThreeDim\TDSurfacePlot\TDSurfacePlot.cpp
 # Begin Source File
 
 SOURCE=.\Plot\ThreeDim\TDSurfacePlot\TDSurfacePlotImpl.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Thermometer\Thermometer.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Thermometer\ThermometerImpl.cpp
 # End Source File
 # Begin Source File
 
@@ -1200,19 +1176,11 @@ SOURCE=.\Plot\Basic\More\TooltipImpl.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Instruments\TrafficLight\TrafficLight.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\TrafficLight\TrafficLightImpl.cpp
+SOURCE=".\Plot\Accessary\Numerical\nn-c\triangle.c"
 # End Source File
 # Begin Source File
 
 SOURCE=.\Plot\Basic\Handlers\ContextMenu\UsedPopup.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Accessary\Numerical\libf2c\util.c
 # End Source File
 # Begin Source File
 
@@ -1228,24 +1196,6 @@ SOURCE=.\Plot\Extended\XY3DPlot\WaterfallPlotImpl.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Instruments\Wheel\Wheel.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Wheel\WheelImpl.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Accessary\Numerical\libf2c\wref.c
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Accessary\Numerical\libf2c\wrtfmt.c
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Accessary\Numerical\libf2c\wsfe.c
-# End Source File
 # Begin Source File
 
 SOURCE=.\Plot\Extended\XY3DPlot\XY3DPlot.cpp
@@ -1278,14 +1228,6 @@ SOURCE=.\Plot\Basic\XYReactStatus.cpp
 # Begin Group "Header Files"
 
 # PROP Default_Filter "h;hpp;hxx;hm;inl"
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Clock\AnalogClock.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Clock\AnalogClockImpl.h
-# End Source File
 # Begin Source File
 
 SOURCE=.\Plot\Accessary\grid_lib\array.h
@@ -1360,39 +1302,11 @@ SOURCE=.\Plot\Basic\Handlers\Dialogs\DefAxisSettingDialogs\AxisTitleDlg.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Extended\BendingPlot\BendingPlot.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\BendingPlot\BendingPlotImpl.h
-# End Source File
-# Begin Source File
-
 SOURCE=.\Plot\Basic\Handlers\Dialogs\DefPlotSettingDialogs\BkgndDlg.h
 # End Source File
 # Begin Source File
 
 SOURCE=.\Plot\Basic\Handlers\ContextMenu\BkgndPopup.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\BoxPlot\BoxHandler.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\BoxPlot\BoxPlot.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\BoxPlot\BoxPlotImpl.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\BubblePlot\BubblePlot.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\BubblePlot\BubblePlotImpl.h
 # End Source File
 # Begin Source File
 
@@ -1417,10 +1331,6 @@ SOURCE=.\Plot\Wrapper\Chart.h
 # Begin Source File
 
 SOURCE=.\Plot\Wrapper\Classless.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Clock\Clock.h
 # End Source File
 # Begin Source File
 
@@ -1476,14 +1386,6 @@ SOURCE=.\Plot\Basic\More\CommentsImpl.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Instruments\Compass\Compass.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Compass\CompassImpl.h
-# End Source File
-# Begin Source File
-
 SOURCE=.\Plot\Extended\ContourLinePlot\Contour.h
 # End Source File
 # Begin Source File
@@ -1504,11 +1406,23 @@ SOURCE=.\Plot\Extended\ContourLinePlot\ContourLinePlotImpl.h
 # End Source File
 # Begin Source File
 
+SOURCE=.\Plot\Extended\ContourLinePlot\ContourPlanes.h
+# End Source File
+# Begin Source File
+
 SOURCE=.\Plot\Extended\ContourPlot\ContourPlot.h
 # End Source File
 # Begin Source File
 
 SOURCE=.\Plot\Extended\ContourPlot\ContourPlotImpl.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Extended\ContourLinePlot\ContourPoints.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Extended\ContourLinePlot\ContourPointsInterpolate.h
 # End Source File
 # Begin Source File
 
@@ -1520,7 +1434,15 @@ SOURCE=.\Plot\Basic\Handlers\Dialogs\DefPlotSettingDialogs\CursorDlg.h
 # End Source File
 # Begin Source File
 
+SOURCE=.\Plot\Basic\Handlers\Dialogs\DefDataSettingDialogs\DataBaselineDlg.h
+# End Source File
+# Begin Source File
+
 SOURCE=.\Plot\Basic\Handlers\Dialogs\DefDataSettingDialogs\DataChartTypeDlg.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\DataConvert.h
 # End Source File
 # Begin Source File
 
@@ -1592,28 +1514,14 @@ SOURCE=.\Plot\Basic\Handlers\Dialogs\DefPlotSettingDialogs.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Instruments\Dial\Dial.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Dial\DialImpl.h
-# End Source File
-# Begin Source File
-
 SOURCE=.\Plot\Accessary\Dib\DIB.H
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Clock\DigitalClock.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Clock\DigitalClockImpl.h
 # End Source File
 # Begin Source File
 
 SOURCE=.\Plot\Basic\DragStatus.h
 # End Source File
+# Begin Source File
+
 # Begin Source File
 
 SOURCE=.\Plot\Basic\Handlers\Dialogs\DefPlotSettingDialogs\ExtraFunctionDlg.h
@@ -1644,11 +1552,7 @@ SOURCE=.\Plot\Accessary\grid_lib\g_editbox.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Extended\GanttPlot\GanttPlot.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\GanttPlot\GanttPlotImpl.h
+SOURCE=.\Plot\Basic\Renderring\GdiBase.h
 # End Source File
 # Begin Source File
 
@@ -1657,14 +1561,6 @@ SOURCE=.\Plot\ThreeDim\TDPlot\GlFont.h
 # Begin Source File
 
 SOURCE=.\Plot\Basic\Global.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Gradienter\Gradienter.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Gradienter\GradienterImpl.h
 # End Source File
 # Begin Source File
 
@@ -1692,19 +1588,11 @@ SOURCE=.\Plot\Basic\Handler.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Extended\HistoPlot\HistoPlot.h
+SOURCE=.\Plot\Extended\HeatPlot\HeatPlot.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Extended\HistoPlot\HistoPlotImpl.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\HugePlot\HugePlot.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\HugePlot\HugePlotImpl.h
+SOURCE=.\Plot\Extended\HeatPlot\HeatPlotImpl.h
 # End Source File
 # Begin Source File
 
@@ -1712,20 +1600,6 @@ SOURCE=.\Plot\Basic\Handlers\ContextMenu\ImagePopup.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Instruments\InstruBase\InstruBase.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\InstruBase\InstruBaseImpl.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Basic\InterConnect.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Basic\InterConnectImpl.h
-# End Source File
 # Begin Source File
 
 SOURCE=.\Plot\Extended\LayeredPlot\LayeredAxesHandler.h
@@ -1784,7 +1658,17 @@ SOURCE=.\Plot\Extended\ContourLinePlot\ListContour.h
 # End Source File
 # Begin Source File
 
+# Begin Source File
+
 SOURCE=.\Plot\Basic\Handlers\Dialogs\DefPlotSettingDialogs\MajorGridsDlg.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Extended\ContourLinePlot\MapColor.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Extended\ContourLinePlot\MapRange.h
 # End Source File
 # Begin Source File
 
@@ -1812,7 +1696,19 @@ SOURCE=.\Plot\Accessary\grid_lib\mergemanager.h
 # End Source File
 # Begin Source File
 
+SOURCE=.\Plot\Basic\MetaGraph.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\MetaGraphImpl.h
+# End Source File
+# Begin Source File
+
 SOURCE=.\Plot\Basic\Handlers\Dialogs\DefPlotSettingDialogs\MinorGridsDlg.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\MmTimer.h
 # End Source File
 # Begin Source File
 
@@ -1828,15 +1724,19 @@ SOURCE=.\Plot\Extended\SplitPlot\MultiPlotImpl.h
 # End Source File
 # Begin Source File
 
+SOURCE=.\Plot\Accessary\MuParser\muParser.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\MyArchive.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\MyDeclares.h
+# End Source File
+# Begin Source File
+
 SOURCE=.\Plot\Basic\MyGdiPlus.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\InstruBase\MyGroupBox.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\InstruBase\MyGroupBoxImpl.h
 # End Source File
 # Begin Source File
 
@@ -1857,14 +1757,6 @@ SOURCE=.\Plot\Basic\mytime.h
 # Begin Source File
 
 SOURCE=.\Plot\Accessary\Numerical\NlFit\NlFit.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\ObjectPlot\ObjectPlot.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\ObjectPlot\ObjectPlotImpl.h
 # End Source File
 # Begin Source File
 
@@ -1896,14 +1788,6 @@ SOURCE=.\Plot\Accessary\Dib\PALETTE.H
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Instruments\Dial\PartialDial.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Dial\PartialDialImpl.h
-# End Source File
-# Begin Source File
-
 SOURCE=.\Plot\Extended\PiePlot\PieHandler.h
 # End Source File
 # Begin Source File
@@ -1916,6 +1800,10 @@ SOURCE=.\Plot\Extended\PiePlot\PiePlotImpl.h
 # End Source File
 # Begin Source File
 
+SOURCE=.\Plot\Extended\ContourLinePlot\PlaneInterpolators.h
+# End Source File
+# Begin Source File
+
 SOURCE=.\Plot\Basic\Plot.h
 # End Source File
 # Begin Source File
@@ -1924,75 +1812,151 @@ SOURCE=.\Plot\Basic\PlotBasicImpl.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotData.h
+SOURCE=.\Plot\Basic\PlotData\PlotData.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataBar.h
+SOURCE=.\Plot\Basic\PlotData\PlotDataBar.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataBarImpl.h
+SOURCE=.\Plot\Basic\PlotData\PlotDataBarImpl.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataComplexColor.h
+SOURCE=.\Plot\Basic\PlotData\PlotDataBase.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataComplexColorImpl.h
+SOURCE=.\Plot\Basic\PlotData\PlotDataBaseLine.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataErrorBar.h
+SOURCE=.\Plot\Basic\PlotData\PlotDataBaseLineImpl.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataErrorBarImpl.h
+SOURCE=.\Plot\Basic\PlotData\PlotDataClipData.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataFill.h
+SOURCE=.\Plot\Basic\PlotData\PlotDataComplexColor.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataFillImpl.h
+SOURCE=.\Plot\Basic\PlotData\PlotDataComplexColorImpl.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataHisto.h
+SOURCE=.\Plot\Basic\PlotData\PlotDataDrag.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataHistoImpl.h
+SOURCE=.\Plot\Basic\PlotData\PlotDataDraw.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataImpl.h
+SOURCE=.\Plot\Basic\PlotData\PlotDataErrorBar.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataMarker.h
+SOURCE=.\Plot\Basic\PlotData\PlotDataErrorBarImpl.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataMarkerImpl.h
+SOURCE=.\Plot\Basic\PlotData\PlotDataFill.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataPointInfo.h
+SOURCE=.\Plot\Basic\PlotData\PlotDataFillImpl.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataPointInfoImpl.h
+SOURCE=.\Plot\Basic\PlotData\PlotDataHisto.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataSpan.h
+SOURCE=.\Plot\Basic\PlotData\PlotDataHistoImpl.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Basic\PlotDataSpanImpl.h
+SOURCE=.\Plot\Basic\PlotData\PlotDataImpl.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataInfo.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataInfoImpl.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataInterConnect.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataInterConnectImpl.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataMarker.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataMarkerImpl.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataMvsMixMode.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataPointComments.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataPointInfo.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataPointInfoImpl.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataRange.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataReadWrite.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataReadWriteImpl.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataSegHide.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataSequency.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataSequencyImpl.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataSpan.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataSpanImpl.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Basic\PlotData\PlotDataUnits.h
 # End Source File
 # Begin Source File
 
@@ -2036,11 +2000,7 @@ SOURCE=.\Plot\Extended\PlotWnd\PlotWnd.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Extended\PolarPlot\PolarPlot.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\PolarPlot\PolarPlotImpl.h
+SOURCE=.\Plot\Basic\Handlers\Dialogs\DefDataSettingDialogs\PointCommentDlg.h
 # End Source File
 # Begin Source File
 
@@ -2049,14 +2009,6 @@ SOURCE=.\Plot\Accessary\Numerical\Powell\Powell.h
 # Begin Source File
 
 SOURCE=.\Plot\Basic\PreferHandler.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\RadarPlot\RadarPlot.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\RadarPlot\RadarPlotImpl.h
 # End Source File
 # Begin Source File
 
@@ -2104,11 +2056,9 @@ SOURCE=.\Plot\Accessary\grid_lib\rectrgn.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Extended\RegionPlot\RegionPlot.h
-# End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Extended\RegionPlot\RegionPlotImpl.h
+SOURCE=.\Plot\Basic\Renderring\RenderActions.h
 # End Source File
 # Begin Source File
 
@@ -2120,31 +2070,7 @@ SOURCE=.\Plot\Extended\PiePlot\RingPlotImpl.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Instruments\Ruler\Ruler.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Ruler\RulerImpl.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\ScrollBar\ScrollBar.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\ScrollBar\ScrollBarImpl.h
-# End Source File
-# Begin Source File
-
 SOURCE=.\Plot\Basic\Handlers\Dialogs\DefPlotSettingDialogs\SelZoneDlg.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\SevenSegmentCode\SevenSegmentCode.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\SevenSegmentCode\SevenSegmentCodeImpl.h
 # End Source File
 # Begin Source File
 
@@ -2180,26 +2106,6 @@ SOURCE=.\Plot\Extended\LayeredPlot\ShareXReactStatus.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Instruments\Slider\Slider.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Slider\SliderImpl.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\SplinePlot\Spline.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\SplinePlot\SplinePlot.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\SplinePlot\SplinePlotImpl.h
-# End Source File
-# Begin Source File
-
 SOURCE=.\Plot\Extended\SplitPlot\SplitHandler.h
 # End Source File
 # Begin Source File
@@ -2213,6 +2119,14 @@ SOURCE=.\Plot\Extended\SplitPlot\SplitPlotImpl.h
 # Begin Source File
 
 SOURCE=.\Plot\Extended\SplitPlot\SplitReactStatus.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Accessary\Sqlite\sqlite.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\Plot\Accessary\Sqlite\sqlite3.h
 # End Source File
 # Begin Source File
 
@@ -2237,18 +2151,6 @@ SOURCE=.\Plot\Extended\StemPlot\StemPlotImpl.h
 # Begin Source File
 
 SOURCE=.\Plot\Basic\SubtitleImpl.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\TabbedPlot\TabbedHandler.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\TabbedPlot\TabbedPlot.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Extended\TabbedPlot\TabbedPlotImpl.h
 # End Source File
 # Begin Source File
 
@@ -2277,14 +2179,6 @@ SOURCE=.\Plot\ThreeDim\TDSurfacePlot\TDSurfacePlot.h
 # Begin Source File
 
 SOURCE=.\Plot\ThreeDim\TDSurfacePlot\TDSurfacePlotImpl.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Thermometer\Thermometer.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Thermometer\ThermometerImpl.h
 # End Source File
 # Begin Source File
 
@@ -2320,14 +2214,6 @@ SOURCE=.\Plot\Basic\More\TooltipImpl.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Instruments\TrafficLight\TrafficLight.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\TrafficLight\TrafficLightImpl.h
-# End Source File
-# Begin Source File
-
 SOURCE=.\Plot\Basic\Handlers\ContextMenu\UsedPopup.h
 # End Source File
 # Begin Source File
@@ -2344,12 +2230,6 @@ SOURCE=.\Plot\Extended\XY3DPlot\WaterfallPlotImpl.h
 # End Source File
 # Begin Source File
 
-SOURCE=.\Plot\Instruments\Wheel\Wheel.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\Plot\Instruments\Wheel\WheelImpl.h
-# End Source File
 # Begin Source File
 
 SOURCE=.\Plot\Extended\XY3DPlot\XY3DPlot.h

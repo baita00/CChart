@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -29,6 +29,27 @@ CWaterfallPlotImpl::CWaterfallPlotImpl()
 CWaterfallPlotImpl::~CWaterfallPlotImpl()
 {
 }
+
+void	CWaterfallPlotImpl::CopySettings(const CWaterfallPlotImpl *src)
+{
+	CWaterfallPlot::CopySettings(src);
+	CXY3DPlotImplI::CopySettings(src);
+}
+
+void	CWaterfallPlotImpl::CopyAll(const CWaterfallPlotImpl *src)
+{
+	CWaterfallPlot::CopyAll(src);
+	CXY3DPlotImplI::CopyAll(src);
+}
+
+void	CWaterfallPlotImpl::Serialize(CMyArchive &ar)
+{
+	DECLARE_SERIAL_HEADER(ForWaterfallPlotImpl);
+
+	CWaterfallPlot::Serialize(ar);
+	CXY3DPlotImplI::Serialize(ar);
+}
+
 /*
 void	CWaterfallPlotImpl::SetDefaults( int index )
 {
@@ -39,7 +60,7 @@ namespace NsCChart{
 
 bool waterZGreat(CPlotData<DataPoint2D> &d1, CPlotData<DataPoint2D> &d2)
 {
-	return ((XY3DProp*)d1.GetExtProp())->vfZData[0] > ((XY3DProp*)d2.GetExtProp())->vfZData[0];
+	return ((XY3DProp*)d1.GetExtProp())->m_vfZData[0] > ((XY3DProp*)d2.GetExtProp())->m_vfZData[0];
 }
 typedef vector<CPlotData<DataPoint2D> > vpXY3DDataInfo;
 
@@ -75,7 +96,7 @@ int		CWaterfallPlotImpl::AddPoint(double x, double y, double z, int nWhich)
 
 	if(dataID>=0)
 	{
-		if(((XY3DProp*)GetPlotData(dataID)->GetExtProp())->vfZData.size() == 1)
+		if(((XY3DProp*)GetPlotData(dataID)->GetExtProp())->m_vfZData.size() == 1)
 		{
 			SetDataFill(dataID, true);
 			SetDataFillColor(dataID, RGB(192, 192, 192));

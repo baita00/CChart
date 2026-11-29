@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -38,24 +38,29 @@ class CXYPlotImpl : public CXYPlotBasicImpl,
 public:
 	CXYPlotImpl();
 	virtual ~CXYPlotImpl();
+
+	DECLARE_SETTING_FUNCS_FULL(CXYPlotImpl);
+	DECLARE_MYSERIAL(CXYPlotImpl);
 	
 public:
 	TCHAR*				GetTypeName(){return _TEXT("XYPlot");}
 //protected:
-	virtual	RECT		AddtionalPlotRectAdjust(HDC hDC, RECT plotRect);
+	virtual	RECT		AddtionalPlotRectAdjust(HDC hDC, const RECT &plotRect);
 	virtual	tstring		GetDescriptionByMousePos(HDC hDC, POINT point){return _TEXT("");}
+
+	DECLARE_CHILD_CREATING_NOREACT(CXYPlotImpl);
 		
 public:	
 	int					GetDataIDByPoint( HDC hDC, POINT point );
 	
 public:
-	virtual	void		FinalDraw( HDC hDC, RECT destRect );
+	virtual	void		FinalDraw( HDC hDC, const RECT &destRect );
 	
 public:
 	int					RegionIdentifyEx(HDC hDC, POINT point, bool &legendRegion, int &centerAxisRegion);
 	
 public:
-	void				SetApperanceMode(int mode);
+	void				SetApperanceMode(const int &mode);
 	void				UniteToColor( COLORREF color );
 };
 
@@ -69,11 +74,15 @@ class	CXYPlotImplI :	public CXYPlotImpl,
 public:
 	CXYPlotImplI();
 	virtual ~CXYPlotImplI();
+
+	DECLARE_SETTING_FUNCS_FULL(CXYPlotImplI);
+	DECLARE_MYSERIAL(CXYPlotImplI);
+	DECLARE_CHILD_CREATING(CXYPlotImplI);
 public:
 	tstring				GetDescriptionByMousePos(HDC hDC, POINT point);
 	//bool				ShowDlgBySelection(HDC hDC);
 public:
-	void				FinalDraw( HDC hDC, RECT destRect );
+	void				FinalDraw( HDC hDC, const RECT &destRect );
 };
 
 Declare_Namespace_End

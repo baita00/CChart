@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -30,8 +30,24 @@ void	SetupDataForExtraFunctions(HWND hWnd, PlotImplT *plot)
 	SendDlgItemMessage(hWnd, IDC_PS_ENABLEOSCILLO, BM_SETCHECK, plot->IsOscilloScopeMode(), 0);
 	SendDlgItemMessage(hWnd, IDC_PS_ENABLEPROCESS, BM_SETCHECK, CGlobal::m_bShowDataProcessingMenu, 0);
 	SendDlgItemMessage(hWnd, IDC_PS_RANGEZOOMMODE, BM_SETCHECK, plot->IsRangeZoomMode(), 0);
+	SendDlgItemMessage(hWnd, IDC_PS_RANGEZOOMTYPE, CB_RESETCONTENT, 0, 0);
+	switch(CGlobal::m_nLangurage)
+	{
+	case kLangEnglish:
+		SendMessage(GetDlgItem(hWnd,IDC_PS_RANGEZOOMTYPE), CB_ADDSTRING, 0, (LPARAM)_TEXT("Zoom X"));
+		SendMessage(GetDlgItem(hWnd,IDC_PS_RANGEZOOMTYPE), CB_ADDSTRING, 0, (LPARAM)_TEXT("Zoom Y"));
+		SendMessage(GetDlgItem(hWnd,IDC_PS_RANGEZOOMTYPE), CB_ADDSTRING, 0, (LPARAM)_TEXT("Zoom Both"));
+		break;
+	case kLangChinese:
+		SendMessage(GetDlgItem(hWnd,IDC_PS_RANGEZOOMTYPE), CB_ADDSTRING, 0, (LPARAM)_TEXT("缩放X"));
+		SendMessage(GetDlgItem(hWnd,IDC_PS_RANGEZOOMTYPE), CB_ADDSTRING, 0, (LPARAM)_TEXT("缩放Y"));
+		SendMessage(GetDlgItem(hWnd,IDC_PS_RANGEZOOMTYPE), CB_ADDSTRING, 0, (LPARAM)_TEXT("缩放全部"));
+		break;
+	}
+	SendMessage(GetDlgItem(hWnd,IDC_PS_RANGEZOOMTYPE), CB_SETCURSEL, (WPARAM)plot->GetRangeZoomType(), 0);
+	SendDlgItemMessage(hWnd, IDC_PS_ENABLESCROLL, BM_SETCHECK, plot->IsZoomScrollMode(), 0);
 	
-	SendDlgItemMessage(hWnd, IDC_PS_RANGEDRAG, BM_SETCHECK, plot->IsRangeDrag(), 0);
+	SendDlgItemMessage(hWnd, IDC_PS_RANGEDRAG, BM_SETCHECK, plot->IsRangeDragMode(), 0);
 	SendDlgItemMessage(hWnd, IDC_PS_RANGEDRAGTYPE, CB_RESETCONTENT, 0, 0);
 	switch(CGlobal::m_nLangurage)
 	{
@@ -83,22 +99,27 @@ void	SaveDataForExtraFunctions(HWND hWnd, PlotImplT *plot)
 
 	check = SendDlgItemMessage(hWnd, IDC_PS_ENABLEOSCILLO, BM_GETCHECK, 0, 0);
 	plot->SetOscilloScopeMode(check==BST_CHECKED);
+	plot->SetStartOscilloScope(check==BST_CHECKED);
 	if(check!=BST_CHECKED)plot->SetRangeSet(false, false);
 	check = SendDlgItemMessage(hWnd, IDC_PS_ENABLEPROCESS, BM_GETCHECK, 0, 0);
 	CGlobal::m_bShowDataProcessingMenu = (check==BST_CHECKED);
 	check = SendDlgItemMessage(hWnd, IDC_PS_RANGEZOOMMODE, BM_GETCHECK, 0, 0);
 	plot->SetRangeZoomMode(check==BST_CHECKED);
-	if(check!=BST_CHECKED)plot->SetRangeSet(false, false);
+	//if(check!=BST_CHECKED)plot->SetRangeSet(false, false);
+	num = SendDlgItemMessage(hWnd, IDC_PS_RANGEZOOMTYPE, CB_GETCURSEL, 0, 0);
+	plot->SetRangeZoomType(num);
+	check = SendDlgItemMessage(hWnd, IDC_PS_ENABLESCROLL, BM_GETCHECK, 0, 0);
+	plot->SetZoomScrollMode(check==BST_CHECKED);
 
 	check = SendDlgItemMessage(hWnd, IDC_PS_RANGEDRAG, BM_GETCHECK, 0, 0);
-	plot->SetRangeDrag(check==BST_CHECKED);
-	plot->SetRangeSet(false, false);
-	if(plot->IsRangeDrag())
-	{
-		plot->SetFloatXTicks(true);
+	plot->SetRangeDragMode(check==BST_CHECKED);
+//	plot->SetRangeSet(false, false);
+//	if(plot->IsRangeDragMode())
+//	{
+//		plot->SetFloatXTicks(true);
 		
-		plot->SetFloatYTicks(true);
-	}
+//		plot->SetFloatYTicks(true);
+//	}
 
 	num = SendDlgItemMessage(hWnd, IDC_PS_RANGEDRAGTYPE, CB_GETCURSEL, 0, 0);
 	plot->SetRangeDragType(num);

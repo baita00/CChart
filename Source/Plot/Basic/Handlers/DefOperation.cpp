@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -51,15 +51,25 @@ bool	ShowFileDialog(HWND hWnd, bool open, tstring &filename, tstring &fileext, t
 	OPENFILENAME ofn;       // common dialog box structure
 	const int	nMaxFile = 1024;
 	TCHAR szFile[nMaxFile]={0};       // buffer for file name
+	TCHAR szInitDir[nMaxFile]={0};    // buffer for the init dir
 
-	RtlZeroMemory (&ofn , sizeof (ofn ));
-	ofn . lStructSize = sizeof (ofn );
-	ofn . hwndOwner = 0 ;
-	ofn . lpstrFilter = filter;
-	ofn . lpstrFile = szFile ;
-	ofn . nMaxFile = nMaxFile ;
-	ofn . lpstrDefExt = defExt; 
-	ofn . Flags = OFN_SHOWHELP | OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST |OFN_PATHMUSTEXIST ;
+#if defined(_MSC_VER) && (_MSC_VER>=1300)
+	_tcscpy_s(szFile, filename.c_str());
+	_tcscpy_s(szInitDir, filepath.c_str());
+#else
+	_tcscpy(szFile, filename.c_str());
+	_tcscpy(szInitDir, filepath.c_str());
+#endif
+
+	RtlZeroMemory (&ofn, sizeof(ofn));
+	ofn.lStructSize = sizeof(ofn);
+	ofn.hwndOwner = 0 ;
+	ofn.lpstrFilter = filter;
+	ofn.lpstrFile = szFile ;
+	ofn.lpstrInitialDir = szInitDir;
+	ofn.nMaxFile = nMaxFile ;
+	ofn.lpstrDefExt = defExt; 
+	ofn.Flags = OFN_SHOWHELP | OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST |OFN_PATHMUSTEXIST ;
 
 	
 	//OleInitialize(NULL);
@@ -79,6 +89,7 @@ bool	ShowFileDialog(HWND hWnd, bool open, tstring &filename, tstring &fileext, t
 		{
 			filename = ofn.lpstrFile;
 			fileext = filename.substr(ofn.nFileExtension);
+			filepath = filename.substr(0, ofn.nFileOffset);
 			return true;
 		}
 	}
@@ -151,17 +162,13 @@ bool	ShowColorDialog(HWND hWnd, COLORREF &cr)
 	return ret==TRUE;
 }
 
-bool	ShowPrintDialog(HWND hWnd, bool stretch)
+void	MyPrint(DOCINFO &docInfo, PRINTDLG &pd, HBITMAP &hBitmap, bool stretch)
 {
-	DOCINFO docInfo;
-	ZeroMemory(&docInfo, sizeof(docInfo));
 	docInfo.cbSize = sizeof(docInfo);
 	docInfo.lpszDocName = _TEXT("CChartPrint");
-
-	PRINTDLG pd;
-	ZeroMemory(&pd, sizeof(PRINTDLG));
+	
 	pd.lStructSize = sizeof(PRINTDLG);
-	pd.hwndOwner   = hWnd;
+//	pd.hwndOwner   = hWnd;
 	pd.hDevMode    = NULL;     // Don't forget to free or store hDevMode
 	pd.hDevNames   = NULL;     // Don't forget to free or store hDevNames
 	pd.Flags       = PD_USEDEVMODECOPIESANDCOLLATE | PD_RETURNDC; 
@@ -171,7 +178,6 @@ bool	ShowPrintDialog(HWND hWnd, bool stretch)
 	pd.nMinPage    = 1; 
 	pd.nMaxPage    = 0xFFFF; 
 	
-	HBITMAP hBitmap = HBitmapFromWnd(hWnd);
 	if (PrintDlg(&pd)==TRUE) 
 	{		
 		int prHeight,prWidth;
@@ -180,9 +186,9 @@ bool	ShowPrintDialog(HWND hWnd, bool stretch)
 		prWidth = GetDeviceCaps(printDC, HORZRES);
 		prHeight = GetDeviceCaps(printDC, VERTRES);
 		
-		StartDoc(printDC, &docInfo);
-		StartPage(printDC);
-	
+//		StartDoc(printDC, &docInfo);
+//		StartPage(printDC);
+		
 		BITMAP bm;
 		GetObject(hBitmap, sizeof(BITMAP), &bm);
 		
@@ -195,7 +201,133 @@ bool	ShowPrintDialog(HWND hWnd, bool stretch)
 			if( nColors > 256 )	nColors = 0;
 			
 			int width, height;
+			
+			width = prWidth;
+			height = prHeight;
+			
+			if(!stretch)
+			{
+				if(prWidth*bm.bmHeight > prHeight*bm.bmWidth)
+				{
+					width = height*bm.bmWidth/bm.bmHeight;
+				}
+				else
+				{
+					height = width*bm.bmHeight/bm.bmWidth;
+				}
+			}
 
+/*			DEVMODE FAR *pDevMode=(DEVMODE FAR *)::GlobalLock(pd.hDevMode);
+			pDevMode->dmFields = pDevMode->dmFields | DM_PAPERSIZE;
+			pDevMode->dmPaperSize = DMPAPER_USER;
+			//pDevMode->dmPaperWidth = paperWidth;
+			pDevMode->dmPaperLength = pDevMode->dmPaperWidth*bm.bmHeight/bm.bmWidth;
+			ResetDC(printDC, pDevMode);
+			::GlobalUnlock(pd.hDevMode);
+*/			
+			lpbi = (LPBITMAPINFOHEADER)hDib;
+
+			StartDoc(printDC, &docInfo);
+			StartPage(printDC);
+			StretchDIBits(printDC, 0, 0, width, height, 0, 0, bm.bmWidth, bm.bmHeight,(LPBYTE)lpbi + (sizeof(BITMAPINFOHEADER) +nColors *sizeof(RGBQUAD)),(LPBITMAPINFO)lpbi,DIB_RGB_COLORS,SRCCOPY);
+			EndPage(printDC);
+			EndDoc(printDC); 
+
+			DeleteObject(hDib);
+		}
+		
+//		EndPage(printDC);
+//		EndDoc(printDC); 
+	}
+	DeleteObject(hBitmap);
+	if(pd.hDevMode) 
+		GlobalFree(pd.hDevMode);
+	if(pd.hDevNames) 
+		GlobalFree(pd.hDevNames);
+	if(pd.hDC)
+		DeleteDC(pd.hDC); 
+}
+
+bool	ShowPrintDialog(HWND hWnd, bool stretch)
+{
+	HDC hDC = GetDC(hWnd);
+	bool ret = ShowPrintDialog(hDC, stretch);
+	ReleaseDC(hWnd, hDC);
+	return ret;
+/*
+	DOCINFO docInfo;
+	ZeroMemory(&docInfo, sizeof(docInfo));
+
+	PRINTDLG pd;
+	ZeroMemory(&pd, sizeof(PRINTDLG));
+	pd.hwndOwner   = hWnd;
+
+	HBITMAP hBitmap = HBitmapFromWnd(hWnd);
+
+	MyPrint(docInfo, pd, hBitmap, stretch);
+
+	return true;
+*/
+}
+
+bool	ShowPrintDialog(HDC hDC, bool stretch)
+{
+	DOCINFO docInfo;
+	ZeroMemory(&docInfo, sizeof(docInfo));
+	
+	PRINTDLG pd;
+	ZeroMemory(&pd, sizeof(PRINTDLG));
+	pd.hwndOwner   = WindowFromDC(hDC);
+	
+	//HBITMAP hBitmap = (HBITMAP)GetCurrentObject(hDC,OBJ_BITMAP);
+	HBITMAP hBitmap = HBitmapFromDC(hDC);
+
+	MyPrint(docInfo, pd, hBitmap, stretch);
+	
+	return true;
+/*	DOCINFO docInfo;
+	ZeroMemory(&docInfo, sizeof(docInfo));
+	docInfo.cbSize = sizeof(docInfo);
+	docInfo.lpszDocName = _TEXT("CChartPrint");
+	
+	PRINTDLG pd;
+	ZeroMemory(&pd, sizeof(PRINTDLG));
+	pd.lStructSize = sizeof(PRINTDLG);
+	pd.hwndOwner   = WindowFromDC(hDC);
+	pd.hDevMode    = NULL;     // Don't forget to free or store hDevMode
+	pd.hDevNames   = NULL;     // Don't forget to free or store hDevNames
+	pd.Flags       = PD_USEDEVMODECOPIESANDCOLLATE | PD_RETURNDC; 
+	pd.nCopies     = 1;
+	pd.nFromPage   = 0xFFFF; 
+	pd.nToPage     = 0xFFFF; 
+	pd.nMinPage    = 1; 
+	pd.nMaxPage    = 0xFFFF; 
+	
+	HBITMAP hBitmap = (HBITMAP)GetCurrentObject(hDC,OBJ_BITMAP);
+	if (PrintDlg(&pd)==TRUE) 
+	{		
+		int prHeight,prWidth;
+		
+		HDC printDC = pd.hDC;
+		prWidth = GetDeviceCaps(printDC, HORZRES);
+		prHeight = GetDeviceCaps(printDC, VERTRES);
+		
+		StartDoc(printDC, &docInfo);
+		StartPage(printDC);
+		
+		BITMAP bm;
+		GetObject(hBitmap, sizeof(BITMAP), &bm);
+		
+		HANDLE hDib;
+		hDib = DIBFromBitmap(hBitmap, 0, bm.bmBitsPixel, 0);
+		if(hDib)
+		{
+			LPBITMAPINFOHEADER        lpbi;			
+			int nColors = (1 << (bm.bmPlanes * bm.bmBitsPixel) );
+			if( nColors > 256 )	nColors = 0;
+			
+			int width, height;
+			
 			width = prWidth;
 			height = prHeight;
 			
@@ -216,7 +348,7 @@ bool	ShowPrintDialog(HWND hWnd, bool stretch)
 			
 			DeleteObject(hDib);
 		}
-
+		
 		EndPage(printDC);
 		EndDoc(printDC); 
 	}
@@ -227,8 +359,8 @@ bool	ShowPrintDialog(HWND hWnd, bool stretch)
 		GlobalFree(pd.hDevNames);
 	if(pd.hDC)
 		DeleteDC(pd.hDC); 
-
-	return true;
+	
+	return true;*/
 }
 
 Declare_Namespace_End

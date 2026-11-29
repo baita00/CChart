@@ -4,6 +4,8 @@
 #define _WINSOCKAPI_
 #include <windows.h>
 
+namespace NsMyGrid{
+
 class CGridMemDC
 {
 public:
@@ -19,5 +21,7 @@ protected:
 	HBITMAP			m_bmp;
 	HBRUSH			m_hBkgnd;
 };
+
+}
 
 #endif

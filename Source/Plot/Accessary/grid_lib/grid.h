@@ -17,6 +17,8 @@
 
 #define					WM_GRID_SELECTCHANGED		WM_USER + 250
 
+namespace NsMyGrid{
+
 enum AllowResizeType
 {
 	ALL, 
@@ -265,5 +267,7 @@ public:
 };
 
 LRESULT	CALLBACK GridWindowProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
+
+}
 
 #endif

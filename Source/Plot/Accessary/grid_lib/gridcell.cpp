@@ -1,5 +1,7 @@
 #include "gridcell.h"
 
+namespace NsMyGrid{
+
 CGridCell::CGridCell()
 {
 }
@@ -150,9 +152,12 @@ void CGridCell::DrawVariant(HDC hdc, RECT& rc)
 		DrawText(hdc, sz, (int)_tcslen(sz), &rc,	DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
 		break;
 	case MYVT_PTCHAR:
-		DrawText(hdc, vt.vt_ptchar, (int)_tcslen(vt.vt_ptchar), &rc,	DT_LEFT | DT_VCENTER | DT_WORD_ELLIPSIS);
+		//DrawText(hdc, vt.vt_ptchar, (int)_tcslen(vt.vt_ptchar), &rc,	DT_LEFT | DT_VCENTER | DT_WORD_ELLIPSIS);
+		DrawText(hdc, vt.vt_ptchar, (int)_tcslen(vt.vt_ptchar), &rc,	DT_LEFT | DT_VCENTER | DT_WORD_ELLIPSIS | DT_SINGLELINE);
 		break;
 	case MYVT_LPARAM:
 		break;
 	}
+}
+
 }

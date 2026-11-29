@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -154,7 +154,19 @@ bool	CDefaultHandler<HandlerT>::KeyDown( HDC hDC, UINT key )
 	switch(key)
 	{
 	case VK_SPACE:
-		pT->GetPlot()->SwitchSelection();
+	case VK_TAB:
+		if(::GetKeyState(VK_SHIFT)<0)
+		{
+			bool rev = pT->GetPlot()->IsSwitchReverse();
+			pT->GetPlot()->SetSwitchReverse(!rev);
+			pT->GetPlot()->SwitchSelection();
+			pT->GetPlot()->SetSwitchReverse(rev);
+		}
+		else
+		{
+			pT->GetPlot()->SwitchSelection();
+		}
+
 		needUpdate = true;
 		break;
 	case VK_RETURN:

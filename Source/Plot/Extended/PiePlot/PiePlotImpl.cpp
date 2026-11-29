@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,12 +12,16 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
 //#include "StdAfx.h"
+#include "../../Basic/Renderring/RenderActions.h"	/* [DX-P6B-include] */
+using NsCChart::LineToGuarded;	/* [DX-P6B-include] */
+using NsCChart::PolylineGuarded;	/* [DX-P6B-include] */
+using NsCChart::PieGuarded;	/* [DX-P6B-include] */
 #include "PiePlotImpl.h"
 #include "../../Basic/MyConst.h"
 #include "../../Basic/MyMemDC.h"
@@ -26,6 +30,8 @@ using namespace NsCChart;
 
 CPiePlotImpl::CPiePlotImpl()
 {
+	m_sizeOffsetOrigin.cx = 0;
+	m_sizeOffsetOrigin.cy = 0;
 	ResetApperance();
 	SetLegendColorRect(true);
 	SetLegendShow(false);
@@ -36,11 +42,33 @@ CPiePlotImpl::~CPiePlotImpl()
 
 }
 
+void	CPiePlotImpl::CopySettings(const CPiePlotImpl *src)
+{
+	CPiePlot::CopySettings(src);
+	CXYPlotImpl::CopySettings(src);
+	m_sizeOffsetOrigin = src->m_sizeOffsetOrigin;
+}
+
+void	CPiePlotImpl::CopyAll(const CPiePlotImpl *src)
+{
+	CPiePlot::CopyAll(src);
+	CXYPlotImpl::CopyAll(src);
+	m_sizeOffsetOrigin = src->m_sizeOffsetOrigin;
+}
+
+void	CPiePlotImpl::Serialize(CMyArchive &ar)
+{
+	DECLARE_SERIAL_HEADER(ForPiePlotImpl);
+	CPiePlot::Serialize(ar);
+	CXYPlotImpl::Serialize(ar);
+	DECLARE_SERIAL_MEMBER(OffsetOrigin, size);
+}
+
 void	CPiePlotImpl::ResetApperance()
 {
 	m_vpPlotData.clear();
 
-	for(int i=0; i<GetAxesCount(); i++)
+	for(int i=0; i<GetAxesCount(); ++i)
 	{
 		CAxisImpl *axis=0;
 		axis=GetAxis(i);
@@ -48,104 +76,160 @@ void	CPiePlotImpl::ResetApperance()
 	}
 }
 
-int		CPiePlotImpl::AddPie(double value)
+int		CPiePlotImpl::AddPie(double val)
 {
-	return AddPie(value, RGB(255,0,0), CGlobal::GetStrUntitle(), 1.0);
-}
-
-int		CPiePlotImpl::AddPie(double value, COLORREF color, tstring title, double scale)
-{
-	if(value <= 0.0) return -1;
-	if(GetPlotDataCount() < m_nMaxPies)
+	tstring strTitle = CGlobal::GetStrUntitle();
+	if(CGlobal::m_nLangurage == kLangEnglish)
 	{
-		if(scale <= 0.0 || scale > 1.0 )
-			scale = 1.0;
-		
-		MyVData2D vData;
-		DataPoint2D dp;
-		dp.val[0] = 0.0;
-		dp.val[1] = value;
-		vData.push_back( dp );
-		return AddCurve(vData);
+		replace_all(strTitle, _TEXT("Untitled"), _TEXT("Pie"));
 	}
-	return -1;
+	else
+	{
+		replace_all(strTitle, _TEXT("未命名"), _TEXT("饼"));
+	}
+	int nIndex = GetPlotDataCount();
+	tostringstream ostr;
+	ostr<<nIndex+1;
+	strTitle += ostr.str();
+
+	return AddPie(val, CLR_INVALID, strTitle, 1.0); // [NOTE] CLR_INVALID keeps auto palette color
 }
 
-void	CPiePlotImpl::SetPieTitle(int which, tstring title)
+int		CPiePlotImpl::AddPie(double val, COLORREF color, const tstring &title, double scale)
+{
+	if(val <= 0.0) return -1;
+
+	if(GetPlotDataCount() >= m_nMaxPies) return -1;
+
+	if(scale<0.0 || scale>1.0)scale=1.0;
+	
+ 	MyVData2D vData;
+	DataPoint2D dp;
+	dp.val[0] = 0.0;
+	dp.val[1] = val;
+	vData.push_back( dp );
+
+	int dataID = AddData(vData);
+	SetDataTitle(dataID, title);
+	SetPieScale(scale, GetIndex(dataID));
+	if(color != CLR_INVALID)
+	{
+		SetAutoColor(dataID, false);
+		SetDataColor(dataID, color);
+	}
+	return dataID;
+}
+
+int		CPiePlotImpl::AddPies(double *val, int nLen)
+{
+	if(!val || nLen<=0)return -1;
+	for(int i=0; i<nLen; ++i)
+	{
+		if(AddPie(val[i])<0)
+		{
+			return -1; // [FIX M4] fail-stop: keep the pies already added
+		}
+	}
+	return nLen;
+}
+
+void	CPiePlotImpl::SetAbsPieTitle(int which, tstring title)
 {
 	if(which>=0 && which<GetPlotDataCount())
 	{
 		GetAbsPlotData(which)->SetTitle(title);
 	}
 }
-void	CPiePlotImpl::SetPieTitleFromID(int dataID, tstring title)
+void	CPiePlotImpl::SetPieTitle(int dataID, tstring title)
 {
 	int which = GetIndex(dataID);
-	if(which<0)
-		return;
+	if(which<0)return;
+
 	GetAbsPlotData(which)->SetTitle(title);
 }
-tstring	CPiePlotImpl::GetPieTitle(int which)
+tstring	CPiePlotImpl::GetAbsPieTitle(int which)
+{
+	if(which>=0 && which<GetPlotDataCount())
+		return GetAbsPlotData(which)->GetTitle();
+	else
+		return _TEXT("");
+}
+tstring	CPiePlotImpl::GetPieTitle(int dataID)
+{
+	int which = GetIndex(dataID);
+	if(which<0)return _TEXT("");
+
+	return GetAbsPlotData(which)->GetTitle();
+}
+
+void	CPiePlotImpl::SetAbsPieAppendix(int which, tstring appendix)
 {
 	if(which>=0 && which<GetPlotDataCount())
 	{
-		return GetAbsPlotData(which)->GetTitle();
-	}
-	else
-	{
-		return _TEXT("");
+		GetAbsPlotData(which)->SetYUnit(appendix);
 	}
 }
-tstring	CPiePlotImpl::GetPieTitleFromID(int dataID)
+void	CPiePlotImpl::SetPieAppendix(int dataID, tstring appendix)
 {
 	int which = GetIndex(dataID);
-	if(which<0)
-		return _TEXT("");
+	if(which<0)return;
+	
+	GetAbsPlotData(which)->SetYUnit(appendix);
+}
+tstring	CPiePlotImpl::GetAbsPieAppendix(int which)
+{
+	if(which>=0 && which<GetPlotDataCount())
+		return GetAbsPlotData(which)->GetYUnit();
 	else
-		return GetAbsPlotData(which)->GetTitle();
+		return _TEXT("");
+}
+tstring	CPiePlotImpl::GetPieAppendix(int dataID)
+{
+	int which = GetIndex(dataID);
+	if(which<0)return _TEXT("");
+	
+	return GetAbsPlotData(which)->GetYUnit();
 }
 
 void	CPiePlotImpl::GetPlotRange(double *xRange, double *yRange)
 {
+	if(xRange){xRange[0]=0.0;xRange[1]=1.0;} // [FIX M7] fill output params
+	if(yRange){yRange[0]=0.0;yRange[1]=1.0;}
 	SetXRange(0.0,1.0);
 	SetXTickCount(3);
 	SetYRange(0.0,1.0);
 	SetYTickCount(3);
 
 	int i;
-	for(i=0; i<(int)m_vpAxis.size(); i++)
+	for(i=0; i<(int)m_vpAxis.size(); ++i)
 	{
 		m_vpAxis[i]->SetTickLabelShow(false);
 	}
 }
 
-void	CPiePlotImpl::FinalDraw(HDC hDC, RECT destRect)
+void	CPiePlotImpl::FinalDraw( HDC hDC, const RECT &destRect )
 {
+	if(!hDC)
+	{
+		CGlobal::SetLastError(_TEXT("Drawing HDC is null."));
+		return;
+	}
+
 	//if there is no data, doing nothing
 	if(GetPlotDataCount()<=0)
 	{
-		DrawBkgnd( hDC );
+		DrawDefScreen(hDC, destRect);
 		return;
 	}
 
 	//int nOldMapmode = SetMapMode(hDC, MM_TEXT);
+	CGlobal::MyLock();
 
-	HDC hdc;
-	CMyMemDC memdc;
-	if(!m_bDoubleBuffer)
-	{
-		hdc = hDC;
-	}
-	else
-	{
-		memdc->CreateMemDC(hDC, NULL, &destRect);
-		hdc = memdc;
-	}
+	Declare_MemDC(hDC, hdc);
 
 	double xRange[2], yRange[2];
 	GetPlotRange(xRange, yRange);
 
-//	EnterCriticalSection(&m_csPlot);
 	// Draw basics
 	CPlotImpl::FinalDraw(hdc,destRect);
 	// Draw Pies
@@ -153,12 +237,12 @@ void	CPiePlotImpl::FinalDraw(HDC hDC, RECT destRect)
 
 	DrawLegend(hdc);
 
-//	LeaveCriticalSection(&m_csPlot);
-
 	//SetMapMode(hDC, nOldMapmode);
+
+	CGlobal::MyUnlock();
 }
 
-void	CPiePlotImpl::DrawPiesBasic(HDC hDC, RECT plotRect, double ctx, double cty, double a, double b, double total)
+void	CPiePlotImpl::DrawPiesBasic(HDC hDC, const RECT &plotRect, double ctx, double cty, double a, double b, double total)
 {
 	HPEN hPen,hOldPen;
 	HBRUSH hBrush,hOldBrush;
@@ -190,29 +274,31 @@ void	CPiePlotImpl::DrawPiesBasic(HDC hDC, RECT plotRect, double ctx, double cty,
 			
 			// Draw bottom pie
 			curr= m_fStartAngle/360.0;
-			for(i=0; i<GetPlotDataCount(); i++)
+			for(i=0; i<GetPlotDataCount(); ++i)
 			{
 				hBrush = CreateSolidBrush(GetPlotColor(GetDataID(i)));
 				hOldBrush = (HBRUSH)SelectObject(hDC, hBrush);
 
 				s1 = GetPieScale(i);
-				if(s1<=0.0 || s1>1.0)s1=1.0;
 				a1 = a * s1;
 				b1 = b * s1;
 				
-				ratio = GetAbsData(i)[0].val[1]/total;
-				if(m_bClockWise)ratio = -ratio;
+				ratio = GetRatio2(i, total);
 				if(ratio > 0.0)
 				{
-					Pie(hDC, int(ctx1-a1), int(cty1-b1), int(ctx1+a1), int(cty1+b1),
+					if(!PieGuarded(hDC, int(ctx1-a1), int(cty1-b1), int(ctx1+a1), int(cty1+b1),
 						int(ctx1+a1*cos(curr*2.0*myPi)), int(cty1-b1*sin(curr*2.0*myPi)),
-						int(ctx1+a1*cos((curr+ratio)*2.0*myPi)), int(cty1-b1*sin((curr+ratio)*2.0*myPi)));
+						int(ctx1+a1*cos((curr+ratio)*2.0*myPi)), int(cty1-b1*sin((curr+ratio)*2.0*myPi)))) Pie(hDC, int(ctx1-a1), int(cty1-b1), int(ctx1+a1), int(cty1+b1),
+						int(ctx1+a1*cos(curr*2.0*myPi)), int(cty1-b1*sin(curr*2.0*myPi)),
+						int(ctx1+a1*cos((curr+ratio)*2.0*myPi)), int(cty1-b1*sin((curr+ratio)*2.0*myPi))) /* [DX-P6B-pie] */;
 				}
 				else
 				{
-					Pie(hDC, int(ctx1-a1), int(cty1-b1), int(ctx1+a1), int(cty1+b1),
+					if(!PieGuarded(hDC, int(ctx1-a1), int(cty1-b1), int(ctx1+a1), int(cty1+b1),
 						int(ctx1+a1*cos((curr+ratio)*2.0*myPi)), int(cty1-b1*sin((curr+ratio)*2.0*myPi)),
-						int(ctx1+a1*cos(curr*2.0*myPi)), int(cty1-b1*sin(curr*2.0*myPi)));
+						int(ctx1+a1*cos(curr*2.0*myPi)), int(cty1-b1*sin(curr*2.0*myPi)))) Pie(hDC, int(ctx1-a1), int(cty1-b1), int(ctx1+a1), int(cty1+b1),
+						int(ctx1+a1*cos((curr+ratio)*2.0*myPi)), int(cty1-b1*sin((curr+ratio)*2.0*myPi)),
+						int(ctx1+a1*cos(curr*2.0*myPi)), int(cty1-b1*sin(curr*2.0*myPi))) /* [DX-P6B-pie] */;
 				}
 				
 				SelectObject(hDC, hOldBrush);
@@ -222,7 +308,7 @@ void	CPiePlotImpl::DrawPiesBasic(HDC hDC, RECT plotRect, double ctx, double cty,
 			}
 			// repair the edge
 			curr= m_fStartAngle/360.0;
-			for(i=0; i<GetPlotDataCount(); i++)
+			for(i=0; i<GetPlotDataCount(); ++i)
 			{
 				hBrush = CreateSolidBrush(GetPlotColor(GetDataID(i)));
 				hOldBrush = (HBRUSH)SelectObject(hDC, hBrush);
@@ -230,12 +316,10 @@ void	CPiePlotImpl::DrawPiesBasic(HDC hDC, RECT plotRect, double ctx, double cty,
 				POINT	pt[4];
 				
 				s1 = GetPieScale(i);
-				if(s1<=0.0 || s1>1.0)s1=1.0;
 				a1 = a * s1;
 				b1 = b * s1;
 				
-				ratio = GetAbsData(i)[0].val[1]/total;
-				if(m_bClockWise)ratio = -ratio;
+				ratio = GetRatio2(i, total);
 				if(ratio > 0.0)
 				{
 					pt[0].x = int(ctx1+a1*cos(curr*2.0*myPi));
@@ -300,107 +384,16 @@ void	CPiePlotImpl::DrawPiesBasic(HDC hDC, RECT plotRect, double ctx, double cty,
 	}
 	else
 	{
-		hBrush = (HBRUSH)GetStockObject(NULL_BRUSH);
-		hOldBrush = (HBRUSH)SelectObject(hDC, hBrush);
-		Ellipse(hDC, int(ctx-a), int(cty-b), int(ctx+a), int(cty+b));
-		
-		SelectObject(hDC, hOldBrush);
-		DeleteObject(hBrush);
+// 		hBrush = (HBRUSH)GetStockObject(NULL_BRUSH);
+// 		hOldBrush = (HBRUSH)SelectObject(hDC, hBrush);
+// 		Ellipse(hDC, int(ctx-a), int(cty-b), int(ctx+a), int(cty+b));
+// 		
+// 		SelectObject(hDC, hOldBrush);
+// 		DeleteObject(hBrush);
 	}
 
 	SelectObject(hDC, hOldPen);
 	DeleteObject(hPen);
-}
-
-void	CPiePlotImpl::DrawSinglePie(HDC hDC, RECT plotRect, int i, double ctx, double cty, double a, double b, double total, double curr, double &ratio)
-{
-	double a1,b1,s1;
-
-	HBRUSH hBrush,hOldBrush;
-
-	hBrush = CreateSolidBrush(GetPlotColor(GetDataID(i)));
-	hOldBrush = (HBRUSH)SelectObject(hDC, hBrush);
-	
-	s1 = GetPieScale(i);
-	if(s1<=0.0 || s1>1.0)s1=1.0;
-	a1 = a * s1;
-	b1 = b * s1;
-	
-	ratio = GetAbsData(i)[0].val[1]/total;
-	if(m_bClockWise)ratio = -ratio;
-	if(ratio > 0.0)
-	{
-		Pie(hDC, int(ctx-a1), int(cty-b1), int(ctx+a1), int(cty+b1),
-			int(ctx+a1*cos(curr*2.0*myPi)), int(cty-b1*sin(curr*2.0*myPi)),
-			int(ctx+a1*cos((curr+ratio)*2.0*myPi)), int(cty-b1*sin((curr+ratio)*2.0*myPi)));
-	}
-	else
-	{
-		Pie(hDC, int(ctx-a1), int(cty-b1), int(ctx+a1), int(cty+b1),
-			int(ctx+a1*cos((curr+ratio)*2.0*myPi)), int(cty-b1*sin((curr+ratio)*2.0*myPi)),
-			int(ctx+a1*cos(curr*2.0*myPi)), int(cty-b1*sin(curr*2.0*myPi)));
-	}
-	
-	SelectObject(hDC, hOldBrush);
-	DeleteObject(hBrush);
-}
-
-void	CPiePlotImpl::DrawSingleTit(HDC hDC, RECT plotRect, int i, double ctx, double cty, double a, double b, double total, double curr, double &ratio)
-{
-	int fontheight;
-
-	HPEN hPen,hOldPen;
-	hPen = CreatePen(m_nLineStyle, m_nLineSize, m_crLineColor);
-	hOldPen = (HPEN)SelectObject(hDC, hPen);
-
-	double a1,b1,s1;
-
-	s1 = GetPieScale(i);
-	if(s1<=0.0 || s1>1.0)s1=1.0;
-	a1 = a * s1;
-	b1 = b * s1;
-	
-	ratio = GetAbsData(i)[0].val[1]/total;
-	if(m_bClockWise)ratio = -ratio;
-	
-	RECT rect = GetPieTitleRect( hDC, plotRect, i, ctx, cty, a1, b1, curr, ratio, fontheight );
-	if( IsRectEmpty(&rect) )return;
-	//if Lighted or selected
-	if(IsLighted(GetDataID(i)) || IsSelected(GetDataID(i)))
-	{
-		SelectObject(hDC, hOldPen);
-		DeleteObject(hPen);
-		hPen = CreatePen(GetPlotLineStyle(GetDataID(i)), GetPlotLineSize(GetDataID(i)), GetPlotColor(GetDataID(i)));
-		hOldPen = (HPEN)SelectObject(hDC, hPen);
-		Rectangle(hDC, rect.left, rect.top, rect.right, rect.bottom);
-	}
-	//light or select ended
-	
-	// determine intersect
-	LOGFONT logFont = m_lfPieTitleFont;
-	logFont.lfHeight = fontheight;
-	COLORREF fontColor = GetPlotColor(GetDataID(i));
-	
-	HRGN hRgnPie = GetPieRegion( i, hDC, plotRect, ctx, cty, a1, b1, curr, ratio );
-	HRGN hRgnTitle = CreateRectRgn( rect.left, rect.top, rect.right, rect.bottom );
-	HRGN hRgnIntersect = hRgnPie;
-		
-	int rgn_ret = CombineRgn(hRgnIntersect, hRgnPie, hRgnTitle, RGN_AND);
-
-	DeleteObject(hRgnPie);
-	DeleteObject(hRgnTitle);
-	//DeleteObject(hRgnIntersect);
-	if( rgn_ret == COMPLEXREGION || rgn_ret == SIMPLEREGION)
-	{
-		fontColor = RGB( 255-GetRValue(fontColor), 255-GetGValue(fontColor), 255-GetBValue(fontColor) );
-	}
-	// determine intersect ended
-	
-	DrawTextInRect( hDC, rect, GetRealTitle(i), &logFont, TRANSPARENT, fontColor );
-
-	SelectObject(hDC, hOldPen);
-	DeleteObject(hPen);
-
 }
 
 void	CPiePlotImpl::DrawPies( HDC hDC )
@@ -420,32 +413,29 @@ void	CPiePlotImpl::DrawPies( HDC hDC )
 
 }
 
-void	CPiePlotImpl::DrawPieAreas(HDC hDC, RECT plotRect, double ctx, double cty, double a, double b, double total )
+void	CPiePlotImpl::DrawPieAreas(HDC hDC, const RECT &plotRect, double ctx, double cty, double a, double b, double total )
 {
 	double curr;
 	double ratio;
-	int i;
 	// Draw top pie
 	curr= m_fStartAngle/360.0;
-	for(i=0; i<GetPlotDataCount(); i++)
+	for(int i=0; i<GetPlotDataCount(); ++i)
 	{
 		DrawSinglePie(hDC, plotRect, i, ctx, cty, a, b, total, curr, ratio);
 		curr += ratio;
 	}
-
 }
 
-void	CPiePlotImpl::DrawPieTitles(HDC hDC, RECT plotRect, double ctx, double cty, double a, double b, double total )
+void	CPiePlotImpl::DrawPieTitles(HDC hDC, const RECT &plotRect, double ctx, double cty, double a, double b, double total )
 {
 	double curr= m_fStartAngle/360.0;
 	double ratio;
-	int i;
 	// Draw top pie
-	if(m_bShowPieTitle || m_bShowPieTitleRatio)
+	if(m_bPieTitleShow || m_bPieInfoShow)
 	{
 		curr = m_fStartAngle/360.0;
 		
-		for(i=0; i<GetPlotDataCount(); i++)
+		for(int i=0; i<GetPlotDataCount(); ++i)
 		{
 			DrawSingleTit(hDC, plotRect, i, ctx, cty, a, b, total, curr, ratio);
 			curr += ratio;
@@ -453,16 +443,116 @@ void	CPiePlotImpl::DrawPieTitles(HDC hDC, RECT plotRect, double ctx, double cty,
 	}
 }
 
-bool	CPiePlotImpl::GetFreqPara( RECT plotRect, double &ctx, double &cty, double &a, double &b, double &total )
+void	CPiePlotImpl::DrawSinglePie(HDC hDC, const RECT &plotRect, int i, double ctx, double cty, double a, double b, double total, double curr, double &ratio)
 {
-	int i;
-	//double ratio,total = 0.0;
-	total = 0.0;
-	for(i=0; i<GetPlotDataCount(); i++)
+	double a1,b1,s1;
+	
+	HBRUSH hBrush,hOldBrush;
+	
+	hBrush = CreateSolidBrush(GetPlotColor(GetDataID(i)));
+	hOldBrush = (HBRUSH)SelectObject(hDC, hBrush);
+	
+	s1 = GetPieScale(i);
+	a1 = a * s1;
+	b1 = b * s1;
+	
+	ratio = GetRatio2(i, total);
+
+	if(m_bSplit)
 	{
-		if(GetAbsData(i)[0].val[1] <= 0)return false;
-		total += GetAbsData(i)[0].val[1];
+		OffsetCenter(ctx, cty, a, b, s1, curr, ratio);
 	}
+	
+	if(ratio > 0.0)
+	{
+		if(!PieGuarded(hDC, int(ctx-a1), int(cty-b1), int(ctx+a1), int(cty+b1),
+			int(ctx+a1*cos(curr*2.0*myPi)), int(cty-b1*sin(curr*2.0*myPi)),
+			int(ctx+a1*cos((curr+ratio)*2.0*myPi)), int(cty-b1*sin((curr+ratio)*2.0*myPi)))) Pie(hDC, int(ctx-a1), int(cty-b1), int(ctx+a1), int(cty+b1),
+			int(ctx+a1*cos(curr*2.0*myPi)), int(cty-b1*sin(curr*2.0*myPi)),
+			int(ctx+a1*cos((curr+ratio)*2.0*myPi)), int(cty-b1*sin((curr+ratio)*2.0*myPi))) /* [DX-P6B-pie] */;
+	}
+	else
+	{
+		if(!PieGuarded(hDC, int(ctx-a1), int(cty-b1), int(ctx+a1), int(cty+b1),
+			int(ctx+a1*cos((curr+ratio)*2.0*myPi)), int(cty-b1*sin((curr+ratio)*2.0*myPi)),
+			int(ctx+a1*cos(curr*2.0*myPi)), int(cty-b1*sin(curr*2.0*myPi)))) Pie(hDC, int(ctx-a1), int(cty-b1), int(ctx+a1), int(cty+b1),
+			int(ctx+a1*cos((curr+ratio)*2.0*myPi)), int(cty-b1*sin((curr+ratio)*2.0*myPi)),
+			int(ctx+a1*cos(curr*2.0*myPi)), int(cty-b1*sin(curr*2.0*myPi))) /* [DX-P6B-pie] */;
+	}
+	
+	SelectObject(hDC, hOldBrush);
+	DeleteObject(hBrush);
+}
+
+void	CPiePlotImpl::DrawSingleTit(HDC hDC, const RECT &plotRect, int i, double ctx, double cty, double a, double b, double total, double curr, double &ratio)
+{
+	int fontheight;
+	int dataID = GetDataID(i);
+	
+	HPEN hPen,hOldPen;
+	hPen = CreatePen(m_nLineStyle, m_nLineSize, m_crLineColor);
+	hOldPen = (HPEN)SelectObject(hDC, hPen);
+	
+	double a1,b1,s1;
+	
+	s1 = GetPieScale(i);
+	a1 = a * s1;
+	b1 = b * s1;
+	
+	ratio = GetRatio2(i, total);
+
+	if(m_bSplit)
+	{
+		OffsetCenter(ctx, cty, a, b, s1, curr, ratio);
+	}
+	
+	RECT rect = GetPieTitleRect( hDC, plotRect, i, ctx, cty, a1, b1, curr, ratio, fontheight );
+	if( IsRectEmpty(&rect) )
+	{
+		SelectObject(hDC, hOldPen);
+		DeleteObject(hPen);
+		return;
+	}
+	//if Lighted or selected
+	if(IsLighted(dataID) || IsSelected(dataID))
+	{
+		SelectObject(hDC, hOldPen);
+		DeleteObject(hPen);
+		hPen = CreatePen(GetPlotLineStyle(dataID), GetPlotLineSize(dataID), GetPlotColor(dataID));
+		hOldPen = (HPEN)SelectObject(hDC, hPen);
+		if(!DrawRectFullGuarded(hDC, rect.left, rect.top, rect.right+1, rect.bottom+1)) Rectangle(hDC, rect.left, rect.top, rect.right+1, rect.bottom+1) /* [DX-P6D-rect] */;
+	}
+	//light or select ended
+	
+	// determine intersect
+	LOGFONT logFont = m_lfPieTitleFont;
+	logFont.lfHeight = fontheight;
+	COLORREF fontColor = GetPlotColor(dataID);
+	
+	HRGN hRgnPie = GetPieRegion( i, hDC, plotRect, ctx, cty, a1, b1, curr, ratio );
+	HRGN hRgnTitle = CreateRectRgn( rect.left, rect.top, rect.right, rect.bottom );
+	HRGN hRgnIntersect = hRgnPie;
+	
+	int rgn_ret = CombineRgn(hRgnIntersect, hRgnPie, hRgnTitle, RGN_AND);
+	
+	DeleteObject(hRgnPie);
+	DeleteObject(hRgnTitle);
+	//DeleteObject(hRgnIntersect);
+	if( rgn_ret == COMPLEXREGION || rgn_ret == SIMPLEREGION)
+	{
+		fontColor = RGB( 255-GetRValue(fontColor), 255-GetGValue(fontColor), 255-GetBValue(fontColor) );
+	}
+	// determine intersect ended
+	
+	DrawTextInRect( hDC, rect, GetRealTitle(i), &logFont, TRANSPARENT, fontColor );
+	
+	SelectObject(hDC, hOldPen);
+	DeleteObject(hPen);	
+}
+
+bool	CPiePlotImpl::GetFreqPara( const RECT &plotRect, double &ctx, double &cty, double &a, double &b, double &total )
+{
+	total = GetPieTotal();
 	if(total <= 0.0)return false;
 	
 	double scale = m_fScale;
@@ -472,8 +562,8 @@ bool	CPiePlotImpl::GetFreqPara( RECT plotRect, double &ctx, double &cty, double 
 
 	a = scale*abs(plotRect.right - plotRect.left)/2.0;
 	b = scale*abs(plotRect.bottom - plotRect.top)/2.0;
-	if(m_bCircleMode)
-		a = b = min(a,b);
+	if(m_bCircleMode)a = b = min(a,b);
+	if(a<=0.0 || b<=0.0)return false; // [FIX M5] guard degenerate plotRect
 	ctx = (plotRect.right + plotRect.left)/2.0;
 	cty = (plotRect.bottom + plotRect.top)/2.0;
 	
@@ -504,31 +594,27 @@ bool	CPiePlotImpl::GetFreqPara( RECT plotRect, double &ctx, double &cty, double 
 	return true;
 }
 
-bool	CPiePlotImpl::GetFreqPara( RECT plotRect, int which, double &ctx, double &cty, double &a, double &b, double &a1, double &b1, double &curr, double &ratio, double &total )
+bool	CPiePlotImpl::GetFreqPara( const RECT &plotRect, int which, double &ctx, double &cty, double &a, double &b, double &a1, double &b1, double &curr, double &ratio, double &total )
 {
 	if(which < 0 || which >= GetPlotDataCount())return false;
 	if(!GetFreqPara(plotRect, ctx, cty, a, b, total))return false;
-	int i;
 	curr = m_fStartAngle/360.0;
-	for( i=0; i<which; i++)
+	for( int i=0; i<which; ++i)
 	{
-		ratio = GetAbsData(i)[0].val[1]/total;
-		if(m_bClockWise)ratio = -ratio;
+		ratio = GetRatio2(i, total);
 		curr += ratio;
 	}
 
-	ratio = GetAbsData(i)[0].val[1]/total;
-	if(m_bClockWise)ratio = -ratio;
+	ratio = GetRatio2(which, total);
 
 	double s1 = GetPieScale(which);
-	if(s1<=0.0 || s1>1.0)s1=1.0;
 	a1 = a * s1;
 	b1 = b * s1;
 
 	return true;
 }
 
-RECT	CPiePlotImpl::GetPieTitleRect( HDC hDC, RECT plotRect, int which, double ctx, double cty, double a1, double b1, double curr, double ratio, int &fontheight )
+RECT	CPiePlotImpl::GetPieTitleRect( HDC hDC, const RECT &plotRect, int which, double ctx, double cty, double a1, double b1, double curr, double ratio, int &fontheight )
 {
 	RECT rect={0,0,0,0};
 	if( which < 0 || which >= GetPlotDataCount() )
@@ -536,7 +622,7 @@ RECT	CPiePlotImpl::GetPieTitleRect( HDC hDC, RECT plotRect, int which, double ct
 
 	POINT ptStart;
 	double dx,dy;
-	dx = a1*cos((curr+ratio/2.0)*2.0*myPi);;
+	dx = a1*cos((curr+ratio/2.0)*2.0*myPi); // [FIX M1]
 	dy = b1*sin((curr+ratio/2.0)*2.0*myPi);
 	ptStart.x = long(ctx + dx);
 	ptStart.y = long(cty - dy);
@@ -552,9 +638,9 @@ RECT	CPiePlotImpl::GetPieTitleRect( HDC hDC, RECT plotRect, int which, double ct
 		while( keepGoing == true )
 		{
 			MyGetTextExtentPoint( hDC, &logFont, GetRealTitle(which), DT_LEFT, &tmSize );
-			if( (tmSize.cx > abs(plotRect.right - plotRect.left ) || tmSize.cy > abs(plotRect.bottom - plotRect.top)) && logFont.lfHeight > 4 )
+			if( (tmSize.cx > abs(plotRect.right - plotRect.left ) || tmSize.cy > abs(plotRect.bottom - plotRect.top)) && abs(logFont.lfHeight) > 4 )
 			{
-				logFont.lfHeight--;
+				if(logFont.lfHeight<0)logFont.lfHeight++; else logFont.lfHeight--; // [FIX M8] negative lfHeight = char height
 			}
 			else
 			{
@@ -611,38 +697,99 @@ RECT	CPiePlotImpl::GetPieTitleRect( HDC hDC, RECT plotRect, int which, double ct
 	return rect;
 }
 
+
 tstring	CPiePlotImpl::GetRealTitle(int which)
 {
 	tstring title = _TEXT("");
-	if(m_bShowPieTitle)
-		title += GetAbsDataTitle(which);
-	if(m_bShowPieTitleRatio)
+	if(which<0 || which>=GetPlotDataCount())return title;
+
+	if(m_bPieTitleShow)
 	{
-		double ratio = GetRatio(which);
-		tostringstream ostr;
-		ostr.precision(m_nPieTitleRatioPrecision);
-		ostr<<_TEXT(" ")<<fabs(ratio)*100<<_TEXT("%");
-		title += ostr.str();
+		title += GetAbsDataTitle(which);
+	}
+	double ratio;
+	tostringstream ostr;
+	if(m_bPieInfoShow)
+	{
+		switch(m_nPieInfoType)
+		{
+		case kPieInfoRatio:
+			ratio = GetRatio(which);
+			ostr.precision(m_nPieTitleRatioPrecision);
+			ostr<<_TEXT(" ")<<fabs(ratio)*100<<_TEXT("%");
+			title += ostr.str();
+			break;
+		case kPieInfoValue:
+			ostr<<_TEXT(" ")<<GetAbsData(which)[0].val[1];
+			title += ostr.str();
+			title += GetAbsPlotData(which)->GetYUnit();
+			break;
+		case kPieInfoValueAndRatio:
+			ostr<<_TEXT(" ")<<GetAbsData(which)[0].val[1];
+			ratio = GetRatio(which);
+			ostr.precision(m_nPieTitleRatioPrecision);
+			ostr<<_TEXT(", ")<<fabs(ratio)*100<<_TEXT("%");
+			title += ostr.str();
+			title += GetAbsPlotData(which)->GetYUnit();
+			break;
+		default:
+			break;
+		}
 	}
 	return title;
 }
 
-double	CPiePlotImpl::GetRatio(int which)
+double CPiePlotImpl::GetPieTotal()
 {
 	double total = 0.0;
-	int i;
-	for(i=0; i<GetPlotDataCount(); i++)
+	for(int i=0; i<GetPlotDataCount(); ++i)
 	{
 		if(GetAbsData(i)[0].val[1] <= 0)return -1.0;
 		total += GetAbsData(i)[0].val[1];
 	}
+	return total;
+}
+
+double	CPiePlotImpl::GetRatio(int which)
+{
+	double total = GetPieTotal();
 	if(total <= 0.0)return -1.0;
 
-	//double ratio = ((PieDataInfo*)m_vpXYDataInfo[i])->pDataSet->GetData()[0].val[1]/total;
 	return GetAbsData(which)[0].val[1]/total;
 }
 
-RECT	CPiePlotImpl::GetPieTitleRect( HDC hDC, RECT plotRect, int which )
+double	CPiePlotImpl::GetRatio(int which, double total)
+{
+	if(total<=0.0)return -1.0;
+	return GetAbsData(which)[0].val[1]/total;
+}
+
+double	CPiePlotImpl::GetRatio2(int which)
+{
+	double ratio = GetRatio(which);
+	return m_bClockWise?(-ratio):ratio;
+}
+
+double	CPiePlotImpl::GetRatio2(int which, double total)
+{
+	double ratio = GetRatio(which, total);
+	return m_bClockWise?(-ratio):ratio;
+}
+
+void	CPiePlotImpl::OffsetCenter(double &ctx, double &cty, double a, double b, double s1, double curr, double ratio)
+{
+	double angle = (curr+ratio/2.0)*2.0*myPi;
+
+	double dx, dy;
+
+	dx = (1.0-s1)*a*cos(angle);
+	dy = (1.0-s1)*b*sin(angle);
+
+	ctx += dx;
+	cty -= dy;
+}
+
+RECT	CPiePlotImpl::GetPieTitleRect( HDC hDC, const RECT &plotRect, int which )
 {
 	RECT rect={0,0,0,0};
 	if( which < 0 || which >= GetPlotDataCount() )
@@ -652,11 +799,17 @@ RECT	CPiePlotImpl::GetPieTitleRect( HDC hDC, RECT plotRect, int which )
 	if(!GetFreqPara(plotRect, which, ctx, cty, a, b, a1, b1, curr, ratio, total))
 		return rect;
 
+	if(m_bSplit)
+	{
+		double s1 = GetPieScale(which);
+		OffsetCenter(ctx, cty, a, b, s1, curr, ratio);
+	}
+
 	int fontheight;
 	return GetPieTitleRect(hDC, plotRect,which, ctx, cty, a1, b1, curr, ratio, fontheight );
 }
 
-HRGN	CPiePlotImpl::GetPieRegion( int which, HDC hDC, RECT plotRect, double ctx, double cty, double a1, double b1, double curr, double ratio )
+HRGN	CPiePlotImpl::GetPieRegion( int which, HDC hDC, const RECT &plotRect, double ctx, double cty, double a1, double b1, double curr, double ratio )
 {
 	// Pie region
 	HBRUSH hBrush = (HBRUSH)GetStockObject(NULL_BRUSH),hOldBrush;
@@ -685,33 +838,22 @@ HRGN	CPiePlotImpl::GetPieRegion( int which, HDC hDC, RECT plotRect, double ctx, 
 	EndPath(hDC);
 	
 	SelectObject(hDC, hOldBrush);
-	DeleteObject(hBrush);
 	SelectObject(hDC, hOldPen);
-	DeleteObject(hPen);
+	// [FIX M3] NULL_BRUSH/NULL_PEN are stock objects: DeleteObject not needed (and not allowed)
 	
 	HRGN hRgn = PathToRegion(hDC);
 
 	return hRgn;
 }
 
-bool	CPiePlotImpl::PtInPieArea( HDC hDC, POINT point, RECT plotRect )
+bool	CPiePlotImpl::PtInPieArea( HDC hDC, POINT point, const RECT &plotRect )
 {
 	double scale = m_fScale;
 	if(scale<=0.0 || scale>1.0)scale=1.0;
 
 	double a,b,ctx,cty;
-	a = scale*abs(plotRect.right - plotRect.left)/2.0;
-	b = scale*abs(plotRect.bottom - plotRect.top)/2.0;
-	if(m_bCircleMode)
-		a = b = min(a,b);
-	ctx = (plotRect.right + plotRect.left)/2.0;
-	cty = (plotRect.bottom + plotRect.top)/2.0;
-
-	if(m_bShadowing)
-	{
-		ctx += m_n3DHalfLength * cos( m_f3DAngle * myPi /180.0);
-		cty -= m_n3DHalfLength * sin( m_f3DAngle * myPi /180.0) * b / a;
-	}
+	double total;
+	if(!GetFreqPara(plotRect, ctx, cty, a, b, total))return false;
 
 	HRGN hRgn = CreateEllipticRgn(int(ctx-a), int(cty-b), int(ctx+a), int(cty+b));
 	if( PtInRegion(hRgn, point.x, point.y) )
@@ -725,17 +867,23 @@ bool	CPiePlotImpl::PtInPieArea( HDC hDC, POINT point, RECT plotRect )
 	return false;
 }
 
-bool	CPiePlotImpl::PtInPieArea( int which, HDC hDC, POINT point, RECT plotRect, bool withTitle )
+bool	CPiePlotImpl::PtInPieArea( int which, HDC hDC, POINT point, const RECT &plotRect, bool withTitle )
 {
 	double ctx, cty, a, b, a1, b1, curr, ratio, total;
-	GetFreqPara(plotRect, which, ctx, cty, a, b, a1, b1, curr, ratio, total);
+	if(!GetFreqPara(plotRect, which, ctx, cty, a, b, a1, b1, curr, ratio, total))return false;
+
+	if(m_bSplit)
+	{
+		double s1 = GetPieScale(which);
+		OffsetCenter(ctx, cty, a, b, s1, curr, ratio);
+	}
 
 	if(PtInPieArea(which, hDC, point, plotRect, withTitle, ctx, cty, a1, b1, curr, ratio ))
 		return true;
 	return false;
 }
 
-bool	CPiePlotImpl::PtInPieArea( int which, HDC hDC, POINT point, RECT plotRect, bool withTitle, double ctx, double cty, double a1, double b1, double curr, double ratio )
+bool	CPiePlotImpl::PtInPieArea( int which, HDC hDC, POINT point, const RECT &plotRect, bool withTitle, double ctx, double cty, double a1, double b1, double curr, double ratio )
 {
 	// Pie region
 	HRGN hRgn = GetPieRegion( which, hDC, plotRect, ctx, cty, a1, b1, curr, ratio );
@@ -749,24 +897,27 @@ bool	CPiePlotImpl::PtInPieArea( int which, HDC hDC, POINT point, RECT plotRect, 
 	DeleteObject(hRgn);
 
 	// Title region
-	int fontheight;
-	RECT PieTitleRect = GetPieTitleRect( hDC, plotRect, which, ctx, cty, a1, b1, curr, ratio, fontheight );
-	if( PtInRect( & PieTitleRect, point ) )
+	if(withTitle)
 	{
-		return true;
+		int fontheight;
+		RECT PieTitleRect = GetPieTitleRect( hDC, plotRect, which, ctx, cty, a1, b1, curr, ratio, fontheight );
+		if( PtInRect( & PieTitleRect, point ) )
+		{
+			return true;
+		}
 	}
 	
 	return false;
 }
 
-bool	CPiePlotImpl::PtInPieTitleArea(  int which, HDC hDC, POINT point, RECT plotRect )
+bool	CPiePlotImpl::PtInPieTitleArea(  int which, HDC hDC, POINT point, const RECT &plotRect )
 {
 	RECT PieTitleRect = GetPieTitleRect( hDC, plotRect, which );
 	if( PtInRect(&PieTitleRect, point) )return true;
 	return false;
 }
 
-int		CPiePlotImpl::GetNeareastPlotData( HDC hDC, POINT point )
+int		CPiePlotImpl::GetNearestPlotData( HDC hDC, POINT point )
 {
 	if(GetPlotDataCount()<=0)return -1;
 
@@ -775,49 +926,40 @@ int		CPiePlotImpl::GetNeareastPlotData( HDC hDC, POINT point )
 	int			i, nIdx=-1;
 
 	// prepare begin
-	double ratio,total = 0.0;
-	for(i=0; i<GetPlotDataCount(); i++)
-	{
-		if(GetAbsData(i)[0].val[1] <= 0)return false;
-		total += GetAbsData(i)[0].val[1];
-	}
-	if(total <= 0.0)return false;
+	double ratio;
 	
 	double scale = m_fScale;
 	if(scale<=0.0 || scale>1.0)scale=1.0;
 	
 	double curr = m_fStartAngle/360.0;
 	double a,b,ctx,cty;
-	a = scale*abs(plotRect.right - plotRect.left)/2.0;
-	b = scale*abs(plotRect.bottom - plotRect.top)/2.0;
-	if(m_bCircleMode)
-		a = b = min(a,b);
-	ctx = (plotRect.right + plotRect.left)/2.0;
-	cty = (plotRect.bottom + plotRect.top)/2.0;
-	
-	if(m_bShadowing)
-	{
-		ctx += m_n3DHalfLength * cos( m_f3DAngle * myPi /180.0);
-		cty -= m_n3DHalfLength * sin( m_f3DAngle * myPi /180.0) * b / a;
-	}
+	double total;
+	if(!GetFreqPara(plotRect, ctx, cty, a, b, total))return -1;
 	
 	double a1,b1,s1;
 	// prepare end
+	double ctx1, cty1;
 
 	// determine
-	for(i=0; i<GetPlotDataCount(); i++)
+	for(i=0; i<GetPlotDataCount(); ++i)
 	{
-		ratio = GetAbsData(i)[0].val[1]/total;
-		if(m_bClockWise)ratio = -ratio;
+		ctx1 = ctx;
+		cty1 = cty;
+		ratio = GetRatio2(i, total);
 
 		// prepare begin
 		s1 = GetPieScale(i);
-		if(s1<=0.0 || s1>1.0)s1=1.0;
 		a1 = a * s1;
 		b1 = b * s1;
+
 		// prepare end
 
-		if( PtInPieArea( i, hDC, point, plotRect, true, ctx, cty, a1, b1, curr, ratio ) )
+		if(m_bSplit)
+		{
+			OffsetCenter(ctx1, cty1, a, b, s1, curr, ratio);
+		}
+
+		if( PtInPieArea( i, hDC, point, plotRect, true, ctx1, cty1, a1, b1, curr, ratio ) )
 		{
 			nIdx = i;
 			break;
@@ -839,7 +981,7 @@ bool	CPiePlotImpl::WriteToFile( tstring pathName )
 
 bool	CPiePlotImpl::WriteToFile( int which, tstring pathName )
 {
-	return WriteToFile(pathName);
+	return CXYPlotImpl::WriteToFile(which, pathName);
 }
 
 bool	CPiePlotImpl::WriteToBuff( tstring &buff )
@@ -849,7 +991,7 @@ bool	CPiePlotImpl::WriteToBuff( tstring &buff )
 	tstring str;
 
 	buff = _TEXT("");
-	for(i=0; i<GetPlotDataCount(); i++)
+	for(i=0; i<GetPlotDataCount(); ++i)
 	{
 		if(GetAbsData(i).size()>0)
 		{
@@ -857,6 +999,7 @@ bool	CPiePlotImpl::WriteToBuff( tstring &buff )
 			ostr<<i<<GetDataSeparator().c_str()<<GetAbsData(i)[0].val[1];
 			str = ostr.str();
 			buff += str;
+			buff += _TEXT("\r\n");
 		}
 	}
 	return true;
@@ -864,10 +1007,43 @@ bool	CPiePlotImpl::WriteToBuff( tstring &buff )
 
 bool	CPiePlotImpl::ReadFromBuff( tstring buff )
 {
-	return true;
+	tstring sep = GetDataSeparator();
+	if(sep.empty())sep = _TEXT(" ");
+
+	tstring::size_type pos = 0;
+	int nAdded = 0;
+	while(pos < buff.length())
+	{
+		tstring::size_type eol = buff.find_first_of(_TEXT("\r\n"), pos);
+		tstring line;
+		if(eol == tstring::npos)
+		{
+			line = buff.substr(pos);
+			pos = buff.length();
+		}
+		else
+		{
+			line = buff.substr(pos, eol - pos);
+			pos = eol + 1;
+			while(pos < buff.length() && (buff[pos] == _TEXT('\r') || buff[pos] == _TEXT('\n')))++pos;
+		}
+		if(line.empty())continue;
+
+		tstring strVal = line;
+		tstring::size_type p = line.find(sep);
+		if(p != tstring::npos)strVal = line.substr(p + sep.length());
+
+		double val = 0.0;
+		tistringstream istr(strVal);
+		if(!(istr >> val))continue;
+		if(val <= 0.0)continue;
+		if(AddPie(val) < 0)return false;
+		++nAdded;
+	}
+	return nAdded > 0;
 }
 
-int		CPiePlotImpl::AddData( MyVData2D vData )
+int		CPiePlotImpl::AddData( MyVData2D &vData )
 {
 	int dataID = CXYPlotImpl::AddData(vData);
 	if(dataID>=0)
@@ -876,6 +1052,7 @@ int		CPiePlotImpl::AddData( MyVData2D vData )
 		if(!plotdata)return -1;
 		CPieProp *pPP = new CPieProp;
 		plotdata->SetExtProp(pPP);
+		plotdata->m_fcnExtPropCopier = CExtPropCopier<CPieProp>::FcnCopier;
 	}
 	return dataID;
 }
@@ -890,35 +1067,23 @@ CPiePlotImplI::~CPiePlotImplI()
 {
 	
 }
-/*
-bool	CPiePlotImplI::ShowDlgBySelection(HDC hDC)
+
+void	CPiePlotImplI::CopySettings(const CPiePlotImplI *src)
 {
-	bool needUpdate = false;
-	if(IsSelectTitle())
-	{
-		if(DefPlotSettings(this, hDC))
-		{
-			needUpdate = true;
-		}
-	}
-	else if(IsAxisSelected())
-	{
-		int index, location;
-		index = GetIndexOfSelectedAxis();
-		location = GetAxis(index)->GetLocation();
-		if(DefAxisSettings(this,hDC,location))
-		{
-			needUpdate = true;
-		}
-	}
-	else
-	{
-		if(DefPlotSettings(this,hDC))
-		{
-			needUpdate = true;
-		}
-	}
-	
-	return needUpdate;
+	CPiePlotImpl::CopySettings(src);
+	CPieHandler<CPiePlotImplI>::CopySettings(src);
 }
-*/
+
+void	CPiePlotImplI::CopyAll(const CPiePlotImplI *src)
+{
+	CPiePlotImpl::CopyAll(src);
+	CPieHandler<CPiePlotImplI>::CopyAll(src);
+}
+
+void	CPiePlotImplI::Serialize(CMyArchive &ar)
+{
+	DECLARE_SERIAL_HEADER(ForPiePlotImplI);
+
+	CPiePlotImpl::Serialize(ar);
+	CPieHandler<CPiePlotImplI>::Serialize(ar);
+}

@@ -10,6 +10,7 @@
 #define			WM_CANCEL_EDIT			WM_USER + 202
 #define			WM_EDITED				WM_USER + 203
 
+namespace NsMyGrid{
 
 class CGridEditBox
 {
@@ -32,5 +33,7 @@ protected:
 public:
 	HWND				m_hWnd;
 };
+
+}
 
 #endif

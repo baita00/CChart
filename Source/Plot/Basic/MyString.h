@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -26,6 +26,7 @@
 
 #include <tchar.h>
 
+#include <vector>
 #include <cctype>
 #include <algorithm>
 #include <string>
@@ -41,7 +42,14 @@ typedef basic_istringstream<TCHAR> tistringstream;
 typedef basic_ostringstream<TCHAR> tostringstream;
 typedef basic_ifstream<TCHAR, char_traits<TCHAR> > tifstream;
 typedef basic_ofstream<TCHAR, char_traits<TCHAR> > tofstream;
+typedef basic_fstream<TCHAR, char_traits<TCHAR> > tfstream;
 typedef basic_ios<TCHAR, char_traits<TCHAR> > tios;
+
+typedef struct stStrSplitted
+{
+	tstring token;
+	tstring content;
+}StrSplitted, *pStrSplitted;
 
 //string functions
 void string_tolower ( tstring &str ); 
@@ -51,19 +59,27 @@ tstring& replace_all_distinct(tstring &str,const tstring &old_value,const tstrin
 tstring::size_type find_first_nospace(tstring &str);
 tstring::size_type rfind_first_nospace(tstring &str);
 tstring::size_type find_first_matchstring(tstring &str, tstring tog);
+bool	find_first_pattern(tstring &str, const tstring pattern, tstring::size_type &pos1, tstring::size_type &pos2);
 void trimleft(tstring &str);
 void trimright(tstring &str);
-void trim(tstring &str, const tstring drop = _TEXT(" "));
-void trimleft(tstring &str, const tstring drop);
-void trimright(tstring &str, const tstring drop);
+void trim(tstring &str, const tstring &drop = _TEXT(" "));
+void trimleft(tstring &str, const tstring &drop);
+void trimright(tstring &str, const tstring &drop);
 void trimspace(tstring &str);
-tstring readline(const tstring &buffer,tstring::size_type &curpos, const tstring symbol=_TEXT("\n"));
-int	get_line_count(const tstring &buff, const tstring symbol=_TEXT("\n"));
+void trimpattern(tstring &str, const tstring &pattern);
+tstring readline(const tstring &buffer,tstring::size_type &curpos, const tstring &symbol=_TEXT("\n"));
+int	get_line_count(const tstring &buff, const tstring &symbol=_TEXT("\n"));
+void tstrset(tstring &dest, tstring &src);
+void tstrset(tstring &dest, TCHAR *src);
+void splitstring(tstring &str, vector<tstring> &vParts, tstring pattern);
+void splitstring(tstring &str, vector<StrSplitted> &vSplitted, tstring pattern);
+void findpatterns(tstring &str, vector<tstring> &vParts, tstring pattern);
+int	tstrcmp(const tstring &str1, const tstring &str2, bool bCaseSensitive=true);
 
-bool mywcs2mbs(const wstring wstr, string &buf);
-bool mymbs2wcs(const string str, wstring &buf);
-string mywcs2mbs(const wstring wstr);
-wstring mymbs2wcs(const string str);
+bool mywcs2mbs(const wstring &wstr, string &buf);
+bool mymbs2wcs(const string &str, wstring &buf);
+string mywcs2mbs(const wstring &wstr);
+wstring mymbs2wcs(const string &str);
 
 long get_file_size( const TCHAR *filename );
 long get_file_size( FILE *fp);

@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -24,6 +24,7 @@ Declare_Namespace_CChart
 
 template<class PlotImplT>
 class	CContourLineHandler :	public CHandler,
+								public CHandlerInteractive<PlotImplT>,
 								public CTitleHandler<CContourLineHandler<PlotImplT> >,
 								public CAxesHandler<CContourLineHandler<PlotImplT> >,
 								public CDataHandler<CContourLineHandler<PlotImplT> >,
@@ -33,8 +34,12 @@ class	CContourLineHandler :	public CHandler,
 public:
 	CContourLineHandler();
 	virtual	~CContourLineHandler();
+
+	void	CopySettings(const CContourLineHandler *src);
+	void	CopyAll(const CContourLineHandler *src);
 public:
-	int					m_nOldRegionLBD, m_nOldRegionMM;
+	/* [FIX HD8] Do not redeclare m_nOldRegionLBD/MM: CHandler already
+	   owns them.  Two copies made Copy/Serialize and drawing disagree. */
 	PlotImplT			*GetPlot();
 
 public:
@@ -43,10 +48,9 @@ public:
 	virtual bool		OnLButtonDblClk( HDC hDC, POINT point, UINT ctrlKey );
 	virtual bool		OnMouseMove( HDC hDC, POINT point, UINT ctrlKey );
 	virtual bool		OnMouseLeave( HDC hDC, POINT point, UINT ctrlKey );
+	virtual bool		OnMouseWheel( HDC hDC, POINT point, UINT ctrlKey );
 	virtual bool		OnContextMenu( HMENU hMenu, HDC hDC, POINT point );
 	virtual bool		OnKeyDown( HDC hDC, UINT key );
-
-	virtual	void		Interactive(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
 };
 
 template<class PlotImplT>
@@ -54,14 +58,30 @@ CContourLineHandler<PlotImplT>::CContourLineHandler()
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 
-	m_nOldRegionLBD = -1;
-	m_nOldRegionMM = -1;
+	this->m_nOldRegionLBD = -1;
+	this->m_nOldRegionMM = -1;
 }
 
 template<class PlotImplT>
 CContourLineHandler<PlotImplT>::~CContourLineHandler()
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
+}
+
+template<class PlotImplT>
+void	CContourLineHandler<PlotImplT>::CopySettings(const CContourLineHandler *src)
+{
+	/* [FIX HD7] This custom override used to hide CHandler::CopySettings
+	   entirely, so every React/ContextMenu/callback setting was lost. */
+	CHandler::CopySettings(src);
+	DECLARE_MEMBER_SET(OldRegionLBD, n);
+	DECLARE_MEMBER_SET(OldRegionMM, n);
+}
+
+template<class PlotImplT>
+void	CContourLineHandler<PlotImplT>::CopyAll(const CContourLineHandler *src)
+{
+	CopySettings(src);
 }
 
 template<class PlotImplT>
@@ -75,6 +95,8 @@ template<class PlotImplT>
 bool	CContourLineHandler<PlotImplT>::OnLButtonDown( HDC hDC, POINT point, UINT ctrlKey )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
+
+	if(pT->IsVirtualMode())point = pT->ScaleVirtualPoint(point);
 
 	if(pT->IsEmpty()) return false;
 	if(!PtInRect(&pT->GetLastClientRect(), point))return false;
@@ -93,9 +115,9 @@ bool	CContourLineHandler<PlotImplT>::OnLButtonDown( HDC hDC, POINT point, UINT c
 	DPtoLP( hDC, &point, 1);
 
 	bool bContinue = true;
-	if(m_fcnPreLButtonDown)
+	if(this->m_fcnPreLButtonDown)
 	{
-		needUpdate = (*m_fcnPreLButtonDown)(pT, hDC, point, ctrlKey, m_pParaPreLButtonDown, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreLButtonDown)(pT, hDC, point, ctrlKey, this->m_pParaPreLButtonDown, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)return needUpdate;
 	}
@@ -103,9 +125,19 @@ bool	CContourLineHandler<PlotImplT>::OnLButtonDown( HDC hDC, POINT point, UINT c
 	needUpdate = pT->CAxesHandler<CContourLineHandler>::LButtonDown(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDataHandler<CContourLineHandler>::LButtonDown(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDefaultHandler<CContourLineHandler>::LButtonDown(hDC, point, ctrlKey) || needUpdate;
-	if(m_fcnPostLButtonDown)
+
+	int dataID = pT->GetDataIDByPoint(hDC, point);
+	if(pT->IsMouseAddContour() && dataID<0)
 	{
-		needUpdate = (*m_fcnPostLButtonDown)(pT, hDC, point, ctrlKey, m_pParaPostLButtonDown, bContinue) || needUpdate;
+		double data[2];
+		pT->LPToData(&point, data);
+		pT->AddPlane( (pT->GetFieldFcn())(data[0], data[1], pT->GetFieldPara()) );
+		pT->CreateContour();
+		needUpdate = true;
+	}
+	if(this->m_fcnPostLButtonDown)
+	{
+		needUpdate = (*this->m_fcnPostLButtonDown)(pT, hDC, point, ctrlKey, this->m_pParaPostLButtonDown, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 
@@ -119,8 +151,8 @@ bool	CContourLineHandler<PlotImplT>::OnLButtonUp( HDC hDC, POINT point, UINT ctr
 
 	SetMsgHandled(false);
 
-	DPtoLP(hDC, &point, 1);
-		
+	if(pT->IsVirtualMode())point = pT->ScaleVirtualPoint(point);
+
 	bool	needUpdate = false;
 	if(!PtInRect(&pT->GetLastClientRect(), point))
 	{
@@ -129,10 +161,12 @@ bool	CContourLineHandler<PlotImplT>::OnLButtonUp( HDC hDC, POINT point, UINT ctr
 		return false;
 	}
 
+	DPtoLP(hDC, &point, 1); //[FIX M10] hit test on device coords first (same as OnLButtonDown)
+
 	bool bContinue = true;
-	if(m_fcnPreLButtonUp)
+	if(this->m_fcnPreLButtonUp)
 	{
-		needUpdate = (*m_fcnPreLButtonUp)(pT, hDC, point, ctrlKey, m_pParaPreLButtonUp, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreLButtonUp)(pT, hDC, point, ctrlKey, this->m_pParaPreLButtonUp, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)
 		{
@@ -145,9 +179,9 @@ bool	CContourLineHandler<PlotImplT>::OnLButtonUp( HDC hDC, POINT point, UINT ctr
 	needUpdate = pT->CAxesHandler<CContourLineHandler>::LButtonUp(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDataHandler<CContourLineHandler>::LButtonUp(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDefaultHandler<CContourLineHandler>::LButtonUp(hDC, point, ctrlKey) || needUpdate;
-	if(m_fcnPostLButtonUp)
+	if(this->m_fcnPostLButtonUp)
 	{
-		needUpdate = (*m_fcnPostLButtonUp)(pT, hDC, point, ctrlKey, m_pParaPostLButtonUp, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostLButtonUp)(pT, hDC, point, ctrlKey, this->m_pParaPostLButtonUp, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 
@@ -163,8 +197,8 @@ bool	CContourLineHandler<PlotImplT>::OnLButtonDblClk( HDC hDC, POINT point, UINT
 
 	SetMsgHandled(false);
 
-	DPtoLP(hDC, &point, 1);
-		
+	if(pT->IsVirtualMode())point = pT->ScaleVirtualPoint(point);
+
 	bool needUpdate = false;
 	if(!PtInRect(&pT->GetLastClientRect(), point))
 	{
@@ -174,10 +208,12 @@ bool	CContourLineHandler<PlotImplT>::OnLButtonDblClk( HDC hDC, POINT point, UINT
 		return false;
 	}
 
+	DPtoLP(hDC, &point, 1); //[FIX M10] hit test on device coords first (same as OnLButtonDown)
+
 	bool bContinue = true;;
-	if(m_fcnPreLButtonDblClk)
+	if(this->m_fcnPreLButtonDblClk)
 	{
-		needUpdate = (*m_fcnPreLButtonDblClk)(pT, hDC, point, ctrlKey, m_pParaPreLButtonDblClk, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreLButtonDblClk)(pT, hDC, point, ctrlKey, this->m_pParaPreLButtonDblClk, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)
 		{
@@ -194,9 +230,9 @@ bool	CContourLineHandler<PlotImplT>::OnLButtonDblClk( HDC hDC, POINT point, UINT
 	if(false)needUpdate = DefPlotSettings(GetPlot(), hDC);
 	//奇怪问题,不加这一句，前面一句会奔溃，貌似是模板函数中GetPlot获得的指针不对，有可能是模板函数实例化出问题
 	//VC6存在此问题，高版本则无。
-	if(m_fcnPostLButtonDblClk)
+	if(this->m_fcnPostLButtonDblClk)
 	{
-		needUpdate = (*m_fcnPostLButtonDblClk)(pT, hDC, point, ctrlKey, m_pParaPostLButtonDblClk, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostLButtonDblClk)(pT, hDC, point, ctrlKey, this->m_pParaPostLButtonDblClk, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 
@@ -212,19 +248,21 @@ bool	CContourLineHandler<PlotImplT>::OnMouseMove( HDC hDC, POINT point, UINT ctr
 
 	SetMsgHandled(false);
 
-	DPtoLP( hDC, &point,1);
-	
+	if(pT->IsVirtualMode())point = pT->ScaleVirtualPoint(point);
+
 	if(!PtInRect(&pT->GetLastClientRect(), point) || pT->IsEmpty())
 	{
 		return false;
 	}
 
+	DPtoLP( hDC, &point,1); //[FIX M10] hit test on device coords first (same as OnLButtonDown)
+
 	bool needUpdate = false;
 
 	bool bContinue = true;;
-	if(m_fcnPreMouseMove)
+	if(this->m_fcnPreMouseMove)
 	{
-		needUpdate = (*m_fcnPreMouseMove)(pT, hDC, point, ctrlKey, m_pParaPreMouseMove, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreMouseMove)(pT, hDC, point, ctrlKey, this->m_pParaPreMouseMove, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)return needUpdate;
 	}
@@ -232,9 +270,9 @@ bool	CContourLineHandler<PlotImplT>::OnMouseMove( HDC hDC, POINT point, UINT ctr
 	needUpdate = pT->CAxesHandler<CContourLineHandler>::MouseMove(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDataHandler<CContourLineHandler>::MouseMove(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDefaultHandler<CContourLineHandler>::MouseMove(hDC, point, ctrlKey) || needUpdate;
-	if(m_fcnPostMouseMove)
+	if(this->m_fcnPostMouseMove)
 	{
-		needUpdate = (*m_fcnPostMouseMove)(pT, hDC, point, ctrlKey, m_pParaPostMouseMove, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostMouseMove)(pT, hDC, point, ctrlKey, this->m_pParaPostMouseMove, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)return needUpdate;
 	}
@@ -249,6 +287,44 @@ bool	CContourLineHandler<PlotImplT>::OnMouseLeave( HDC hDC, POINT point, UINT ct
 
 	bool needUpdate = false;
 
+	bool bContinue = true;;
+	if(this->m_fcnPreMouseLeave)
+	{
+		needUpdate = (*this->m_fcnPreMouseLeave)(pT, hDC, point, ctrlKey, this->m_pParaPreMouseLeave, bContinue) || needUpdate;
+		//if(bContinue)SetMsgHandled(false);
+		if(!bContinue)return needUpdate;
+	}
+	if(this->m_fcnPostMouseLeave)
+	{
+		needUpdate = (*this->m_fcnPostMouseLeave)(pT, hDC, point, ctrlKey, this->m_pParaPostMouseLeave, bContinue) || needUpdate;
+		//if(bContinue)SetMsgHandled(false);
+		if(!bContinue)return needUpdate;
+	}
+
+	return needUpdate;
+}
+
+template<class PlotImplT>
+bool	CContourLineHandler<PlotImplT>::OnMouseWheel( HDC hDC, POINT point, UINT ctrlKey )
+{
+	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	
+	bool needUpdate = false;
+
+	bool bContinue = true;;
+	if(this->m_fcnPreMouseWheel)
+	{
+		needUpdate = (*this->m_fcnPreMouseWheel)(pT, hDC, point, ctrlKey, this->m_pParaPreMouseWheel, bContinue) || needUpdate;
+		//if(bContinue)SetMsgHandled(false);
+		if(!bContinue)return needUpdate;
+	}
+	if(this->m_fcnPostMouseWheel)
+	{
+		needUpdate = (*this->m_fcnPostMouseWheel)(pT, hDC, point, ctrlKey, this->m_pParaPostMouseWheel, bContinue) || needUpdate;
+		//if(bContinue)SetMsgHandled(false);
+		if(!bContinue)return needUpdate;
+	}
+	
 	return needUpdate;
 }
 
@@ -262,12 +338,11 @@ bool	CContourLineHandler<PlotImplT>::OnContextMenu( HMENU hMenu, HDC hDC, POINT 
 	//HWND hWnd = WindowFromDC(hDC);
 	//if(hWnd)ScreenToClient(hWnd, &point);
 	
-	DPtoLP(hDC, &point, 1);
-	
-	if(!PtInRect(&pT->GetLastClientRect(), point))
+	if(!PtInRect(&pT->GetLastClientRect(), point)) //[FIX M10] hit test on device coords first
 	{
 		return false;
 	}
+	DPtoLP(hDC, &point, 1);
 	
 	bool needUpdate = false;
 	needUpdate = pT->CDefaultHandler<CContourLineHandler>::ContextMenu(hMenu, hDC, point) || needUpdate;
@@ -285,26 +360,19 @@ bool	CContourLineHandler<PlotImplT>::OnKeyDown( HDC hDC, UINT key )
 	bool needUpdate = false;
 
 	bool bContinue = true;;
-	if(m_fcnPreKeyDown)
+	if(this->m_fcnPreKeyDown)
 	{
-		needUpdate = (*m_fcnPreKeyDown)(pT, hDC, key, m_pParaPreKeyDown, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreKeyDown)(pT, hDC, key, this->m_pParaPreKeyDown, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 	needUpdate = pT->CDefaultHandler<CContourLineHandler>::KeyDown(hDC, key) || needUpdate;
-	if(m_fcnPostKeyDown)
+	if(this->m_fcnPostKeyDown)
 	{
-		needUpdate = (*m_fcnPostKeyDown)(pT, hDC, key, m_pParaPostKeyDown, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostKeyDown)(pT, hDC, key, this->m_pParaPostKeyDown, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 	
 	return needUpdate;
-}
-
-template <class PlotImplT>
-void	CContourLineHandler<PlotImplT>::Interactive(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
-{
-	PlotImplT *pT=static_cast<PlotImplT*>(this);
-	if(OnEvent(hWnd, message, wParam, lParam))pT->OnDraw(hWnd, pT->GetLastClientRect());
 }
 
 Declare_Namespace_End

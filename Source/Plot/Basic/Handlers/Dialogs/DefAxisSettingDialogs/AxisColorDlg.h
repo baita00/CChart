@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -23,6 +23,7 @@
 #include "../ColorControl.h"
 
 Declare_Namespace_CChart
+template<class PlotImplT> struct AxisSettingParam;
 
 template<class PlotImplT>
 void SetupDataForColors(HWND hWnd, PlotImplT *plot, int location)
@@ -48,11 +49,11 @@ void SetupDataForColors(HWND hWnd, PlotImplT *plot, int location)
 		SendMessage(GetDlgItem(hWnd,IDC_AS_AXIS_STYLE), CB_ADDSTRING, 0, (LPARAM)_TEXT("Dash-Dot-Dot _ . . _ . . _ . . _ . . _ ."));
 		break;
 	case kLangChinese:
-		SendMessage(GetDlgItem(hWnd,IDC_AS_AXIS_STYLE), CB_ADDSTRING, 0, (LPARAM)_TEXT("实线 _______________________"));
-		SendMessage(GetDlgItem(hWnd,IDC_AS_AXIS_STYLE), CB_ADDSTRING, 0, (LPARAM)_TEXT("虚划线 _ _ _ _ _ _ _ _ _ _ _ _ _ _"));
-		SendMessage(GetDlgItem(hWnd,IDC_AS_AXIS_STYLE), CB_ADDSTRING, 0, (LPARAM)_TEXT("虚点线 . . . . . . . . . . . . . . . . . . . . . ."));
-		SendMessage(GetDlgItem(hWnd,IDC_AS_AXIS_STYLE), CB_ADDSTRING, 0, (LPARAM)_TEXT("划点线 _ . _ . _ . _ . _ . _ . _ . _ ."));
-		SendMessage(GetDlgItem(hWnd,IDC_AS_AXIS_STYLE), CB_ADDSTRING, 0, (LPARAM)_TEXT("划点点线 _ . . _ . . _ . . _ . . _ ."));
+		SendMessage(GetDlgItem(hWnd,IDC_AS_AXIS_STYLE), CB_ADDSTRING, 0, (LPARAM)_TEXT("? _______________________"));
+		SendMessage(GetDlgItem(hWnd,IDC_AS_AXIS_STYLE), CB_ADDSTRING, 0, (LPARAM)_TEXT("黮 _ _ _ _ _ _ _ _ _ _ _ _ _ _"));
+		SendMessage(GetDlgItem(hWnd,IDC_AS_AXIS_STYLE), CB_ADDSTRING, 0, (LPARAM)_TEXT(" . . . . . . . . . . . . . . . . . . . . . ."));
+		SendMessage(GetDlgItem(hWnd,IDC_AS_AXIS_STYLE), CB_ADDSTRING, 0, (LPARAM)_TEXT(" _ . _ . _ . _ . _ . _ . _ . _ ."));
+		SendMessage(GetDlgItem(hWnd,IDC_AS_AXIS_STYLE), CB_ADDSTRING, 0, (LPARAM)_TEXT(" _ . . _ . . _ . . _ . . _ ."));
 		break;
 	}
 	SendMessage(GetDlgItem(hWnd,IDC_AS_AXIS_STYLE), CB_SETCURSEL, (WPARAM)plot->GetAxisByLocation(location)->GetLineStyle(), 0);

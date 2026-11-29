@@ -8,6 +8,8 @@
 
 #define			CellID					POINT
 
+namespace NsMyGrid{
+
 class CCellRange
 {
 public:
@@ -36,5 +38,7 @@ protected:
 	CellID				m_cellID;
 	int					cx, cy;
 };
+
+}
 
 #endif

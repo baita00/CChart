@@ -1,0 +1,63 @@
+BOBYQA - C/C++ implementation (vendored third-party source)
+============================================================
+
+Upstream repository: https://github.com/pitzl/bobyqa
+Upstream author: Daniel Pitzl (C translation of M.J.D. Powell's algorithm)
+
+Original algorithm and FORTRAN implementation:
+  Copyright (c) 2009, Mike J.D. Powell.
+  "The BOBYQA Algorithm for Bound Constrained Optimization Without Derivatives,"
+  Department of Applied Mathematics and Theoretical Physics,
+  University of Cambridge (2009).
+
+C translation:
+  Copyright (c) 2015, E. Thiebaut.
+
+License: 3-Clause BSD (BSD-3-Clause), as maintained by the Powell derivative-free
+optimization solver project (Zaikun Zhang, solver maintainer). The upstream
+repository did not ship a LICENSE file at the time of vendoring, so the license
+terms and attribution are recorded here.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+  1. Redistributions of source code must retain the above copyright notice,
+     this list of conditions and the following disclaimer.
+  2. Redistributions in binary form must reproduce the above copyright notice,
+     this list of conditions and the following disclaimer in the documentation
+     and/or other materials provided with the distribution.
+  3. Neither the name of the copyright holder nor the names of its contributors
+     may be used to endorse or promote products derived from this software
+     without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
+IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT,
+INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES ARISING IN ANY
+WAY OUT OF THE USE OF THIS SOFTWARE.
+
+Vendored files (in this directory):
+  bobyqa.h
+  bobyqa.cc
+
+Local modifications:
+  - bobyqa.h: header comment author name normalized to ASCII ("E. Thiebaut")
+    to avoid non-ASCII source-encoding issues on Windows toolchains.
+  - bobyqa.cc: added an `#ifndef M_SQRT2 ... #define M_SQRT2 ... #endif` guard
+    because MSVC's <math.h> does not define M_SQRT2.
+  - No algorithmic changes.
+
+Integration notes (CChart project):
+  - This C/C++ BOBYQA replaces the previously used Fortran build of BOBYQA
+    (Intel oneAPI ifx / gfortran). It is compiled directly into the CChart
+    static library (added to Plot.vcxproj ClCompile), so no external .lib and
+    no Fortran toolchain are required.
+  - Powell.cpp (NsCChart::BoundedPowell) now calls the C++ bobyqa() through a
+    small adapter that maps the project's legacy objective-callback convention
+    (void fcn(int*, double* x, double* f)) onto the C++ objective signature
+    (REAL bobyqa_objfun(INTEGER, const REAL*, void*) returning the value).
+    The C++ status code (0 success, -1..-5 failure) is mapped back to the
+    documented IFLAG=1..5 convention used by the original Fortran interface
+    (note that the two implementations reorder the MAXFUN=3 and rounding=4
+    codes, so the mapping is done explicitly rather than by simple negation).

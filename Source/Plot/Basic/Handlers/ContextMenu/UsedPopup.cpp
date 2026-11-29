@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -30,7 +30,7 @@ void	AddFontSizePopup( HMENU addMenu, tstring titleString, long compare, int sta
 	HMENU			subMenu = CreatePopupMenu();
 	UINT			flag;
 	
-	for( int i = 0; i < nFontSizes; i++ )
+	for( int i = 0; i < nFontSizes; ++i )
 	{
 		flag = GetPopupCheckedFlag( compare == fontSizes[i] );
 		tostringstream ostr;
@@ -50,7 +50,7 @@ void	AddLineSizePopup(HMENU addMenu, tstring titleString, long compare, int star
 	HMENU			subMenu = CreatePopupMenu();
 	UINT			flag;
 
-	for(int i=0; i<nLineSizes; i++)
+	for(int i=0; i<nLineSizes; ++i)
 	{
 		flag = GetPopupCheckedFlag( compare == i+1 );
 		tostringstream ostr;
@@ -222,7 +222,7 @@ void	AddNumberOfTicksPopup( HMENU addMenu, tstring titleString, long compare, in
 		break;
 	}
 	
-	for( int i = 0; i < nTickSizes; i++ )
+	for( int i = 0; i < nTickSizes; ++i )
 	{
 		//flag = GetPopupCheckedFlag( compare == tickSizes[i] );
 		flag = GetPopupCheckedFlag( compare == tickSizes[i] && !bAuto );
@@ -388,6 +388,11 @@ void	AddLegendPosPopup( HMENU addMenu, tstring titleString, long compare, int st
 		AppendMenu(subMenu, MF_STRING | flag, startVal+kLegendBottomLeft, _TEXT("B&ottom Left") );
 		flag = GetPopupCheckedFlag( compare == kLegendBottomRight );
 		AppendMenu(subMenu, MF_STRING | flag, startVal+kLegendBottomRight, _TEXT("Botto&m right") );
+
+		flag = GetPopupCheckedFlag( compare == kLegendTitleLeft  );
+		AppendMenu(subMenu, MF_STRING | flag, startVal+kLegendTitleLeft, _TEXT("T&itle Left") );
+		flag = GetPopupCheckedFlag( compare == kLegendTitleRight );
+		AppendMenu(subMenu, MF_STRING | flag, startVal+kLegendTitleRight, _TEXT("Title rig&ht") );
 		
 		break;
 	case kLangChinese:
@@ -440,6 +445,11 @@ void	AddLegendPosPopup( HMENU addMenu, tstring titleString, long compare, int st
 		AppendMenu(subMenu, MF_STRING | flag, startVal+kLegendBottomLeft, _TEXT("下左(&O)") );
 		flag = GetPopupCheckedFlag( compare == kLegendBottomRight );
 		AppendMenu(subMenu, MF_STRING | flag, startVal+kLegendBottomRight, _TEXT("下右(&M)") );
+
+		flag = GetPopupCheckedFlag( compare == kLegendTitleLeft  );
+		AppendMenu(subMenu, MF_STRING | flag, startVal+kLegendTitleLeft, _TEXT("标题左(&I)") );
+		flag = GetPopupCheckedFlag( compare == kLegendTitleRight );
+		AppendMenu(subMenu, MF_STRING | flag, startVal+kLegendTitleRight, _TEXT("标题右(&H)") );
 		
 		break;
 	}
@@ -455,7 +465,7 @@ void	AddLegendColumnPopup( HMENU addMenu, tstring titleString, long compare, int
 	UINT		flag;
 	
 	// Line size
-	for( int i = 0; i < nMenuLegendMaxColumn; i++ )
+	for( int i = 0; i < nMenuLegendMaxColumn; ++i )
 	{
 		flag = GetPopupCheckedFlag( compare == i+1 );
 		tostringstream ostr;
@@ -537,6 +547,8 @@ void	AddTooltipTypePopup( HMENU addMenu, tstring titleString, long compare, int 
 		AppendMenu(subMenu, MF_STRING | flag, startVal+3, _TEXT("&X and Y value") );
 		flag = GetPopupCheckedFlag( compare == 4 );
 		AppendMenu(subMenu, MF_STRING | flag, startVal+4, _TEXT("&Nearest data") );
+		flag = GetPopupCheckedFlag( compare == 5 );
+		AppendMenu(subMenu, MF_STRING | flag, startVal+5, _TEXT("&Custom string") );
 		break;
 	case kLangChinese:
 		flag = GetPopupCheckedFlag( compare == 0  );
@@ -549,6 +561,8 @@ void	AddTooltipTypePopup( HMENU addMenu, tstring titleString, long compare, int 
 		AppendMenu(subMenu, MF_STRING | flag, startVal+3, _TEXT("数据值(&V)") );
 		flag = GetPopupCheckedFlag( compare == 4 );
 		AppendMenu(subMenu, MF_STRING | flag, startVal+4, _TEXT("最近的数据点(&N)") );
+		flag = GetPopupCheckedFlag( compare == 5 );
+		AppendMenu(subMenu, MF_STRING | flag, startVal+5, _TEXT("定制字串(&C)") );
 		break;
 	}
 	
@@ -621,6 +635,38 @@ void	AddRangeDragPopup(HMENU addMenu, tstring titleString, long compare, int sta
 		AppendMenu(subMenu, MF_STRING | flag, startVal+1 , _TEXT("拖动&Y") );
 		flag = GetPopupCheckedFlag( compare == 2 );
 		AppendMenu(subMenu, MF_STRING | flag, startVal+2 , _TEXT("拖动全部(&B)") );
+		break;
+	}
+	
+	AppendMenu(addMenu, MF_POPUP, (UINT) subMenu, titleString.c_str());
+	
+	DestroyMenu(subMenu);
+}
+
+void	AddRangeZoomPopup(HMENU addMenu, tstring titleString, long compare, int startVal)
+{
+	HMENU			subMenu;
+	UINT			flag;
+	
+	subMenu = CreatePopupMenu();
+	
+	switch(CGlobal::m_nLangurage)
+	{
+	case kLangEnglish:
+		flag = GetPopupCheckedFlag( compare == 0  );
+		AppendMenu(subMenu, MF_STRING | flag, startVal+0 , _TEXT("Zoom &X") );
+		flag = GetPopupCheckedFlag( compare == 1  );
+		AppendMenu(subMenu, MF_STRING | flag, startVal+1 , _TEXT("Zoom &Y") );
+		flag = GetPopupCheckedFlag( compare == 2 );
+		AppendMenu(subMenu, MF_STRING | flag, startVal+2 , _TEXT("Zoom &Both") );
+		break;
+	case kLangChinese:
+		flag = GetPopupCheckedFlag( compare == 0  );
+		AppendMenu(subMenu, MF_STRING | flag, startVal+0 , _TEXT("缩放&X") );
+		flag = GetPopupCheckedFlag( compare == 1  );
+		AppendMenu(subMenu, MF_STRING | flag, startVal+1 , _TEXT("缩放&Y") );
+		flag = GetPopupCheckedFlag( compare == 2 );
+		AppendMenu(subMenu, MF_STRING | flag, startVal+2 , _TEXT("缩放全部(&B)") );
 		break;
 	}
 	

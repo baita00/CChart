@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -36,7 +36,7 @@ double	GetDataY(MyVData2D vData, int index)
 }
 
 extern void	ClearAdjoinCoincide(MyVData2D &vData);
-
+/*
 bool lessVal(const double &d1, const double &d2)
 {
 	return d1 < d2;
@@ -49,14 +49,14 @@ double	GetMedian(std::vector<double> vVals)
 	int len = (int)vVals.size();
 	return vVals[(len+1)/2];
 }
-
+*/
 bool	PerformNlFit(CXYPlotBasicImpl *plot, int dataID, double *pX, double *pY, int nLen, vector<double> &vCoff, vector<double> &vAbsErr, MyVData2D &vData, int cnum, double fMaxTol, int nMaxIter, int nPtsFitted, FcnFitFunction *pF)
 {
 	int i;
 
 	double *pA = new double[cnum];
 	double *pAbsErr = new double[cnum];
-	for(i=0; i<cnum; i++)
+	for(i=0; i<cnum; ++i)
 	{
 		pA[i] = vCoff[i];
 	}
@@ -75,14 +75,14 @@ bool	PerformNlFit(CXYPlotBasicImpl *plot, int dataID, double *pX, double *pY, in
 	double dx = (xRange[1] - xRange[0]) / (nPtsFitted - 1);
 	vData.resize(nPtsFitted);
 
-	for(i=0; i<nPtsFitted; i++)
+	for(i=0; i<nPtsFitted; ++i)
 	{
 		vData[i].val[0] = xRange[0] + i * dx;
 		vData[i].val[1] = pF(pA, cnum, vData[i].val[0]);
 	}
 	
 	vAbsErr.resize(cnum);
-	for(i=0; i<cnum; i++)
+	for(i=0; i<cnum; ++i)
 	{
 		vCoff[i] = pA[i];
 		vAbsErr[i] = pAbsErr[i];
@@ -99,7 +99,7 @@ void	SetProcessedData(CXYPlotBasicImpl *plot, int nWhich, MyVData2D vData, bool 
 	if(!reserve)
 	{
 		plot->GetAbsPlotData(nWhich)->GetData() = vData;
-		plot->GetAbsPlotData(nWhich)->bForceUpdate =  true;
+		plot->GetAbsPlotData(nWhich)->m_bForceUpdate =  true;
 		
 	}
 	else
@@ -113,7 +113,7 @@ void	SetProcessedData(CXYPlotBasicImpl *plot, int nWhich, MyVData2D vData, bool 
 		ostr<<_TEXT(" by No ")<<nWhich+1<<_TEXT(": ")<<plot->GetAbsDataTitle(nWhich);
 		str=ostr.str();
 		plot->SetDataTitle(dataID, str);
-		plot->GetPlotData(dataID)->bCompactDraw = true;
+		plot->GetPlotData(dataID)->m_bCompactDraw = true;
 	}
 }
 
@@ -148,7 +148,7 @@ tstring CreateInfoString(CXYPlotBasicImpl *plot)
 					ostr<<_TEXT("-");
 			}
 		}
-		for(i=0; i<(int)vCoff.size(); i++)
+		for(i=0; i<(int)vCoff.size(); ++i)
 		{
 			ostr<<_TEXT("\r\na")<<i<<_TEXT(" = ")<<vCoff[i];
 		}
@@ -492,7 +492,7 @@ bool	ProcOffsetData(CXYPlotBasicImpl *plot, int nWhich, double dx, double dy, bo
 	MyVData2D vData;
 	vData = plot->GetAbsData(nWhich);
 
-	for(i=0; i<(int)plot->GetAbsData(nWhich).size(); i++)
+	for(i=0; i<(int)plot->GetAbsData(nWhich).size(); ++i)
 	{
 		vData[i].val[0] += dx;
 		vData[i].val[1] += dy;
@@ -621,7 +621,7 @@ bool	ProcScaleData(CXYPlotBasicImpl *plot, int nWhich, double ctx, double scalex
 	MyVData2D vData;
 	vData = plot->GetAbsData(nWhich);
 
-	for(i=0; i<(int)plot->GetAbsData(nWhich).size(); i++)
+	for(i=0; i<(int)plot->GetAbsData(nWhich).size(); ++i)
 	{
 		vData[i].val[0] = ctx + (vData[i].val[0]-ctx) * scalex;
 		vData[i].val[1] = cty + (vData[i].val[1]-cty) * scaley;
@@ -759,7 +759,7 @@ bool	ProcAffineData(CXYPlotBasicImpl *plot, int nWhich, double a1, double b1, do
 	MyVData2D vData;
 	vData = plot->GetAbsData(nWhich);
 
-	for(i=0; i<(int)plot->GetAbsData(nWhich).size(); i++)
+	for(i=0; i<(int)plot->GetAbsData(nWhich).size(); ++i)
 	{
 		x = plot->GetAbsPlotData(nWhich)->GetData()[i].val[0];
 		y = plot->GetAbsPlotData(nWhich)->GetData()[i].val[1];
@@ -869,7 +869,7 @@ bool	ProcDifferentialData(CXYPlotBasicImpl *plot, int nWhich, int method, bool r
 	ClearAdjoinCoincide(vDataCompact);
 	vData = vDataCompact;
 
-	for(i=0; i<(int)vDataCompact.size(); i++)
+	for(i=0; i<(int)vDataCompact.size(); ++i)
 	{
 		switch(method)
 		{
@@ -1039,7 +1039,7 @@ bool	ProcIntegratialData(CXYPlotBasicImpl *plot, int nWhich, int method, bool re
 	vData = plot->GetAbsData(nWhich);
 
 	double curVal = 0.0;
-	for(i=0; i<(int)vData.size(); i++)
+	for(i=0; i<(int)vData.size(); ++i)
 	{
 		if(i==0)
 		{
@@ -1136,7 +1136,7 @@ bool	SetupDataForMedianFilter(HWND hWnd, CXYPlotBasicImpl *plot)
 	tostringstream ostr;
 	tstring str;
 	
-	for(int i=0; i<20; i++)
+	for(int i=0; i<20; ++i)
 	{
 		ostr.str(_TEXT(""));
 		ostr<<i+1;
@@ -1180,18 +1180,18 @@ bool	ProcMedianFilterData(CXYPlotBasicImpl *plot, int nWhich, int order, bool re
 	int j;
 
 	vector<double> vVal;
-	for(i=0; i<(int)plot->GetAbsData(nWhich).size(); i++)
+	for(i=0; i<(int)plot->GetAbsData(nWhich).size(); ++i)
 	{
 		nl = order;
 		if(i - nl < 0)nl = i;
 		nr = order;
 		if(i + nr >= (int)plot->GetAbsData(nWhich).size())nr = (int)plot->GetAbsData(nWhich).size()-1-i;
 		vVal.clear();
-		for(j=i-nl; j<=i+nr; j++)
+		for(j=i-nl; j<=i+nr; ++j)
 		{
 			vVal.push_back(plot->GetAbsData(nWhich)[j].val[1]);
 		}
-		vData[i].val[1] = GetMedian(vVal);
+		vData[i].val[1] = GetMedian(&vVal[0], (int)vVal.size());
 	}
 
 	SetProcessedData(plot, nWhich, vData, reserve, _TEXT("Median filter"));
@@ -1260,7 +1260,7 @@ bool	SetupDataForAverageFilter(HWND hWnd, CXYPlotBasicImpl *plot)
 	tostringstream ostr;
 	tstring str;
 	
-	for(int i=0; i<20; i++)
+	for(int i=0; i<20; ++i)
 	{
 		ostr.str(_TEXT(""));
 		ostr<<i+1;
@@ -1304,14 +1304,14 @@ bool	ProcAverageFilterData(CXYPlotBasicImpl *plot, int nWhich, int order, bool r
 	int j;
 
 	double val;
-	for(i=0; i<(int)plot->GetAbsData(nWhich).size(); i++)
+	for(i=0; i<(int)plot->GetAbsData(nWhich).size(); ++i)
 	{
 		nl = order;
 		if(i - nl < 0)nl = i;
 		nr = order;
 		if(i + nr >= (int)plot->GetAbsData(nWhich).size())nr = (int)plot->GetAbsData(nWhich).size()-1-i;
 		val = 0.0;
-		for(j=i-nl; j<=i+nr; j++)
+		for(j=i-nl; j<=i+nr; ++j)
 		{
 			val+=plot->GetAbsData(nWhich)[j].val[1];
 		}
@@ -1396,7 +1396,7 @@ void	PolynomialDerivative(double *pA,double *pDiff,int cnum,double *pX,int no)
 	
 	double val = 0;
 	int i;
-	for(i=0; i<cnum; i++)
+	for(i=0; i<cnum; ++i)
 	{
 		pDiff[i] = pow(x, (double)i);
 	}
@@ -1493,7 +1493,7 @@ bool	SetupDataForFittingPolynomial(HWND hWnd, CXYPlotBasicImpl *plot, vector<dou
 	int initorder = (int)vCoff.size()-1;
 
 	SendDlgItemMessage(hWnd, IDC_DP_FITTING_ORDER, CB_RESETCONTENT, 0, 0);
-	for(i=0; i<21; i++)
+	for(i=0; i<21; ++i)
 	{
 		ostr.str(_TEXT(""));
 		ostr<<i;
@@ -1503,7 +1503,7 @@ bool	SetupDataForFittingPolynomial(HWND hWnd, CXYPlotBasicImpl *plot, vector<dou
 	SendDlgItemMessage(hWnd, IDC_DP_FITTING_ORDER, CB_SETCURSEL, (WPARAM)initorder, 0);
 	
 	SendDlgItemMessage(hWnd, IDC_DP_FITTING_COEFFORDER, CB_RESETCONTENT, 0, 0);
-	for(i=0; i<=initorder; i++)
+	for(i=0; i<=initorder; ++i)
 	{
 		ostr.str(_TEXT(""));
 		ostr<<i;
@@ -1587,7 +1587,7 @@ bool	ProcFittingPolynomialData(CXYPlotBasicImpl *plot, int nWhich, vector<double
 	pX = new double[nLen];
 	pY = new double[nLen];
 
-	for(i=0; i<nLen; i++)
+	for(i=0; i<nLen; ++i)
 	{
 		pX[i] = vData[i].val[0];
 		pY[i] = vData[i].val[1];
@@ -1842,7 +1842,7 @@ bool	ProcFittingExponentialData(CXYPlotBasicImpl *plot, int nWhich, vector<doubl
 	pX = new double[nLen];
 	pY = new double[nLen];
 
-	for(i=0; i<nLen; i++)
+	for(i=0; i<nLen; ++i)
 	{
 		pX[i] = vData[i].val[0];
 		pY[i] = vData[i].val[1];
@@ -2099,7 +2099,7 @@ bool	ProcFittingLogarithmicData(CXYPlotBasicImpl *plot, int nWhich, vector<doubl
 	pX = new double[nLen];
 	pY = new double[nLen];
 
-	for(i=0; i<nLen; i++)
+	for(i=0; i<nLen; ++i)
 	{
 		pX[i] = vData[i].val[0];
 		pY[i] = vData[i].val[1];
@@ -2370,7 +2370,7 @@ bool	ProcFittingGaussianData(CXYPlotBasicImpl *plot, int nWhich, vector<double>	
 	pX = new double[nLen];
 	pY = new double[nLen];
 
-	for(i=0; i<nLen; i++)
+	for(i=0; i<nLen; ++i)
 	{
 		pX[i] = vData[i].val[0];
 		pY[i] = vData[i].val[1];
@@ -2653,7 +2653,7 @@ bool	ProcFittingSlopeGaussianData(CXYPlotBasicImpl *plot, int nWhich, vector<dou
 	pX = new double[nLen];
 	pY = new double[nLen];
 
-	for(i=0; i<nLen; i++)
+	for(i=0; i<nLen; ++i)
 	{
 		pX[i] = vData[i].val[0];
 		pY[i] = vData[i].val[1];
@@ -2949,7 +2949,7 @@ bool	ProcFittingParabolicGaussianData(CXYPlotBasicImpl *plot, int nWhich, vector
 	pX = new double[nLen];
 	pY = new double[nLen];
 
-	for(i=0; i<nLen; i++)
+	for(i=0; i<nLen; ++i)
 	{
 		pX[i] = vData[i].val[0];
 		pY[i] = vData[i].val[1];
@@ -3018,7 +3018,7 @@ void	InitMultipleGaussianCofficient(CXYPlotBasicImpl *plot, int nWhich, int nPea
 
 	vCoff[0] = yRange[0];
 	int i;
-	for(i=0; i<nPeaks; i++)
+	for(i=0; i<nPeaks; ++i)
 	{
 		vCoff[3*i+1] = dx/5.0;
 		vCoff[3*i+2] = xRange[0] + (i+0.5)*dx;
@@ -3034,7 +3034,7 @@ double	MultipleGaussianFuncVal(double *pA, int cnum, double x)
 	int i;
 	
 	val += pA[0];
-	for(i=0; i<nPeaks; i++)
+	for(i=0; i<nPeaks; ++i)
 	{
 		val += pA[3*i+3]*exp(-pow((x-pA[3*i+2])/pA[3*i+1],2.0)/2.0);
 	}
@@ -3062,7 +3062,7 @@ void	MultipleGaussianDerivative(double *pA,double *pDiff,int cnum,double *pX,int
 	int i;
 
 	pDiff[0] = 1;
-	for(i=0; i<nPeaks; i++)
+	for(i=0; i<nPeaks; ++i)
 	{
 		tmp=exp(-pow((x-pA[3*i+2])/pA[3*i+1],2.0)/2.0);
 		pDiff[3*i+1] = pA[3*i+3]*tmp*(x-pA[3*i+2])*(x-pA[3*i+2])/(pA[3*i+1]*pA[3*i+1]*pA[3*i+1]);
@@ -3196,7 +3196,7 @@ bool	SetupDataForFittingMultipleGaussian(HWND hWnd, CXYPlotBasicImpl *plot, vect
 	int i;
 	int nCurPeaks = (int)(vCoff.size()-1)/3;
 	SendDlgItemMessage(hWnd, IDC_DP_FITTING_PEAKS, CB_RESETCONTENT, 0, 0);
-	for(i=0; i<101; i++)
+	for(i=0; i<101; ++i)
 	{
 		ostr.str(_TEXT(""));
 		ostr<<i+1;
@@ -3206,7 +3206,7 @@ bool	SetupDataForFittingMultipleGaussian(HWND hWnd, CXYPlotBasicImpl *plot, vect
 	SendDlgItemMessage(hWnd, IDC_DP_FITTING_PEAKS, CB_SETCURSEL, (WPARAM)nCurPeaks-1, 0);
 	
 	SendDlgItemMessage(hWnd, IDC_DP_FITTING_PEAKNO, CB_RESETCONTENT, 0, 0);
-	for(i=0; i<nCurPeaks; i++)
+	for(i=0; i<nCurPeaks; ++i)
 	{
 		ostr.str(_TEXT(""));
 		ostr<<i+1;
@@ -3306,7 +3306,7 @@ bool	ProcFittingMultipleGaussianData(CXYPlotBasicImpl *plot, int nWhich, vector<
 	pX = new double[nLen];
 	pY = new double[nLen];
 
-	for(i=0; i<nLen; i++)
+	for(i=0; i<nLen; ++i)
 	{
 		pX[i] = vData[i].val[0];
 		pY[i] = vData[i].val[1];
@@ -3377,7 +3377,7 @@ void	InitMultipleSlopeGaussianCofficient(CXYPlotBasicImpl *plot, int nWhich, int
 	vCoff[0] = yRange[0];
 	vCoff[1] = 0.0;
 	int i;
-	for(i=0; i<nPeaks; i++)
+	for(i=0; i<nPeaks; ++i)
 	{
 		vCoff[3*i+2] = dx/5.0;
 		vCoff[3*i+3] = xRange[0] + (i+0.5)*dx;
@@ -3393,7 +3393,7 @@ double	MultipleSlopeGaussianFuncVal(double *pA, int cnum, double x)
 	int i;
 
 	val += pA[0] + pA[1]*x;
-	for(i=0; i<nPeaks; i++)
+	for(i=0; i<nPeaks; ++i)
 	{
 		val += pA[3*i+4]*exp(-pow((x-pA[3*i+3])/pA[3*i+2],2.0)/2.0);
 	}
@@ -3422,7 +3422,7 @@ void	MultipleSlopeGaussianDerivative(double *pA,double *pDiff,int cnum,double *p
 
 	pDiff[0] = 1;
 	pDiff[1] = x;
-	for(i=0; i<nPeaks; i++)
+	for(i=0; i<nPeaks; ++i)
 	{
 		tmp=exp(-pow((x-pA[3*i+3])/pA[3*i+2],2.0)/2.0);
 		pDiff[3*i+2] = pA[3*i+4]*tmp*(x-pA[3*i+3])*(x-pA[3*i+3])/(pA[3*i+2]*pA[3*i+2]*pA[3*i+2]);
@@ -3562,7 +3562,7 @@ bool	SetupDataForFittingMultipleSlopeGaussian(HWND hWnd, CXYPlotBasicImpl *plot,
 	int i;
 	int nCurPeaks = (int)(vCoff.size()-2)/3;
 	SendDlgItemMessage(hWnd, IDC_DP_FITTING_PEAKS, CB_RESETCONTENT, 0, 0);
-	for(i=0; i<101; i++)
+	for(i=0; i<101; ++i)
 	{
 		ostr.str(_TEXT(""));
 		ostr<<i+1;
@@ -3572,7 +3572,7 @@ bool	SetupDataForFittingMultipleSlopeGaussian(HWND hWnd, CXYPlotBasicImpl *plot,
 	SendDlgItemMessage(hWnd, IDC_DP_FITTING_PEAKS, CB_SETCURSEL, (WPARAM)nCurPeaks-1, 0);
 	
 	SendDlgItemMessage(hWnd, IDC_DP_FITTING_PEAKNO, CB_RESETCONTENT, 0, 0);
-	for(i=0; i<nCurPeaks; i++)
+	for(i=0; i<nCurPeaks; ++i)
 	{
 		ostr.str(_TEXT(""));
 		ostr<<i+1;
@@ -3677,7 +3677,7 @@ bool	ProcFittingMultipleSlopeGaussianData(CXYPlotBasicImpl *plot, int nWhich, ve
 	pX = new double[nLen];
 	pY = new double[nLen];
 
-	for(i=0; i<nLen; i++)
+	for(i=0; i<nLen; ++i)
 	{
 		pX[i] = vData[i].val[0];
 		pY[i] = vData[i].val[1];
@@ -3750,7 +3750,7 @@ void	InitMultipleParabolicGaussianCofficient(CXYPlotBasicImpl *plot, int nWhich,
 	vCoff[1] = 0.0;
 	vCoff[2] = 0.0;
 	int i;
-	for(i=0; i<nPeaks; i++)
+	for(i=0; i<nPeaks; ++i)
 	{
 		vCoff[3*i+3] = dx/5.0;
 		vCoff[3*i+4] = xRange[0] + (i+0.5)*dx;
@@ -3766,7 +3766,7 @@ double	MultipleParabolicGaussianFuncVal(double *pA, int cnum, double x)
 	int i;
 
 	val += pA[0] + pA[1]*x + pA[2]*x*x;
-	for(i=0; i<nPeaks; i++)
+	for(i=0; i<nPeaks; ++i)
 	{
 		val += pA[3*i+5]*exp(-pow((x-pA[3*i+4])/pA[3*i+3],2.0)/2.0);
 	}
@@ -3796,7 +3796,7 @@ void	MultipleParabolicGaussianDerivative(double *pA,double *pDiff,int cnum,doubl
 	pDiff[0] = 1;
 	pDiff[1] = x;
 	pDiff[2] = x*x;
-	for(i=0; i<nPeaks; i++)
+	for(i=0; i<nPeaks; ++i)
 	{
 		tmp=exp(-pow((x-pA[3*i+4])/pA[3*i+3],2.0)/2.0);
 		pDiff[3*i+3] = pA[3*i+5]*tmp*(x-pA[3*i+4])*(x-pA[3*i+4])/(pA[3*i+3]*pA[3*i+3]*pA[3*i+3]);
@@ -3942,7 +3942,7 @@ bool	SetupDataForFittingMultipleParabolicGaussian(HWND hWnd, CXYPlotBasicImpl *p
 	int i;
 	int nCurPeaks = (int)(vCoff.size()-2)/3;
 	SendDlgItemMessage(hWnd, IDC_DP_FITTING_PEAKS, CB_RESETCONTENT, 0, 0);
-	for(i=0; i<101; i++)
+	for(i=0; i<101; ++i)
 	{
 		ostr.str(_TEXT(""));
 		ostr<<i+1;
@@ -3952,7 +3952,7 @@ bool	SetupDataForFittingMultipleParabolicGaussian(HWND hWnd, CXYPlotBasicImpl *p
 	SendDlgItemMessage(hWnd, IDC_DP_FITTING_PEAKS, CB_SETCURSEL, (WPARAM)nCurPeaks-1, 0);
 	
 	SendDlgItemMessage(hWnd, IDC_DP_FITTING_PEAKNO, CB_RESETCONTENT, 0, 0);
-	for(i=0; i<nCurPeaks; i++)
+	for(i=0; i<nCurPeaks; ++i)
 	{
 		ostr.str(_TEXT(""));
 		ostr<<i+1;
@@ -4062,7 +4062,7 @@ bool	ProcFittingMultipleParabolicGaussianData(CXYPlotBasicImpl *plot, int nWhich
 	pX = new double[nLen];
 	pY = new double[nLen];
 
-	for(i=0; i<nLen; i++)
+	for(i=0; i<nLen; ++i)
 	{
 		pX[i] = vData[i].val[0];
 		pY[i] = vData[i].val[1];

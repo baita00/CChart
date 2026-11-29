@@ -1,4 +1,5 @@
 #include "g_cellseries.h"
+namespace NsMyGrid{
 
 CGridCellSeries::CGridCellSeries()
 {
@@ -415,3 +416,4 @@ void CGridCellSeries::OnHide()
 	}
 }
 */
+}

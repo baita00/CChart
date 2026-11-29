@@ -50,19 +50,25 @@ bool	CLayeredLegendHandler<HandlerT>::LButtonDown( HDC hDC, POINT point, UINT ct
 	int region = pT->GetPlot()->LegendRegionIdentify(hDC, point);
 	if(region>=0)
 	{
-		if(region<pT->GetPlot()->GetPlotDataCount())
+		int plotcount = pT->GetPlot()->GetPlotDataCountByLevel(pT->GetPlot()->GetLegendLevel());
+		//if(region<pT->GetPlot()->GetShownPlotDataCount())
+		if(region<plotcount)
 		{
 			curve_id0 = pT->GetPlot()->GetIndexOfSelectedPlotData(idxOfLayer0, idxInLayer0);
-			curve_id = pT->GetPlot()->GetLocalIdx(region, idxOfLayer, idxInLayer);
+
+			curve_id = pT->GetPlot()->GetLocalIdxByLevel(region, idxOfLayer, idxInLayer, pT->GetPlot()->GetLegendLevel());
 			
 			pT->GetPlot()->UnselectAll(true, true, false);
 			if(idxOfLayer != idxInLayer0 || idxInLayer != idxInLayer0)needUpdate = true;
 			
-			if(pT->GetPlot()->GetAbsPlotData(region)->IsReact())
+			bool bReact = pT->GetPlot()->GetAbsPlotDataByLevel(region, pT->GetPlot()->GetLegendLevel())->IsReact();
+			//if(pT->GetPlot()->GetAbsShownPlotData(region)->IsReact())
+			if(bReact)
 			{
-				bool bCur = pT->GetPlot()->GetAbsPlotData(region)->IsSelected();
+				bool bCur = bCur = pT->GetPlot()->GetAbsPlotDataByLevel(region, pT->GetPlot()->GetLegendLevel())->IsSelected();
 				pT->GetPlot()->SelectAllPlotData(false);
-				pT->GetPlot()->GetAbsPlotData(region)->SetSelected(!bCur);
+
+				pT->GetPlot()->GetAbsPlotDataByLevel(region, pT->GetPlot()->GetLegendLevel())->SetSelected(!bCur);
 			}
 		}
 		if(pT->GetPlot()->IsLegendConfined())
@@ -128,9 +134,13 @@ bool	CLayeredLegendHandler<HandlerT>::LButtonDblClk( HDC hDC, POINT point, UINT 
 	int idxOfLayer, idxInLayer, curve_id;
 	
 	int region = pT->GetPlot()->LegendRegionIdentify(hDC, point);
-	if(region >=0 && region < pT->GetPlot()->GetPlotDataCount())
+
+	int plotcount = pT->GetPlot()->GetPlotDataCountByLevel(pT->GetPlot()->GetLegendLevel());
+
+	//if(region >=0 && region < pT->GetPlot()->GetShownPlotDataCount())
+	if(region >=0 && region < plotcount)
 	{
-		curve_id = pT->GetPlot()->GetLocalIdx(region, idxOfLayer, idxInLayer);
+		curve_id = pT->GetPlot()->GetLocalIdxByLevel(region, idxOfLayer, idxInLayer, pT->GetPlot()->GetLegendLevel());
 		if(curve_id>=0)
 		{
 			needUpdate = DefDataSettings(pT->GetPlot()->GetLayer(idxOfLayer), hDC, idxInLayer);
@@ -170,10 +180,14 @@ bool	CLayeredLegendHandler<HandlerT>::MouseMove( HDC hDC, POINT point, UINT ctrl
 			pT->GetPlot()->SetLegendLighted(true);
 			if(!bLighed)needUpdate=true;
 
-			if(region<pT->GetPlot()->GetPlotDataCount())
+			int plotcount = pT->GetPlot()->GetPlotDataCountByLevel(pT->GetPlot()->GetLegendLevel());
+
+			//if(region<pT->GetPlot()->GetShownPlotDataCount())
+			if(region<plotcount)
 			{
 				curve_id0 = pT->GetPlot()->GetIndexOfLightedPlotData(idxOfLayer0, idxInLayer0);
-				curve_id = pT->GetPlot()->GetLocalIdx(region, idxOfLayer, idxInLayer);
+
+				curve_id = pT->GetPlot()->GetLocalIdxByLevel(region, idxOfLayer, idxInLayer, pT->GetPlot()->GetLegendLevel());
 				pT->GetPlot()->SetTop(idxOfLayer);
 				
 				pT->GetPlot()->UnlightAll(true, true, false);
@@ -182,7 +196,7 @@ bool	CLayeredLegendHandler<HandlerT>::MouseMove( HDC hDC, POINT point, UINT ctrl
 				if(pT->GetPlot()->GetAbsPlotData(region)->IsReact())
 				{
 					pT->GetPlot()->UnlightAllPlotData();
-					pT->GetPlot()->GetAbsPlotData(region)->SetLighted(true);
+					pT->GetPlot()->GetAbsPlotDataByLevel(region, pT->GetPlot()->GetLegendLevel())->SetLighted(true);
 					needUpdate = true;
 				}
 				pT->SetMsgHandled(true);

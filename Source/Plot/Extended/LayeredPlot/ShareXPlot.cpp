@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -36,5 +36,18 @@ void	CShareXPlot::SetDefaults()
 {
 	m_bShareExact = false;
 	m_bOriginRange = true;
+
+	m_bAddupMode = false;
 }
 
+void	CShareXPlot::CopySettings(const CShareXPlot *src)
+{
+	DECLARE_MEMBER_SET(ShareExact, b);
+	DECLARE_MEMBER_SET(OriginRange, b);
+	DECLARE_MEMBER_SET(AddupMode, b);
+}
+
+void	CShareXPlot::CopyAll(const CShareXPlot *src)
+{
+	CopySettings(src);
+}

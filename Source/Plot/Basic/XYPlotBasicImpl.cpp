@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,16 +12,25 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 #pragma warning(disable:4786)
 #include "MyGdiPlus.h"
+#include "Renderring/RenderActions.h"	/* [DX-P6C-include] */
+using NsCChart::BitBltGuarded;	/* [DX-P6C-include] */
+using NsCChart::StretchBltGuarded;	/* [DX-P6C-include] */
+using NsCChart::AlphaBlendGuarded;	/* [DX-P6C-include] */
+using NsCChart::PlgBltGuarded;	/* [DX-P6C-include] */
 #include "XYPlotBasicImpl.h" 
 #include "MyMemDC.h"
 #include "PlotUtility.h"
 #include "Handlers/Dialogs//ColorControl.h"
+
+#include "More/RangeManageHandler.h"
+#include "../Accessary/grid_lib/grid_lib.h"
+using namespace NsMyGrid;
 
 #pragma warning(disable:4786)
 
@@ -29,52 +38,125 @@
 
 using namespace NsCChart;
 
-void	MyDefScreen( void *plot, HDC hDC, RECT plotRect, void *pPara )
-{
-	if(!plot)return;
-	CXYPlotBasicImpl *myPlot = (CXYPlotBasicImpl *)plot;
+namespace NsCChart{
 
-	if(myPlot->GetDefScreenImage())
+	void	MyDefScreen( void *plot, HDC hDC, const RECT &plotRect, void *pPara )
 	{
-		HDC	hdc = CreateCompatibleDC(hDC);
-		HBITMAP hOldBm = (HBITMAP)SelectObject(hdc, myPlot->GetDefScreenImage());
-		BITMAP bm;
-		GetObject(myPlot->GetDefScreenImage(), sizeof(BITMAP), &bm);
-		SetStretchBltMode(hDC, HALFTONE);
-		SetBrushOrgEx(hDC, 0, 0, NULL);
-		StretchBlt(hDC, plotRect.left, plotRect.top, Width(plotRect), Height(plotRect),
-			hdc, 0, 0, bm.bmWidth, bm.bmHeight, SRCCOPY);
-		SelectObject(hdc, hOldBm);
-		DeleteDC(hdc);
-	}
-	else
-	{
-		tstring title = myPlot->GetDefaultMain();
-		tstring	subti = myPlot->GetDefaultSub();
-		
-		LOGFONT	lfTF = myPlot->GetTitleFont();
-		LOGFONT lfSF = myPlot->GetTitleFont();
-		COLORREF crTF = myPlot->GetTitleColor();
-		COLORREF crSF = RGB(25, 225, 125);
-		
-		lfTF.lfHeight *= 3;
-		lfSF.lfItalic = 1;
-		
-		LOGFONT lfReal;
-		RECT rt1, rt2;
-		rt1 = plotRect;
-		rt1.top	= (long)(rt1.top*0.8 + rt1.bottom*0.2);
-		DrawTextInRect(hDC, rt1, title, &lfTF, TRANSPARENT, crTF, DT_CENTER | DT_BOTTOM, &lfReal);
+		if(!plot)return;
+		CPlotImpl *myPlot = (CPlotImpl *)plot;
 
-		SIZE sizeM;
-		MyGetTextExtentPoint(hDC, &lfReal, title, DT_LEFT, &sizeM);
+		if(myPlot->GetDefScreenImage())
+		{
+			HDC	hdc = CreateCompatibleDC(hDC);
+			HBITMAP hOldBm = (HBITMAP)SelectObject(hdc, myPlot->GetDefScreenImage());
+			BITMAP bm;
+			GetObject(myPlot->GetDefScreenImage(), sizeof(BITMAP), &bm);
+			SetStretchBltMode(hDC, HALFTONE);
+			SetBrushOrgEx(hDC, 0, 0, NULL);
+			if(!StretchBltGuarded(hDC, plotRect.left, plotRect.top, Width(plotRect), Height(plotRect),
+				hdc, 0, 0, bm.bmWidth, bm.bmHeight, SRCCOPY)) StretchBlt(hDC, plotRect.left, plotRect.top, Width(plotRect), Height(plotRect),
+				hdc, 0, 0, bm.bmWidth, bm.bmHeight, SRCCOPY) /* [DX-P6C-blt] */;
+			SelectObject(hdc, hOldBm);
+			DeleteDC(hdc);
+		}
+
+		if(myPlot->GetDefScreenImage()==NULL)FillRct(hDC, plotRect, myPlot->GetBkgndColor());
+		if(myPlot->GetDefScreenImage()==NULL || myPlot->IsDefImageWithText())
+		{
+			tstring title = myPlot->GetDefaultMain();
+			tstring	subti = myPlot->GetDefaultSub();
+			
+			LOGFONT	lfTF = myPlot->GetTitleFont();
+			LOGFONT lfSF = myPlot->GetSubTitleFont();
+			lfSF.lfHeight = lfTF.lfHeight;
+			COLORREF crTF = myPlot->GetTitleColor();
+			COLORREF crSF = myPlot->GetSubTitleColor();//RGB(125, 225, 25);
+			
+			
+			LOGFONT lfReal = lfTF;
+			LOGFONT lfRealS = lfSF;
+			lfReal.lfHeight*=3;
+			lfRealS.lfItalic = 1;
+			RECT rt1, rt2;
+			rt1 = plotRect;
+			rt1.top	= (long)(rt1.top*0.8 + rt1.bottom*0.2);
+			
+			double gapr = 0.4;
+			
+			SIZE sizeM;
+			MyGetTextExtentPoint(hDC, &lfReal, title, DT_LEFT, &sizeM);
+			while(rt1.top+sizeM.cy*(1.0+gapr) > plotRect.bottom*0.7+plotRect.top*0.3)
+			{
+				if(lfReal.lfHeight<=10)
+				{
+					if(gapr>0.2)
+					{
+						gapr-=0.1;
+						continue;
+					}
+					break;
+				}
+				lfReal.lfHeight--;
+				MyGetTextExtentPoint(hDC, &lfReal, title, DT_LEFT, &sizeM);
+			}
+			DrawTextInRect(hDC, rt1, title, &lfReal, TRANSPARENT, crTF, DT_CENTER | DT_BOTTOM, &lfReal);
+			
+			MyGetTextExtentPoint(hDC, &lfReal, title, DT_LEFT, &sizeM);
+			rt2 = plotRect;
+			rt2.top = rt1.top+sizeM.cy*(1.0+gapr);
+			DrawTextInRect(hDC, rt2, subti, &lfRealS, TRANSPARENT, crSF);
+		}
 		
-		rt2 = plotRect;
-		rt2.top = rt1.top+sizeM.cy*1.4;
-		DrawTextInRect(hDC, rt2, subti, &lfSF, TRANSPARENT, crSF);
+
+/*		else
+		{
+			FillRct(hDC, plotRect, myPlot->GetBkgndColor());
+
+			tstring title = myPlot->GetDefaultMain();
+			tstring	subti = myPlot->GetDefaultSub();
+			
+			LOGFONT	lfTF = myPlot->GetTitleFont();
+			LOGFONT lfSF = myPlot->GetTitleFont();
+			COLORREF crTF = myPlot->GetTitleColor();
+			COLORREF crSF = RGB(25, 225, 125);
+			
+			
+			LOGFONT lfReal = lfTF;
+			LOGFONT lfRealS = lfSF;
+			lfReal.lfHeight*=3;
+			lfRealS.lfItalic = 1;
+			RECT rt1, rt2;
+			rt1 = plotRect;
+			rt1.top	= (long)(rt1.top*0.8 + rt1.bottom*0.2);
+
+			double gapr = 0.4;
+			
+			SIZE sizeM;
+			MyGetTextExtentPoint(hDC, &lfReal, title, DT_LEFT, &sizeM);
+			while(rt1.top+sizeM.cy*(1.0+gapr) > plotRect.bottom*0.7+plotRect.top*0.3)
+			{
+				if(lfReal.lfHeight<=10)
+				{
+					if(gapr>0.2)
+					{
+						gapr-=0.1;
+						continue;
+					}
+					break;
+				}
+				lfReal.lfHeight--;
+				MyGetTextExtentPoint(hDC, &lfReal, title, DT_LEFT, &sizeM);
+			}
+			DrawTextInRect(hDC, rt1, title, &lfReal, TRANSPARENT, crTF, DT_CENTER | DT_BOTTOM, &lfReal);
+
+			MyGetTextExtentPoint(hDC, &lfReal, title, DT_LEFT, &sizeM);
+			rt2 = plotRect;
+			rt2.top = rt1.top+sizeM.cy*(1.0+gapr);
+			DrawTextInRect(hDC, rt2, subti, &lfRealS, TRANSPARENT, crSF);
+		}*/
 	}
+
 }
-
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
@@ -85,18 +167,85 @@ CXYPlotBasicImpl::CXYPlotBasicImpl()
 	InitGrid(CGlobal::MyGetModuleHandle());
 
 	m_fcnDefScreen = MyDefScreen;
+
+	m_pAS = 0;
+
+#ifdef _DEBUG
+	_TRACE(_T("The CXYPlotBasicImpl object is initilized.\n"));
+#endif
 }
 
 CXYPlotBasicImpl::~CXYPlotBasicImpl()
 {
+	if(m_pAS)
+	{
+		delete m_pAS;
+		m_pAS = 0;
+	}
 	
+#ifdef _DEBUG
+	_TRACE(_T("The CXYPlotBasicImpl object is finalized.\n"));
+#endif
+}
+
+void	CXYPlotBasicImpl::CopySettings(const CXYPlotBasicImpl *src)
+{
+	CXYPlot::CopySettings(src);
+	CPlotImpl::CopySettings(src);
+	CDataSetImpl<CXYPlotBasicImpl>::CopySettings(src);
+	CDragStatus<CXYPlotBasicImpl>::CopySettings(src);
+}
+
+void	CXYPlotBasicImpl::CopyAll(const CXYPlotBasicImpl *src)
+{
+	CXYPlot::CopyAll(src);
+	CPlotImpl::CopyAll(src);
+	CDataSetImpl<CXYPlotBasicImpl>::CopyAll(src);
+	CDragStatus<CXYPlotBasicImpl>::CopyAll(src);
+}
+
+void	CXYPlotBasicImpl::Serialize(CMyArchive &ar)
+{
+	DECLARE_SERIAL_HEADER(ForXYPlotBasicImpl);
+
+	CXYPlot::Serialize(ar);
+	CPlotImpl::Serialize(ar);
+	CDataSetImpl<CXYPlotBasicImpl>::Serialize(ar);
+}
+
+void	CXYPlotBasicImpl::GetRangeZoomFactor(double &xFact, double &yFact)
+{
+	if(!m_pAS)
+	{
+		xFact = yFact = 1.0;
+		return;
+	}
+	double xRange[2], yRange[2];
+	GetXRange(xRange);
+	GetYRange(yRange);
+	if(m_pAS->fxHigh-m_pAS->fxLow==0.0)
+	{
+		xFact = 1.0;
+	}
+	else
+	{
+		xFact = MyRange(xRange)/(m_pAS->fxHigh-m_pAS->fxLow);
+	}
+	if(m_pAS->fyHigh-m_pAS->fyLow==0.0)
+	{
+		yFact = 1.0;
+	}
+	else
+	{
+		yFact = MyRange(yRange)/(m_pAS->fyHigh-m_pAS->fyLow);
+	}
 }
 
 int		CXYPlotBasicImpl::GetDataIDByPoint( HDC hDC, POINT point )
 {
 	if( RegionIdentify(hDC,point) != kXYRegionData )return -1;
 		
-	return GetNeareastPlotData(hDC,point);
+	return GetNearestPlotData(hDC,point);
 }
 
 int		CXYPlotBasicImpl::LightByPoint( HDC hDC, POINT point )
@@ -132,19 +281,19 @@ int		CXYPlotBasicImpl::SelectByPoint( HDC hDC, POINT point )
 	}
 }
 
-int		CXYPlotBasicImpl::GetNeareastPlotData( HDC hDC, POINT point )
+int		CXYPlotBasicImpl::GetNearestPlotData( HDC hDC, POINT point )
 {
 	if(m_vpPlotData.size()<=0)return -1;
 
 	CPlotDataImpl<DataPoint2D>			*dataSet;
 
 	int					i, j, lo, up;
-	double				data[2],range[2];
+	double				mydata[2], data[2], range[2];
 	
 	int					nIdx;
 	double				dlM,dl0;
 	
-	LPToData( &point, data );
+	LPToData( &point, mydata );
 
 	GetYRange(range);
 	dlM=(range[1]-range[0])/m_fHitPrecision;
@@ -153,19 +302,32 @@ int		CXYPlotBasicImpl::GetNeareastPlotData( HDC hDC, POINT point )
 	double xm,x1;
 
 	nIdx=-1;
-	for(i=0;i<GetPlotDataCount();i++)
+	for(i=0;i<GetPlotDataCount();++i)
 	{
-		dataSet = GetPlotData( GetDataID( i ) );
+		//dataSet = GetPlotData( GetDataID( i ) );
+		dataSet = GetAbsPlotData( i );
 
 		if( dataSet->GetDataCount()<=1 ) continue;
 
-		switch(m_vpPlotData[i]->nSLMode)
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+		memcpy_s(data, 2*sizeof(double), mydata, 2*sizeof(double));
+#else
+		memcpy(data, mydata, 2*sizeof(double));
+#endif
+		for(int k=0; k<=1; ++k)
+		{
+			//if(GetPlotData(i)->GetEnableBaseline()[k])data[k]-=GetPlotData(i)->GetBaseline()[k];
+			if(dataSet->GetEnableBaseline()[k])data[k]-=dataSet->GetBaseline()[k];
+		}
+
+		switch(m_vpPlotData[i]->m_nSLMode)
 		{
 		case kSLByFillArea:
 			POINT *myPoints;
 			int nPts4Fill;
-			myPoints = m_vpPlotData[i]->pPointsGdi;
-			nPts4Fill = m_vpPlotData[i]->nPts4Fill;
+			//myPoints = m_vpPlotData[i]->pPointsGdi;
+			myPoints = m_vpPlotData[i]->m_lnSeg.m_pPoints;
+			nPts4Fill = m_vpPlotData[i]->m_lnSeg.m_nPts4Fill;
 
 			if(!myPoints)break;
 			
@@ -215,7 +377,7 @@ int		CXYPlotBasicImpl::GetNeareastPlotData( HDC hDC, POINT point )
 			}
 			else
 			{
-				for(j=1;j<dataSet->GetDataCount();j++)
+				for(j=1;j<dataSet->GetDataCount();++j)
 				{
 					if(IsXLogarithm())
 					{
@@ -268,6 +430,11 @@ int		CXYPlotBasicImpl::GetNeareastDataPoint( int dataID, HDC hDC, POINT point, d
 	double xm, x1;
 
 	LPToData( &point, data );
+	//transform for baseline
+	for(int i=0; i<=1; ++i)
+	{
+		if(GetPlotData(dataID)->GetEnableBaseline()[i])data[i]-=GetPlotData(dataID)->GetBaseline()[i];
+	}
 	if(data[0]<xMin || data[0]>xMax)return -1;
 
 	int lo = -1, up = -1;
@@ -276,7 +443,7 @@ int		CXYPlotBasicImpl::GetNeareastDataPoint( int dataID, HDC hDC, POINT point, d
 	double y1, dist = 1.0e90;
 	double xlo, xup, ylo, yup;
 
-	for(int i=1; i<pDataSet->GetDataCount(); i++)
+	for(int i=1; i<pDataSet->GetDataCount(); ++i)
 	{
 		if(IsXLogarithm())
 		{
@@ -346,16 +513,21 @@ int		CXYPlotBasicImpl::GetNeareastDP(int dataID, HDC hDC, POINT point)
 	double dlMy=(range[1]-range[0])/m_fHitPrecision;
 
 	int i;
-	double x1, y1;
 	double data[2];
 	LPToData(&point, data);
-	for(i=0; i<GetAbsPlotData(index)->GetDataCount(); i++)
+	//transform for baseline
+	for(i=0; i<=1; ++i)
 	{
-		x1 = GetAbsData(index)[i].def.x;
-		y1 = GetAbsData(index)[i].def.y;
-		if(fabs(x1-data[0])<dlMx && fabs(y1-data[1])<dlMy)
-			return i;
+		if(GetPlotData(dataID)->GetEnableBaseline()[i])data[i]-=GetPlotData(dataID)->GetBaseline()[i];
 	}
+	for(i=0; i<GetAbsPlotData(index)->GetDataCount(); ++i)
+	{
+		if(fabs(GetAbsData(index)[i].def.x-data[0])<dlMx && fabs(GetAbsData(index)[i].def.y-data[1])<dlMy)
+		{
+			return i;
+		}
+	}
+
 	return -1;
 }
 
@@ -367,9 +539,10 @@ void	CXYPlotBasicImpl::ApproachNearestIdx(int curIdx,int &nIdx,double *data,int 
 void	CXYPlotBasicImpl::ApproachNearestIdxByY(int curIdx,int &nIdx,double *data,int lo,int up,double dlM,double &dl0)
 {
 	double dlt;
-	double x0=data[0],y0;
+	double x0,y0;
 	double xlo,xup,ylo,yup;
 
+	x0 = data[0];
 	if(IsXLogarithm())
 	{
 		xlo = log10(GetAbsData( curIdx )[lo].val[0]);
@@ -429,30 +602,30 @@ void	CXYPlotBasicImpl::ApproachNearestIdxByY(int curIdx,int &nIdx,double *data,i
 		{
 		case kXYPlotStepHV:
 			dlt = fabs(xup - data[0]);
-			if(dlt<dlM && (data[1]-ylo)*(yup-data[1]>=0))
+			if(dlt<dlM && (yup-data[1])*(data[1]-ylo)>=0.0)
 				goto HitTheCurve;
 			break;
 		case kXYPlotStepVH:
 			dlt = fabs(xlo - data[0]);
-			if(dlt<dlM && (data[1]-ylo)*(yup-data[1]>=0))
+			if(dlt<dlM && (yup-data[1])*(data[1]-ylo)>=0.0)
 				goto HitTheCurve;
 			break;
 		case kXYPlotStepHVH:
 			dlt = fabs( (xlo + xup)/2 - data[0]);
-			if(dlt<dlM && (data[1]-ylo)*(yup-data[1]>=0))
+			if(dlt<dlM && (yup-data[1])*(data[1]-ylo)>=0.0)
 				goto HitTheCurve;
 			break;
 		case kXYPlotStepVHV:
 			if( data[0] < (xlo+xup)/2 )
 			{
-				dlt = fabs(xlo - data[0]);
-				if(dlt<dlM && (data[1]-ylo)*((ylo+yup)/2-data[1]>=0))
+			dlt = fabs(xlo - data[0]);
+			if(dlt<dlM && ((ylo+yup)/2-data[1])*(data[1]-ylo)>=0.0)   // [FIX L1] 修正括号：整体 >=0
 				goto HitTheCurve;
 			}
 			else
 			{
-				dlt = fabs(xup - data[0]);
-				if(dlt<dlM && (data[1]-(ylo+yup)/2 )*(yup-data[1]>=0))
+			dlt = fabs(xup - data[0]);
+			if(dlt<dlM && (data[1]-(ylo+yup)/2)*(yup-data[1])>=0.0)   // [FIX L1] 修正括号：整体 >=0
 				goto HitTheCurve;
 			}
 			break;
@@ -503,79 +676,140 @@ bool		CXYPlotBasicImpl::CheckLogSafety()
 bool		CXYPlotBasicImpl::CheckLogSafety(bool bX)
 {
 	int i;
-	for(i=0; i<GetPlotDataCount(); i++)
+	for(i=0; i<GetPlotDataCount(); ++i)
 	{
 		if( (bX?GetAbsPlotData(i)->GetXDataRange()[0]:GetAbsPlotData(i)->GetYDataRange()[0]) <=0.0 )return false;
+		// [FIX CM8] Value-range calculation uses m_vpPlotData (post
+		// baseline), so check the SAME object; otherwise IsDefDraw()
+		// could accept data whose plotted range is non-finite.
+		if( (bX?m_vpPlotData[i]->GetXDataRange()[0]:m_vpPlotData[i]->GetYDataRange()[0]) <=0.0 )return false;
 	}
 	return true;
 }
 
-void	CXYPlotBasicImpl::FinalDraw(HDC hDC, RECT destRect)
+void	CXYPlotBasicImpl::FinalDraw( HDC hDC, const RECT &destRect )
 {
-	//if there is no data, doing nothing
-	if(IsEmpty())
+	if(!hDC)
 	{
-		(*m_fcnDefScreen)(this, hDC, destRect, m_pParaDefScreen);
+		CGlobal::SetLastError(_TEXT("Drawing HDC is null."));
 		return;
 	}
 
-	if(IsXLogarithm() || IsYLogarithm())
-	{
-		if(!CheckLogSafety())
-		{
-			EraseRect(hDC, destRect, GetBkgndColor());
-			return;
-		}
-	}
 	
-	double xRange[2], yRange[2];
-	GetPlotRange(xRange, yRange);
+	//if there is no data, doing nothing
+	if(IsDefDraw())
+	{
+		DrawDefScreen(hDC, destRect);
+		CGlobal::SetLastError(_TEXT("There is nothing for drawing."));
+		return;
+	}
+
+	CGlobal::MyLock();
+	
+	Declare_MemDC(hDC, hdc);
+
+	//double xRange[2], yRange[2];
+	//GetPlotRange(xRange, yRange);
+	bool bPop = IsRangeUpdateNeeded();
+	double ppfRange[2][2];
+	GetPlotRange(ppfRange[0], ppfRange[1]);
+	if(bPop)RefreshDbData();
 
 	SetPlotColors();
 	SetPlotLineStyles();
 	SetPlotLineSizes();
 
-	HDC hdc;
-	CMyMemDC memdc;
-	if(!m_bDoubleBuffer)
+	int saveDC = SaveDC(hDC);
+	HRGN hRgn = CreateRectRgn( destRect.left, destRect.top, destRect.right, destRect.bottom );
+	//HRGN hRgn=CreateRectRgn( 4, 4, destRect.right-destRect.left/2, destRect.bottom-destRect.top/2 );
+	SelectClipRgn(hDC, hRgn);
+
+
+	double *myRng[2];
+	myRng[0] = ppfRange[0];
+	myRng[1] = ppfRange[1];
+	if(m_bDrawBasicFirst)
 	{
-		hdc = hDC;
+		if(!RectEqual(destRect, GetLastClientRect()))
+		{
+			ForceAllDataUpdate(true);
+			SetRemainDrawed(false);
+		}
+
+		if(!m_bOptimizeDataDraw)
+		{
+			CPlotImpl::FinalDraw(hdc, destRect);
+			// the following option is only used in some simple environment, otherwise the image is ugly
+			if(m_bOptimalUpdateDataRegionOnly)
+			{
+				RECT plotRect = GetLastPlotRect();
+				DrawBkgndInRectRgn(hdc, plotRect);
+				DrawFrame(hdc);
+			}
+			DrawDataSet(hdc, (const double **)myRng);
+		}
+		else
+		{
+			static HBITMAP hBm=0;
+
+			if(!IsRemainDrawed() || IsRemainNeedDraw() || IsForceUpdateXAxesOnce() || IsForceUpdateYAxesOnce() || !hBm)
+			{
+				CPlotImpl::FinalDraw(hdc, destRect);
+				if(m_bOptimalUpdateDataRegionOnly)
+				{
+					RECT plotRect = GetLastPlotRect();
+					DrawBkgndInRectRgn(hdc, plotRect);
+					DrawFrame(hdc);
+				}
+				SetCaredDataDrawing(false);
+				DrawDataSet(hdc, (const double **)myRng);
+				if(hBm) DeleteObject(hBm);   // [FIX G3] 释放上一次的位图，避免 static 缓存无上限增长（跨实例共享问题见 T1）
+				hBm = HBitmapFromDC(hdc);
+				SetRemainDrawed(true);
+				ForceAllDataUpdate(false);
+				goto optdraw;
+			}
+			if(hBm)
+			{
+				HBitmapToDC(hBm, hdc);
+			}
+optdraw:
+			SetCaredDataDrawing(true);
+			DrawDataSet(hdc, (const double **)myRng);
+		}
 	}
 	else
 	{
-		memdc->CreateMemDC(hDC, NULL, &destRect);
-		hdc = memdc;
+		SetLastRects(hDC, destRect);
+		DrawBkgnd(hdc);
+		DrawDataSet(hdc, (const double **)myRng);
+		bool bReserve = IsEraseReservePlotRect();
+		SetEraseReservePlotRect(true);
+		CPlotImpl::FinalDraw(hdc, destRect);
+		SetEraseReservePlotRect(bReserve);
 	}
-
-//	EnterCriticalSection(&m_csPlot);
-	int saveDC = SaveDC(hDC);
-	HRGN hRgn=CreateRectRgn( destRect.left, destRect.top, destRect.right, destRect.bottom );
-	//HRGN hRgn=CreateRectRgn( 4, 4, destRect.right-destRect.left/2, destRect.bottom-destRect.top/2 );
-	//SelectObject(hDC,hRgn);
-
-	CPlotImpl::FinalDraw(hdc, destRect);
-	DrawDataSet(hdc, xRange, yRange);
 	
+	SelectClipRgn(hDC, NULL);
 	RestoreDC(hDC, saveDC );
 	DeleteObject(hRgn);
-//	LeaveCriticalSection(&m_csPlot);
+
+	CGlobal::MyUnlock();
 }
 
-void	CXYPlotBasicImpl::DrawDefScreen(HDC hDC, RECT destRect)
+bool	CXYPlotBasicImpl::IsDefDraw()
 {
-	COLORREF bgcr;
-	bgcr=CCanvas::m_crBkgndColor;
-	
-	EraseRect(hDC, destRect, bgcr);
-	if(m_bDrawBasicAnyway)
+	if(IsEmpty() || GetMaxPlotDataLength()<=0)
 	{
-		CPlotImpl::FinalDraw(hDC, destRect);
-		if(m_fcnDefScreen)m_fcnDefScreen(this, hDC, GetPlotRect(hDC, destRect), m_pParaDefScreen);
+		return true;
 	}
-	else
+	if(IsXLogarithm() || IsYLogarithm())
 	{
-		if(m_fcnDefScreen)m_fcnDefScreen(this, hDC, destRect, m_pParaDefScreen);
+		if(!CheckLogSafety())
+		{
+			return true;
+		}
 	}
+	return false;
 }
 
 void	CXYPlotBasicImpl::GetDataRange1D( int whichDim, double *range )
@@ -583,7 +817,7 @@ void	CXYPlotBasicImpl::GetDataRange1D( int whichDim, double *range )
 	int i;
 	range[0] = fMaxVal;
 	range[1] = -fMaxVal;
-	for(i = 0; i<GetPlotDataCount(); i++)
+	for(i = 0; i<GetPlotDataCount(); ++i)
 	{
 		m_vpPlotData[i]->GetDataRange();
 	}
@@ -591,46 +825,55 @@ void	CXYPlotBasicImpl::GetDataRange1D( int whichDim, double *range )
 	bool bX = (whichDim==0)?true:false;
 
 	int count = 0;
-	for( i = 0; i < GetPlotDataCount(); i++ )
+	for( i = 0; i < GetPlotDataCount(); ++i )
 	{
 		if(m_vpPlotData[i]->GetData().size()<=0)continue;
 		count++;
 		
 		if(bX?IsXLogarithm():IsYLogarithm())
 		{
-			range[0] = min( range[0], log10(bX?m_vpPlotData[i]->GetXDataRange()[0]:m_vpPlotData[i]->GetYDataRange()[0]) );
-			range[1] = max( range[1], log10(bX?m_vpPlotData[i]->GetXDataRange()[1]:m_vpPlotData[i]->GetYDataRange()[1]) );
+			double lo = bX?m_vpPlotData[i]->GetXDataRange()[0]:m_vpPlotData[i]->GetYDataRange()[0];
+			double hi = bX?m_vpPlotData[i]->GetXDataRange()[1]:m_vpPlotData[i]->GetYDataRange()[1];
+			// [FIX CM8] Skip non-positive / non-finite data instead of
+			// injecting -INF or NaN. IsDefDraw() is not the only caller:
+			// export, data tips and LPToData bypass its safety check.
+			if(!(lo > 0.0) || !(hi > 0.0) || fabs(lo) > 1.0e300 || fabs(hi) > 1.0e300)continue;
+			range[0] = min( range[0], log10(lo) );
+			range[1] = max( range[1], log10(hi) );
 		}
 		else
 		{
 			range[0] = min( range[0], bX?m_vpPlotData[i]->GetXDataRange()[0]:m_vpPlotData[i]->GetYDataRange()[0] );
 			range[1] = max( range[1], bX?m_vpPlotData[i]->GetXDataRange()[1]:m_vpPlotData[i]->GetYDataRange()[1] );
 		}
-		if(range[0]==range[1])
+		if( FloatEqual(range[0], range[1]) )
 		{
-			if(range[0]==0.0)
+			if( FloatEqual(range[0], 0.0) )
 			{
 				range[0]-=0.5;
 				range[1]+=0.5;
 			}
 			else
 			{
-				range[0]-=pow(10,floor(log10(fabs(range[0]))));;
-				range[1]+=pow(10,floor(log10(fabs(range[0]))));;
+				double dMag = (bX?IsXLogarithm():IsYLogarithm())?0.5:pow(10.0, floor(log10(fabs(range[0])))); // [FIX CM3] fixed 0.5 decade in log space   // [FIX L2] 用同一量纲对称扩展上下界
+				range[0]-=dMag;
+				range[1]+=dMag;
 			}
 		}
 	}
-	if(count <= 0)
+	// [FIX CM8] all-invalid log data leaves the range inverted; fall back too.
+	if(count <= 0 || range[0] > range[1])
 	{
 		range[0] = 0;
 		range[1] = 10;
 	}
+
 }
 
 void	CXYPlotBasicImpl::GetPlotRange1D( int whichDim, double *range )
 {
 	if(whichDim==0)GetXRange(range);
-	else GetYRange(range);
+	else if(whichDim==1)GetYRange(range);
 }
 
 int		CXYPlotBasicImpl::RegionIdentifyEx(HDC hDC, POINT point, bool &legendRegion, int &centerAxisRegion)
@@ -643,10 +886,11 @@ int		CXYPlotBasicImpl::RegionIdentifyEx(HDC hDC, POINT point, bool &legendRegion
 	{
 		RECT theRect;
 		CAxis *axis;
-		for(int i=0; i<GetAxesCount(); i++)
+		centerAxisRegion = -1;
+		for(int i=0; i<GetAxesCount(); ++i)
 		{
 			axis=GetAxis(i);
-			theRect=((CAxisImpl*)axis)->GetPlotRect(hDC);//, GetLastClientRect(), GetLastPlotRect( ));
+			theRect=((CAxisImpl*)axis)->GetPlotRectCache(hDC, GetLastClientRect(), GetLastPlotRect( ));
 			//if( (theRect.right-point.x)*(point.x-theRect.left)>=0 && (theRect.top-point.y)*(point.y-theRect.bottom)>=0 )
 			if( PtInRect(&theRect,point) )
 			{
@@ -655,10 +899,6 @@ int		CXYPlotBasicImpl::RegionIdentifyEx(HDC hDC, POINT point, bool &legendRegion
 				else if(axis->GetLocation()==kLocationCenterVL)centerAxisRegion = kLocationCenterVL;
 				else if(axis->GetLocation()==kLocationCenterVR)centerAxisRegion = kLocationCenterVR;
 				else centerAxisRegion = -1;
-			}
-			else
-			{
-				centerAxisRegion = -1;
 			}
 		}
 	}
@@ -676,7 +916,7 @@ void	CXYPlotBasicImpl::UniteToColor( COLORREF color )
 	SetTitleColor(color);
 	SetBorderColor(color);
 	
-	for(i=0; i<GetAxesCount(); i++)
+	for(i=0; i<GetAxesCount(); ++i)
 	{
 		GetAxis(i)->SetAxisColor(color);
 	}
@@ -684,7 +924,7 @@ void	CXYPlotBasicImpl::UniteToColor( COLORREF color )
 	if(!m_bExcludeDataWhenUniteColor)
 	{
 		SetAutoDataColorGeneral(false);
-		for(i=0; i<GetPlotDataCount(); i++)
+		for(i=0; i<GetPlotDataCount(); ++i)
 		{
 			SetAutoColor(GetDataID(i), false);
 			SetDataColor(GetDataID(i), color);
@@ -693,31 +933,11 @@ void	CXYPlotBasicImpl::UniteToColor( COLORREF color )
 	
 	SetFootnoteColor(color);
 	SetHeadernoteColor(color);
-	for(i=0; i<GetCommentsCount(); i++)
+	for(i=0; i<GetCommentsCount(); ++i)
 	{
 		GetAbsComment(i)->SetBorderColor(color);
 		GetAbsComment(i)->SetCommentColor(color);
 	}
-}
-/*
-tstring		CXYPlotBasicImpl::GetAbsDataTitle( int which )
-{
-	CPlotData<DataPoint2D>		*plotData = GetAbsPlotData( which );
-	
-	if(!plotData)
-		return _TEXT("");
-	else
-		return plotData->GetTitle();
-}*/
-
-tstring		CXYPlotBasicImpl::GetAbsDataAppendix( int which )
-{
-	CPlotData<DataPoint2D>		*plotData = GetAbsPlotData( which );
-	
-	if(!plotData)
-		return _TEXT("");
-	else
-		return plotData->GetAppendix();
 }
 
 

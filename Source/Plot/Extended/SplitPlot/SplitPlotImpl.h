@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -27,6 +27,10 @@
 #include "SplitHandler.h"
 #include "SplitReactStatus.h"
 
+namespace NsCChart{
+	extern void	MyDefScreen( void *plot, HDC hDC, const RECT &plotRect, void *pPara );
+}
+
 Declare_Namespace_CChart
 
 // This templated class
@@ -38,32 +42,35 @@ public:
 	CSplitPlotImpl();
 	virtual ~CSplitPlotImpl();
 
-	virtual	void		FinalDraw( HDC hDC, RECT destRect );
+	DECLARE_SETTING_FUNCS_FULL(CSplitPlotImpl<PlotImplT>)
+	DECLARE_MYSERIAL(CSplitPlotImpl<PlotImplT>);
+	DECLARE_CHILD_CREATING_NOREACT(CSplitPlotImpl<PlotImplT>)
 
-	virtual TCHAR*		GetTypeName(){return _TEXT("SplitPlot");}
+	virtual	void	FinalDraw( HDC hDC, const RECT &destRect );
+
+	bool			DrawSplitBasic(HDC hDC, RECT destRect, RECT plotRect);
+
+	virtual TCHAR*	GetTypeName(){return _TEXT("SplitPlot");}
 
 public:
-	//int		GetPlotIndex( POINT point );
-
-	RECT	GetSubPlotRect(RECT clientRect,int nIndex);
-
 	// CPlotImpl is a pure virtual class, so the following functions should be defined
-	CAxisImpl	*NewAxis(){ return 0; }
-	bool	IsEmpty(){ return CSplitPlot<PlotImplT>::GetPlotDataCount()<=0; }
-	void	GetDataRange1D( int whichDim, double *range ){}
-	bool	IsNoDataPlot(){return false;}
+	CAxisImpl		*NewAxis(){ return 0; }
+	bool			IsEmpty(){ for(int i=0; i<this->GetSubPlotCount(); ++i)if(!this->GetSubPlot(i)->IsEmpty())return false; return true; }
+	void			GetDataRange1D( int whichDim, double *range ){}
+	bool			IsDatalessPlot(){return false;}
 
 	//add the following function since m_rctLastClientRect have inherited twice
-	RECT			GetLastClientRect(){return CPlotImpl::GetLastClientRect();}
-	void			SetLastClientRect(RECT rect){CPlotImpl::SetLastClientRect(rect);}
-	RECT			GetLastPlotRect(){return CPlotImpl::GetLastPlotRect();}
-	void			SetLastPlotRect(RECT rect){CPlotImpl::SetLastPlotRect(rect);}
+	RECT			&GetLastClientRect(){return CPlotImpl::GetLastClientRect();}
+	void			SetLastClientRect(const RECT &rect){CPlotImpl::SetLastClientRect(rect);}
+	RECT			&GetLastPlotRect(){return CPlotImpl::GetLastPlotRect();}
+	void			SetLastPlotRect(const RECT &rect){CPlotImpl::SetLastPlotRect(rect);}
 public:
 	int				AddCurve( double *pX, double *pY, int nLen, int nIndex );
 	int				AddCurve( tstring *pStrTime, double *pY, int nLen, int nIndex );
 
 public:
-	bool	IsLegendShow(){return false;}//dummy function
+	bool			IsLegendShow(){return false;}//dummy function
+	void			SetSplitFramePlot(){for(int i=0; i<this->GetSubPlotCount(); ++i)if(this->GetSubPlot(i))this->GetSubPlot(i)->SetFramePlot(this);}
 
 };
 
@@ -76,16 +83,17 @@ class CSplitPlotImplI : public CSplitPlotImpl<PlotImplT>,
 public:
 	CSplitPlotImplI();
 	virtual	~CSplitPlotImplI();
+
+	DECLARE_SETTING_FUNCS_FULL(CSplitPlotImplI<PlotImplT>);
+	DECLARE_MYSERIAL(CSplitPlotImplI<PlotImplT>);
+	DECLARE_CHILD_CREATING(CSplitPlotImplI<PlotImplT>);
+
 	virtual	tstring	GetDescriptionByMousePos(HDC hDC, POINT point);
 
 	bool	IsOscilloScopeMode(){return false;}
   
 public:
-//	POINT	m_ptOrigin,m_ptCurr;
-//	int		m_nPositionOrigin;
 	int		m_nSpliterIndex;
-//	bool	m_bDragRowSpliter, m_bDragColSpliter;
-
 };
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -94,16 +102,15 @@ public:
 template <typename PlotImplT>
 CSplitPlotImpl<PlotImplT>::CSplitPlotImpl()
 {
-	m_bDragRowSpliter = false;
-	m_bDragColSpliter = false;
+	this->m_bDragRowSpliter = false;
+	this->m_bDragColSpliter = false;
 
-	m_nMarginLeft = 0;
-	m_nMarginRight = 0;
-	m_nMarginBottom = 0;
-	m_nMarginTop = 0;
-	m_nMinMargin = 2;
+	SetMargin(0, 0, 0, 0);
+	SetMinMargin(2);
 
-	DeleteAllAxes();
+	DeleteAxes();
+
+	this->m_fcnDefScreen = MyDefScreen;
 }
 
 template <typename PlotImplT>
@@ -111,221 +118,142 @@ CSplitPlotImpl<PlotImplT>::~CSplitPlotImpl()
 {
 }
 
+template <typename PlotImplT>
+void	CSplitPlotImpl<PlotImplT>::CopySettings(const CSplitPlotImpl *src)
+{
+	CSplitPlot<PlotImplT>::CopySettings(src);
+	CPlotImpl::CopySettings(src);
+}
+
+template <typename PlotImplT>
+void	CSplitPlotImpl<PlotImplT>::CopyAll(const CSplitPlotImpl *src)
+{
+	CSplitPlot<PlotImplT>::CopyAll(src);
+	CPlotImpl::CopyAll(src);
+}
+
+template <typename PlotImplT>
+void	CSplitPlotImpl<PlotImplT>::Serialize(CMyArchive &ar)
+{
+	CSplitPlot<PlotImplT>::Serialize(ar);
+	CPlotImpl::Serialize(ar);
+}
+
 template <class XYPlotImplT>
 int		CSplitPlotImpl<XYPlotImplT>::AddCurve( double *pX, double *pY, int nLen, int nIndex )
 {
-	if(nIndex<0 || nIndex>=GetPlotCount(m_nSplitMode, m_nRows, m_nCols))
+	if(nIndex<0 || nIndex>=this->GetPlotCount(this->m_nSplitMode, this->m_nRows, this->m_nCols))
 		return -1;
-	return m_vpPlots[nIndex]->AddCurve(pX, pY, nLen);
+	if(!this->m_vpPlots[nIndex])return -1; //[FIX S7] unset slot
+	return this->m_vpPlots[nIndex]->AddCurve(pX, pY, nLen);
 }
 
 template <class XYPlotImplT>
 int		CSplitPlotImpl<XYPlotImplT>::AddCurve( tstring *pStrTime, double *pY, int nLen, int nIndex )
 {
-	if(nIndex<0 || nIndex>=GetPlotCount(m_nSplitMode, m_nRows, m_nCols))
+	if(nIndex<0 || nIndex>=GetPlotCount(this->m_nSplitMode, this->m_nRows, this->m_nCols))
 		return -1;
-	m_vpPlots[nIndex]->SetXToTime();
-	return m_vpPlots[nIndex]->AddCurve(pStrTime, pY, nLen);
+	if(!this->m_vpPlots[nIndex])return -1; //[FIX S7] unset slot
+	this->m_vpPlots[nIndex]->SetXToTime();
+	return this->m_vpPlots[nIndex]->AddCurve(pStrTime, pY, nLen);
 }
 
 template <typename PlotImplT>
-void	CSplitPlotImpl<PlotImplT>::FinalDraw(HDC hDC, RECT destRect)
+void	CSplitPlotImpl<PlotImplT>::FinalDraw( HDC hDC, const RECT &destRect )
 {
-	if(m_bSingleMode && m_nTopIndex>=0 && m_nTopIndex<GetPlotCount())
+	if(!hDC)
 	{
-		bool db = GetSubPlot(m_nTopIndex)->IsDoubleBuffer();
-		GetSubPlot(m_nTopIndex)->SetDoubleBuffer(true);
-		GetSubPlot(m_nTopIndex)->FinalDraw(hDC, destRect);
-		GetSubPlot(m_nTopIndex)->SetDoubleBuffer(db);
-		
-		GetSubPlot(m_nTopIndex)->SetLastClientRect(destRect);
-		SetLastClientRect(destRect);
-
+		CGlobal::SetLastError(_TEXT("Drawing HDC is null."));
 		return;
 	}
-	
-	RECT plotRect = GetPlotRect(hDC, destRect);
-	
-	SetLastClientRect(destRect);
-	SetLastPlotRect(plotRect);
-	
-	InitSpliters(plotRect);
-	UseColOffsets();
-	UseRowOffsets();
-	
-	HDC hdc;
-	CMyMemDC memdc;
-	if(!m_bDoubleBuffer)
-	{
-		hdc = hDC;
-	}
-	else
-	{
-		memdc->CreateMemDC(hDC, NULL, &destRect);
-		hdc = memdc;
-	}
-	
-	EraseRect(hdc, destRect, m_crBkgndColor);
 
-	if(m_bTitleShow)
+	Declare_MemDC(hDC, hdc);
+
+	if(IsEmpty())
 	{
-		DrawTitle( hdc );
+		DrawDefScreen(hdc, destRect);
+		CGlobal::SetLastError(_TEXT("There is nothing for drawing."));
+		return;
 	}
 
-	for(int i=0; i<GetPlotCount(m_nSplitMode, m_nRows, m_nCols); i++)
+	RECT plotRect = GetPlotRectCache(hDC, destRect);
+	if(!DrawSplitBasic(hdc, destRect, plotRect))
 	{
-		if(m_vpPlots[i])
+		CGlobal::SetLastError(_TEXT("Draw split basic failed.")); //[FIX S2] was dead code after return
+		return;
+	}
+
+	for(int i=0; i<this->GetPlotCount(this->m_nSplitMode, this->m_nRows, this->m_nCols); i++)
+	{
+		if(this->m_vpPlots[i])
 		{
 			COLORREF bkCr;
-			if(m_vpPlots[i]->IsPlotSelected())
+			COLORREF crOwn = this->m_vpPlots[i]->GetBkgndColor(); //[FIX S1] remember own color before tinting
+			if(this->m_vpPlots[i]->IsPlotSelected())
 			{
 				bool bSet=false;
-				for(int j=0; j<GetPlotCount(m_nSplitMode, m_nRows, m_nCols); j++)
+				for(int j=0; j<this->GetPlotCount(this->m_nSplitMode, this->m_nRows, this->m_nCols); ++j)
 				{
-					if(!m_vpPlots[j]->IsPlotSelected())
+					if(!this->m_vpPlots[j]->IsPlotSelected())
 					{
-						bkCr = m_vpPlots[j]->GetBkgndColor();
+						bkCr = this->m_vpPlots[j]->GetBkgndColor();
 						bSet=true;
 						break;
 					}
 				}
-				if(!bSet)bkCr = m_vpPlots[i]->GetBkgndColor();
+				if(!bSet)bkCr = this->m_vpPlots[i]->GetBkgndColor();
 				
 				unsigned char r, g, b;
 				r = GetRValue(bkCr)>=10?GetRValue(bkCr)-10:GetRValue(bkCr)+10;
 				g = GetGValue(bkCr)>=10?GetGValue(bkCr)-10:GetGValue(bkCr)+10;
 				b = GetBValue(bkCr)>=10?GetBValue(bkCr)-10:GetBValue(bkCr)+10;
-				m_vpPlots[i]->SetBkgndColor(RGB(r, g, b));
+				this->m_vpPlots[i]->SetBkgndColor(RGB(r, g, b));
 			}
-			m_vpPlots[i]->FinalDraw(hdc, GetSubPlotRect(plotRect,i) );
-			if(m_vpPlots[i]->IsPlotSelected())
+			this->m_vpPlots[i]->FinalDraw(hdc, this->GetSubPlotRect(plotRect,i) );
+			if(this->m_vpPlots[i]->IsPlotSelected())
 			{
-				m_vpPlots[i]->SetBkgndColor(bkCr);
+				this->m_vpPlots[i]->SetBkgndColor(crOwn); //[FIX S1] restore own color (old code restored the sibling's color)
 			}
 		}
 	}
-
-//	SetMapMode(hDC, nOldMapmode);
 }
 
 template <typename PlotImplT>
-RECT	CSplitPlotImpl<PlotImplT>::GetSubPlotRect(RECT clientRect,int nIndex)
+bool	CSplitPlotImpl<PlotImplT>::DrawSplitBasic(HDC hDC, RECT destRect, RECT plotRect)
 {
-	int iRow,iCol;
-	RECT rect={0,0,0,0};
-
-	switch( m_nSplitMode )
+	if(GetPlotCount()<=0)
 	{
-	case kSplitNot:
-		rect = clientRect;
-		break;
-	case kSplitNM:
-		iRow = nIndex / m_nCols;
-		iCol = nIndex % m_nCols;
-
-		rect.top = m_vnRowSpliter[iRow];
-		rect.bottom = m_vnRowSpliter[iRow+1];
-		rect.left = m_vnColSpliter[iCol];
-		rect.right = m_vnColSpliter[iCol+1];
-
-		break;
-	case kSplit3L2R1:
-		switch(nIndex)
-		{
-		case 0:
-			{
-				RECT rt={m_vnColSpliter[0],m_vnRowSpliter[0],m_vnColSpliter[1],m_vnRowSpliter[1]};
-				rect = rt;
-			}
-			break;
-		case 1:
-			{
-				RECT rt={m_vnColSpliter[0],m_vnRowSpliter[1],m_vnColSpliter[1],m_vnRowSpliter[2]};
-				rect = rt;
-			}
-			break;
-		default:
-			{
-				RECT rt={m_vnColSpliter[1],m_vnRowSpliter[0],m_vnColSpliter[2],m_vnRowSpliter[2]};
-				rect = rt;
-			}
-			break;
-		}
-		break;
-	case kSplit3L1R2:
-		switch(nIndex)
-		{
-		case 0:
-			{
-				RECT rt={m_vnColSpliter[0],m_vnRowSpliter[0],m_vnColSpliter[1],m_vnRowSpliter[2]};
-				rect = rt;
-			}
-			break;
-		case 1:
-			{
-				RECT rt={m_vnColSpliter[1],m_vnRowSpliter[0],m_vnColSpliter[2],m_vnRowSpliter[1]};
-				rect = rt;
-			}
-			break;
-		default:
-			{
-				RECT rt={m_vnColSpliter[1],m_vnRowSpliter[1],m_vnColSpliter[2],m_vnRowSpliter[2]};
-				rect = rt;
-			}
-			break;
-		}
-		break;
-	case kSplit3T2B1:
-		switch(nIndex)
-		{
-		case 0:
-			{
-				RECT rt={m_vnColSpliter[0],m_vnRowSpliter[0],m_vnColSpliter[1],m_vnRowSpliter[1]};
-				rect = rt;
-			}
-			break;
-		case 1:
-			{
-				RECT rt={m_vnColSpliter[1],m_vnRowSpliter[0],m_vnColSpliter[2],m_vnRowSpliter[1]};
-				rect = rt;
-			}
-			break;
-		default:
-			{
-				RECT rt={m_vnColSpliter[0],m_vnRowSpliter[1],m_vnColSpliter[2],m_vnRowSpliter[2]};
-				rect = rt;
-			}
-			break;
-		}
-		break;
-	case kSplit3T1B2:
-		switch(nIndex)
-		{
-		case 0:
-			{
-				RECT rt={m_vnColSpliter[0],m_vnRowSpliter[0],m_vnColSpliter[2],m_vnRowSpliter[1]};
-				rect = rt;
-			}
-			break;
-		case 1:
-			{
-				RECT rt={m_vnColSpliter[0],m_vnRowSpliter[1],m_vnColSpliter[1],m_vnRowSpliter[2]};
-				rect = rt;
-			}
-			break;
-		default:
-			{
-				RECT rt={m_vnColSpliter[1],m_vnRowSpliter[1],m_vnColSpliter[2],m_vnRowSpliter[2]};
-				rect = rt;
-			}
-			break;
-		}
-		break;
-	default:
-		rect = clientRect;
-		break;
+		DrawDefScreen(hDC, destRect);
+		CGlobal::SetLastError(_TEXT("There is no sub-plots for drawing."));
+		return false;
 	}
-	return rect;
+	
+	// Single Mode implementation
+	if(this->m_bSingleMode && this->m_nTopIndex>=0 && this->m_nTopIndex<GetPlotCount())
+	{
+		this->GetSubPlot(this->m_nTopIndex)->FinalDraw(hDC, destRect);
+		
+		this->GetSubPlot(this->m_nTopIndex)->SetLastClientRect(destRect);
+		SetLastClientRect(destRect);
+		
+		return false;
+	}
+	
+	SetLastClientRect(destRect);
+	SetLastPlotRect(plotRect);
+	
+	this->InitSpliters(plotRect);
+	UseColOffsets();
+	UseRowOffsets();
+	
+	FillRct(hDC, destRect, this->m_crBkgndColor);
+	
+	if(this->m_bTitleShow)
+	{
+		DrawTitle( hDC );
+	}
+	
+	return true;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////
@@ -344,9 +272,33 @@ CSplitPlotImplI<PlotImplT>::~CSplitPlotImplI()
 }
 
 template <typename PlotImplT>
+void	CSplitPlotImplI<PlotImplT>::CopySettings(const CSplitPlotImplI<PlotImplT> *src)
+{
+	CSplitPlotImpl<PlotImplT>::CopySettings(src);
+	CSplitHandler<CSplitPlotImplI<PlotImplT> >::CopySettings(src);
+	CDragStatus<CSplitPlotImplI<PlotImplT> >::CopySettings(src);
+}
+
+template <typename PlotImplT>
+void	CSplitPlotImplI<PlotImplT>::CopyAll(const CSplitPlotImplI<PlotImplT> *src)
+{
+	CSplitPlotImpl<PlotImplT>::CopyAll(src);
+	CSplitHandler<CSplitPlotImplI<PlotImplT> >::CopyAll(src);
+	CDragStatus<CSplitPlotImplI<PlotImplT> >::CopyAll(src);
+}
+
+template <typename PlotImplT>
+void	CSplitPlotImplI<PlotImplT>::Serialize(CMyArchive &ar)
+{
+	CSplitPlotImpl<PlotImplT>::Serialize(ar);
+	//CSplitHandler<CSplitPlotImplI<PlotImplT> >::CopyAll(src);
+	CDragStatus<CSplitPlotImplI<PlotImplT> >::Serialize(ar);
+}
+
+template <typename PlotImplT>
 tstring	CSplitPlotImplI<PlotImplT>::GetDescriptionByMousePos(HDC hDC, POINT point)
 {
-	RECT titleRect = GetTitleRect(hDC);
+	RECT titleRect = this->GetTitleRect(hDC);
 	
 	if(PtInRect(&titleRect, point))
 	{
@@ -360,21 +312,21 @@ tstring	CSplitPlotImplI<PlotImplT>::GetDescriptionByMousePos(HDC hDC, POINT poin
 	}
 	else
 	{
-		int idx = GetPlotIndex( point );
+		int idx = this->GetPlotIndex( point );
 		if( idx < 0 )
 		{
 			return _TEXT("");
 		}
 		else
 		{
-			return GetSubPlot(idx)->GetDescriptionByMousePos(hDC, point);
+			return this->GetSubPlot(idx)->GetDescriptionByMousePos(hDC, point);
 		}
 	}
 	return _TEXT("");
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////
-//
+// dummy functions
 
 HMENU	CreateContextMenu(CSplitPlotImplI<CXYPlotImpl> *plot);
 bool DefPlotSettings( CSplitPlotImplI<CXYPlotImpl> *plot, HDC hDC );
@@ -391,6 +343,12 @@ HMENU	CreateContextMenu(CSplitPlotImplI<CShareXPlotImplI> *plot);
 bool DefPlotSettings( CSplitPlotImplI<CShareXPlotImplI> *plot, HDC hDC );
 bool DefAxisSettings( CSplitPlotImplI<CShareXPlotImplI> *plot, HDC hDC, int location );
 bool DefDataSettings( CSplitPlotImplI<CShareXPlotImplI> *plot, HDC hDC, int whichDataSet );
+
+class CKCandlePlotImplI;
+HMENU	CreateContextMenu(CSplitPlotImplI<CKCandlePlotImplI> *plot);
+bool DefPlotSettings( CSplitPlotImplI<CKCandlePlotImplI> *plot, HDC hDC );
+bool DefAxisSettings( CSplitPlotImplI<CKCandlePlotImplI> *plot, HDC hDC, int location );
+bool DefDataSettings( CSplitPlotImplI<CKCandlePlotImplI> *plot, HDC hDC, int whichDataSet );
 
 
 Declare_Namespace_End

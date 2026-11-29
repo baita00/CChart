@@ -1,5 +1,7 @@
 #include "mergecellb.h"
 
+namespace NsMyGrid{
+
 CMergeCell* CMergeCellB::GetMergeCell(int x, int y)
 {
 	for (int i = 0; i < m_aryMerge.GetSize(); ++ i)
@@ -197,4 +199,6 @@ void CMergeCellB::RemoveCol(int x, int cx)
 			}
 		}
 	}
+}
+
 }

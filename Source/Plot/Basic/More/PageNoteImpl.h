@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -30,8 +30,8 @@ public:
 	virtual	~CPageNoteImpl();
 
 protected:
-	RECT				AdjustPlotSizeForHeadernote( HDC hDC, RECT plotRect );
-	RECT				AdjustPlotSizeForFootnote( HDC hDC, RECT plotRect );
+	RECT				AdjustPlotSizeForHeadernote( HDC hDC, const RECT &plotRect );
+	RECT				AdjustPlotSizeForFootnote( HDC hDC, const RECT &plotRect );
 
 	RECT				GetHeadernoteRect( HDC hDC );
 	RECT				GetFootnoteRect( HDC hDC );
@@ -55,27 +55,31 @@ CPageNoteImpl<PlotImplT>::~CPageNoteImpl()
 }
 
 template<class PlotImplT>
-RECT	CPageNoteImpl<PlotImplT>::AdjustPlotSizeForHeadernote( HDC hDC, RECT plotRect )
+RECT	CPageNoteImpl<PlotImplT>::AdjustPlotSizeForHeadernote( HDC hDC, const RECT &plotRect )
 {
-	if( m_strHeadernote != _TEXT("") && m_bShowHeadernote )
+	RECT pltRect = plotRect;
+	if( this->m_strHeadernote != _TEXT("") && this->m_bHeadernoteShow )
 	{
 		SIZE		tmSize={0,0};
-		MyGetTextExtentPoint(hDC, &m_lfHeadernoteFont, m_strHeadernote, DT_LEFT, &tmSize);
-		plotRect.top += tmSize.cy;
+		MyGetTextExtentPoint(hDC, &this->m_lfHeadernoteFont, this->m_strHeadernote, DT_LEFT, &tmSize);
+		pltRect.top += tmSize.cy;
 	}
-	return plotRect;
+	
+	return pltRect;
 }
 
 template<class PlotImplT>
-RECT	CPageNoteImpl<PlotImplT>::AdjustPlotSizeForFootnote( HDC hDC, RECT plotRect )
+RECT	CPageNoteImpl<PlotImplT>::AdjustPlotSizeForFootnote( HDC hDC, const RECT &plotRect )
 {
-	if( m_strFootnote != _TEXT("") && m_bShowFootnote )
+	RECT pltRect = plotRect;
+	if( this->m_strFootnote != _TEXT("") && this->m_bFootnoteShow )
 	{
 		SIZE		tmSize={0,0};
-		MyGetTextExtentPoint(hDC, &m_lfFootnoteFont, m_strFootnote, DT_LEFT, &tmSize);
-		plotRect.bottom -= tmSize.cy;
+		MyGetTextExtentPoint(hDC, &this->m_lfFootnoteFont, this->m_strFootnote, DT_LEFT, &tmSize);
+		pltRect.bottom -= tmSize.cy;
 	}
-	return plotRect;
+	
+	return pltRect;
 }
 
 template<class PlotImplT>
@@ -86,9 +90,9 @@ RECT	CPageNoteImpl<PlotImplT>::GetHeadernoteRect( HDC hDC )
 
 	RECT	headerRect;
 	SIZE	tmSize={0,0};
-	if( m_strHeadernote != _TEXT("") && m_bShowHeadernote )
+	if( this->m_strHeadernote != _TEXT("") && this->m_bHeadernoteShow )
 	{
-		MyGetTextExtentPoint(hDC,&m_lfHeadernoteFont, m_strHeadernote, DT_LEFT, &tmSize);
+		MyGetTextExtentPoint(hDC,&this->m_lfHeadernoteFont, this->m_strHeadernote, DT_LEFT, &tmSize);
 	}
 	headerRect.left = clientRect.left + pT->GetMarginLeft();
 	headerRect.right = clientRect.right - pT->GetMarginRight();
@@ -106,9 +110,9 @@ RECT	CPageNoteImpl<PlotImplT>::GetFootnoteRect( HDC hDC )
 
 	RECT	footnoteRect;
 	SIZE	tmSize={0,0};
-	if( m_strFootnote != _TEXT("") && m_bShowFootnote )
+	if( this->m_strFootnote != _TEXT("") && this->m_bFootnoteShow )
 	{
-		MyGetTextExtentPoint(hDC, &m_lfFootnoteFont, m_strFootnote, DT_LEFT, &tmSize);
+		MyGetTextExtentPoint(hDC, &this->m_lfFootnoteFont, this->m_strFootnote, DT_LEFT, &tmSize);
 	}
 	footnoteRect.left = clientRect.left + pT->GetMarginLeft();
 	footnoteRect.right = clientRect.right - pT->GetMarginRight();
@@ -121,30 +125,32 @@ RECT	CPageNoteImpl<PlotImplT>::GetFootnoteRect( HDC hDC )
 template<class PlotImplT>
 void	CPageNoteImpl<PlotImplT>::DrawHeadernote( HDC hDC )
 {
-	if(m_bShowHeadernote)
+	if(this->m_bHeadernoteShow)
 	{
 		RECT headerRect = GetHeadernoteRect(hDC);
-		if(m_strHeadernote.length()>0)
-			DrawTextInRect(hDC, headerRect, m_strHeadernote, &m_lfHeadernoteFont, TRANSPARENT, m_crHeadernoteColor, m_nHeadernoteFormat);
+		if(this->m_strHeadernote.length()>0)
+			DrawTextInRect(hDC, headerRect, this->m_strHeadernote, &this->m_lfHeadernoteFont, TRANSPARENT, this->m_crHeadernoteColor, this->m_nHeadernoteFormat);
 	}
 }
 
 template<class PlotImplT>
 void	CPageNoteImpl<PlotImplT>::DrawFootnote( HDC hDC )
 {
-	if(m_bShowFootnote)
+	if(this->m_bFootnoteShow)
 	{
 		RECT footnoteRect = GetFootnoteRect(hDC);
-		if(m_strFootnote.length()>0)
-			DrawTextInRect(hDC, footnoteRect, m_strFootnote, &m_lfFootnoteFont, TRANSPARENT, m_crFootnoteColor, m_nFootnoteFormat);
+		if(this->m_strFootnote.length()>0)
+			DrawTextInRect(hDC, footnoteRect, this->m_strFootnote, &this->m_lfFootnoteFont, TRANSPARENT, this->m_crFootnoteColor, this->m_nFootnoteFormat);
 	}
 }
 
 template<class PlotImplT>
 void	CPageNoteImpl<PlotImplT>::DrawPageNotes( HDC hDC )
 {
+	
 	DrawHeadernote(hDC);
 	DrawFootnote(hDC);
+	
 }
 
 Declare_Namespace_End

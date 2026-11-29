@@ -7,7 +7,7 @@
 //
 // http://www.regexlab.com/deelx/
 //
-// Author: ʷ��ΰ (sswater shi)
+// Author: ʷ��ΰ (sswater shi)
 // sswater@gmail.com
 //
 // $Revision: 864 $
@@ -26,8 +26,24 @@
 
 extern "C" {
 	typedef int (*POSIX_FUNC)(int);
+#if _MSC_VER < 1900
+	// Old MSVC CRTs (e.g. VS2010) lack isblank in <cctype>; deelx ships its own
+	// copy with C linkage, matching the system ctype family.
 	int isblank(int c);
+#endif
 }
+
+#if _MSC_VER < 1900
+// deelx's own POSIX "blank" predicate (space or horizontal tab), used by the
+// [[:blank:]] character class. Only needed on toolchains whose CRT lacks
+// isblank; on modern UCRT isblank is already provided by <cctype>, and defining
+// our own would clash with / ambiguously overload the CRT's external ::isblank
+// (the original cause of LNK2005).
+inline int isblank(int c)
+{
+	return c == 0x20 || c == '\t';
+}
+#endif
 
 //
 // Data Reference
@@ -506,7 +522,7 @@ template <class T> void CSortedBufferT <T> :: Add(const T & rT)
 {
 	if(m_bSortFreezed != 0)
 	{
-		Append(rT);
+		this->Append(rT);
 		return;
 	}
 
@@ -523,7 +539,7 @@ template <class T> void CSortedBufferT <T> :: Add(const T & rT)
 		c = (a + b + 1) / 2;
 	}
 
-	Insert(c, rT);
+	this->Insert(c, rT);
 }
 
 template <class T> void CSortedBufferT <T> :: Add(const T * pT, int nSize)
@@ -1258,13 +1274,12 @@ template <class CHART> CPosixElxT <CHART> :: CPosixElxT(const char * posix, int 
 	else if(!strncmp(posix, "space:", 6)) m_posixfun = ::isspace ;
 	else if(!strncmp(posix, "upper:", 6)) m_posixfun = ::isupper ;
 	else if(!strncmp(posix, "xdigit:",7)) m_posixfun = ::isxdigit;
+#if _MSC_VER < 1900
 	else if(!strncmp(posix, "blank:", 6)) m_posixfun =   isblank ;
+#else
+	else if(!strncmp(posix, "blank:", 6)) m_posixfun =   ::isblank ;
+#endif
 	else                                  m_posixfun = 0         ;
-}
-
-inline int isblank(int c)
-{
-	return c == 0x20 || c == '\t';
 }
 
 template <class CHART> int CPosixElxT <CHART> :: Match(CContext * pContext) const

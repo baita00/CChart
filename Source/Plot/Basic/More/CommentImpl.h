@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -33,16 +33,18 @@ protected:
 	CPlotImpl	*m_pPlot;
 	
 public:
-	void		SetPlot(CPlotImpl *pPlot){m_pPlot = pPlot;}
-	CPlotImpl	*GetPlot(){return m_pPlot;}
+	void		SetPlot(CPlotImpl *pPlot){this->m_pPlot = pPlot;}
+	CPlotImpl	*GetPlot(){return this->m_pPlot;}
 
 	void		OnDraw( HDC hDC );
 
 	SIZE		GetCommentSize(HDC hDC);
 	RECT		GetCommentRect(HDC hDC);
 
+	void		SetCommentCornerEdgePos(double x, double y, int nWhere);
+
 protected:
-	void		DrawTextComments( HDC hDC );
+	virtual	void		DrawTextComments( HDC hDC );
 	void		DrawPictureComments( HDC hDC );
 
 protected:
@@ -50,8 +52,11 @@ protected:
 	SIZE		GetPictureCommentSize();
 	RECT		GetTextCommentRect(HDC hDC);
 	RECT		GetPictureCommentRect(HDC hDC);
-	void		RecalcCommentRect(int nPosition, SIZE sizeOffset, RECT &commentRect);
-	POINT		GetInitCommentPoint(HDC hDC, int nPosition, int nPosX, int nPosY, bool bExcludeTitle);
+	virtual	void		RecalcCommentRect(int nPosition, SIZE sizeOffset, RECT &commentRect);
+	virtual	POINT		GetInitCommentPoint(HDC hDC, int nPosition, int nPosX, int nPosY, bool bExcludeTitle);
+
+	virtual	RECT		GetLastPlotRect();
+	virtual	COLORREF	GetTextColor();
 };
 
 Declare_Namespace_End

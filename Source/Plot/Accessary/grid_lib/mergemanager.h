@@ -4,6 +4,8 @@
 #include "mergecella.h"
 #include "mergecellb.h"
 
+namespace NsMyGrid{
+
 class CGridMerger
 {
 public:
@@ -27,5 +29,7 @@ protected:
 	CMergeCellA				m_mergeA;
 	CMergeCellB				m_mergeB;
 };
+
+}
 
 #endif

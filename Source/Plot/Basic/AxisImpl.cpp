@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,12 +12,13 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
 #include "AxisImpl.h"
+#include "Renderring/RenderActions.h"	/* [DX-P6A-text] */
 #include "Global.h"
 #include "PlotImpl.h"
 #include "Ranges.h"
@@ -25,12 +26,12 @@
 #include <time.h>
 #include "XYPlotImpl.h"
 
+extern int kMaxAxes;
+
 using namespace NsCChart;
 
-CAxisImpl::CAxisImpl(CPlotImpl *plot)
+CAxisImpl::CAxisImpl(CPlotImpl *plot) : m_pPlot(plot)
 {
-	m_pPlot = plot;
-
 	m_nRealTitleHeight = m_lfTitleFont.lfHeight;
 	m_nRealTickLabelHeight = m_lfLabelFont.lfHeight;
 	
@@ -45,7 +46,7 @@ CAxisImpl::CAxisImpl(CPlotImpl *plot)
 	}
 
 	m_bIndependent = false;
-	m_pPlotDep = plot;
+	m_pPlotDep = (CPlotImpl*)plot;
 	bool bD = CGlobal::m_bAddDefAxes;
 	CGlobal::m_bAddDefAxes = false;
 	m_pPlotIndep = new CXYPlotImpl;//如果在CPlotImpl类的构造函数中new axis, 会引起无限循环
@@ -55,11 +56,33 @@ CAxisImpl::CAxisImpl(CPlotImpl *plot)
 
 CAxisImpl::~CAxisImpl()
 {
-	if(m_pPlotIndep)
-	{
-		delete m_pPlotIndep;
-		m_pPlot = 0;
-	}
+//	if(m_pPlotIndep)
+//	{
+//		delete m_pPlotIndep;
+//		m_pPlot = 0;
+//	}
+	delete m_pPlotIndep;
+	m_pPlotIndep = 0;
+}
+
+void	CAxisImpl::CopySettings(const CAxisImpl *src)
+{
+	CAxis::CopySettings(src);
+	DECLARE_MEMBER_SET(Independent, b);
+}
+
+void	CAxisImpl::CopyAll(const CAxisImpl *src)
+{
+	CAxis::CopyAll(src);
+	DECLARE_MEMBER_SET(Independent, b);
+}
+
+void	CAxisImpl::Serialize(CMyArchive &ar)
+{
+	DECLARE_SERIAL_HEADER(ForAxisImpl);
+
+	DECLARE_SERIAL_MEMBER(Independent, b);
+	CAxis::Serialize(ar);
 }
 
 bool	CAxisImpl::IsIndependent()
@@ -76,16 +99,16 @@ void	CAxisImpl::SetIndependent(bool indep)
 }
 
 
-RECT	CAxisImpl::GetPlotRect( HDC hDC )//, RECT clientRect, RECT chartRect )
+RECT	CAxisImpl::GetPlotRect( HDC hDC , const RECT &clientRect, const RECT &chartRect )
 {
-	RECT chartRect = GetPlot()->GetLastPlotRect();
+	//RECT chartRect = GetPlot()->GetLastPlotRect();
 	RECT plotRect;
 	SIZE axisDims, paddingDims;
 	plotRect = chartRect;
 	axisDims = GetMinDisplaySize( hDC );
 
 	bool bX = IsXAxis() ;
-	bool bFloat = (bX?(m_pPlot)->IsFloatXTicks():(m_pPlot)->IsFloatYTicks());
+	bool bFloat = (bX?(m_pPlot)->IsXFloatTicks():(m_pPlot)->IsYFloatTicks());
 	
 	if(!bFloat)
 		paddingDims = GetPaddingSize( hDC, plotRect );
@@ -97,148 +120,145 @@ RECT	CAxisImpl::GetPlotRect( HDC hDC )//, RECT clientRect, RECT chartRect )
 	case kLocationBottom:
 		plotRect.top=chartRect.bottom + m_nAxisGap;
 		plotRect.bottom=plotRect.top+axisDims.cy;
-
-		if(!m_pPlot->IsXOpposite())
-		{
-			if(!m_bDespiteLow)plotRect.left-=paddingDims.cx;
-			if(!m_bDespiteHigh)plotRect.right+=paddingDims.cy;
-		}
-		else
-		{
-			if(!m_bDespiteHigh)plotRect.left-=paddingDims.cy;
-			if(!m_bDespiteLow)plotRect.right+=paddingDims.cx;
-		}
 		break;
 	case kLocationTop:
 		plotRect.bottom=chartRect.top - m_nAxisGap;
 		plotRect.top=plotRect.bottom-axisDims.cy;
-
-		if(!m_pPlot->IsXOpposite())
-		{
-			if(!m_bDespiteLow)plotRect.left-=paddingDims.cx;
-			if(!m_bDespiteHigh)plotRect.right+=paddingDims.cy;
-		}
-		else
-		{
-			if(!m_bDespiteHigh)plotRect.left-=paddingDims.cy;
-			if(!m_bDespiteLow)plotRect.right+=paddingDims.cx;
-		}
 		break;
 	case kLocationLeft:
 		plotRect.right=chartRect.left - m_nAxisGap;
 		plotRect.left=plotRect.right-axisDims.cx;
-
-		if(!m_pPlot->IsYOpposite())
-		{
-			if(!m_bDespiteLow)plotRect.bottom+=paddingDims.cx;
-			if(!m_bDespiteHigh)plotRect.top-=paddingDims.cy;
-		}
-		else
-		{
-			if(!m_bDespiteHigh)plotRect.bottom+=paddingDims.cy;
-			if(!m_bDespiteLow)plotRect.top-=paddingDims.cx;
-		}
 		break;
 	case kLocationRight:
 		plotRect.left=chartRect.right + m_nAxisGap;
 		plotRect.right=plotRect.left+axisDims.cx;
-
-		if(!m_pPlot->IsYOpposite())
-		{
-			if(!m_bDespiteLow)plotRect.bottom+=paddingDims.cx;
-			if(!m_bDespiteHigh)plotRect.top-=paddingDims.cy;
-		}
-		else
-		{
-			if(!m_bDespiteHigh)plotRect.bottom+=paddingDims.cy;
-			if(!m_bDespiteLow)plotRect.top-=paddingDims.cx;
-		}
 		break;
 	case kLocationCenterVL:
 		plotRect.right = (chartRect.left + chartRect.right)/2;
 		plotRect.left = plotRect.right - axisDims.cx;
-
-		if(!m_pPlot->IsYOpposite())
-		{
-			if(!m_bDespiteLow)plotRect.bottom+=paddingDims.cx;
-			if(!m_bDespiteHigh)plotRect.top-=paddingDims.cy;
-		}
-		else
-		{
-			if(!m_bDespiteHigh)plotRect.bottom+=paddingDims.cy;
-			if(!m_bDespiteLow)plotRect.top-=paddingDims.cx;
-		}
 		break;
 	case kLocationCenterVR:
 		plotRect.left = (chartRect.left + chartRect.right)/2;
 		plotRect.right = plotRect.left + axisDims.cx;
-		
-		if(!m_pPlot->IsYOpposite())
-		{
-			if(!m_bDespiteLow)plotRect.bottom+=paddingDims.cx;
-			if(!m_bDespiteHigh)plotRect.top-=paddingDims.cy;
-		}
-		else
-		{
-			if(!m_bDespiteHigh)plotRect.bottom+=paddingDims.cy;
-			if(!m_bDespiteLow)plotRect.top-=paddingDims.cx;
-		}
 		break;
 	case kLocationCenterHB:
 		plotRect.top = (chartRect.top + chartRect.bottom)/2;
 		plotRect.bottom = plotRect.top + axisDims.cy;
-
-		if(!m_pPlot->IsXOpposite())
-		{
-			if(!m_bDespiteLow)plotRect.left-=paddingDims.cx;
-			if(!m_bDespiteHigh)plotRect.right+=paddingDims.cy;
-		}
-		else
-		{
-			if(!m_bDespiteHigh)plotRect.left-=paddingDims.cy;
-			if(!m_bDespiteLow)plotRect.right+=paddingDims.cx;
-		}
 		break;
 	case kLocationCenterHT:
 		plotRect.bottom = (chartRect.top + chartRect.bottom)/2;
 		plotRect.top = plotRect.bottom + axisDims.cy;
-		
-		if(!m_pPlot->IsXOpposite())
+		break;
+	case kLocationVZero:
+		int X0;
+		X0 = GetPlotCord(0.0, chartRect, m_pPlot->GetXRange(), m_pPlot->IsXOpposite(), true, -1.0);
+		if(fabs((double)X0-chartRect.left)>fabs(chartRect.right-(double)X0))
 		{
-			if(!m_bDespiteLow)plotRect.left-=paddingDims.cx;
-			if(!m_bDespiteHigh)plotRect.right+=paddingDims.cy;
+			plotRect.right = X0;
+			plotRect.left = plotRect.right - axisDims.cx;
 		}
 		else
 		{
-			if(!m_bDespiteHigh)plotRect.left-=paddingDims.cy;
-			if(!m_bDespiteLow)plotRect.right+=paddingDims.cx;
+			plotRect.left = X0;
+			plotRect.right = plotRect.left + axisDims.cx;
+		}
+		break;
+	case kLocationHZero:
+		int Y0;
+		Y0 = GetPlotCord(0.0, chartRect, m_pPlot->GetYRange(), m_pPlot->IsYOpposite(), false, -1.0);
+		if(fabs((double)Y0-chartRect.bottom)>fabs(chartRect.top-(double)Y0))
+		{
+			plotRect.top = Y0;
+			plotRect.bottom = plotRect.top + axisDims.cy;
+		}
+		else
+		{
+			plotRect.bottom = Y0;
+			plotRect.top = plotRect.bottom - axisDims.cy;
 		}
 		break;
 	default:
 		break;
 	}
+
+	if(bX)
+	{
+		if(!m_pPlot->IsXOpposite())
+		{
+			if(!m_bDespiteLow)plotRect.left-=paddingDims.cx;
+			if(!m_bDespiteHigh)plotRect.right+=paddingDims.cy;
+		}
+		else
+		{
+			if(!m_bDespiteHigh)plotRect.left-=paddingDims.cy;
+			if(!m_bDespiteLow)plotRect.right+=paddingDims.cx;
+		}
+	}
+	else
+	{
+		if(!m_pPlot->IsYOpposite())
+		{
+			if(!m_bDespiteLow)plotRect.bottom+=paddingDims.cx;
+			if(!m_bDespiteHigh)plotRect.top-=paddingDims.cy;
+		}
+		else
+		{
+			if(!m_bDespiteHigh)plotRect.bottom+=paddingDims.cy;
+			if(!m_bDespiteLow)plotRect.top-=paddingDims.cx;
+		}
+	}
 	return plotRect;
 }
 
-
-RECT	CAxisImpl::GetPlotRectWithoutBar( HDC hDC )//, RECT clientRect, RECT chartRect )
+RECT	CAxisImpl::GetPlotRectCache( HDC hDC , const RECT &clientRect, const RECT &chartRect )
 {
-	RECT axisRect = GetPlotRect(hDC);//, clientRect, chartRect);
+	// [FIX R3] removed function-local static cache (re-entrancy hazard); compute directly.
+	return GetPlotRect(hDC, clientRect, chartRect);
+}
+
+
+RECT	CAxisImpl::GetPlotRectWithoutBar( HDC hDC, const RECT &clientRect, const RECT &chartRect )
+{
+	RECT axisRect = GetPlotRectCache(hDC, clientRect, chartRect);
 	if(m_bColorBar)
 	{
 		switch(GetLocation())
 		{
 		case kLocationBottom:
+		case kLocationCenterHB:
 			axisRect.top += m_nColorBarWidth;
 			break;
 		case kLocationTop:
+		case kLocationCenterHT:
 			axisRect.bottom -= m_nColorBarWidth;
 			break;
 		case kLocationLeft:
+		case kLocationCenterVL:
 			axisRect.right -= m_nColorBarWidth;
 			break;
 		case kLocationRight:
+		case kLocationCenterVR:
 			axisRect.left += m_nColorBarWidth;
+			break;
+		case kLocationHZero:
+			if(IsAxisLower())
+			{
+				axisRect.top += m_nColorBarWidth;
+			}
+			else
+			{
+				axisRect.bottom -= m_nColorBarWidth;
+			}
+			break;
+		case kLocationVZero:
+			if(IsAxisLower())
+			{
+				axisRect.right -= m_nColorBarWidth;
+			}
+			else
+			{
+				axisRect.left += m_nColorBarWidth;
+			}
 			break;
 		}
 	}
@@ -246,9 +266,9 @@ RECT	CAxisImpl::GetPlotRectWithoutBar( HDC hDC )//, RECT clientRect, RECT chartR
 }
 
 
-RECT	CAxisImpl::GetBarRect( HDC hDC )//, RECT clientRect, RECT chartRect )
+RECT	CAxisImpl::GetBarRect( HDC hDC, const RECT &clientRect, const RECT &chartRect )
 {
-	RECT chartRect = GetPlot()->GetLastPlotRect();
+//	RECT chartRect = GetPlot()->GetLastPlotRect();
 	RECT barRect = chartRect;
 	
 	int margino = m_nColorBarMarginOuter;
@@ -306,24 +326,68 @@ RECT	CAxisImpl::GetBarRect( HDC hDC )//, RECT clientRect, RECT chartRect )
 		barRect.left += margino;
 		barRect.right -= margini;
 		break;
+	case kLocationHZero:
+		if(IsAxisLower())
+		{
+			barRect.top = GetPlotCord(0.0, chartRect, m_pPlot->GetYRange(), m_pPlot->IsYOpposite(), false, -1);
+			barRect.bottom = barRect.top + m_nColorBarWidth;
+			barRect.top += margino;
+			barRect.bottom -= margini;
+		}
+		else
+		{
+			barRect.bottom = GetPlotCord(0.0, chartRect, m_pPlot->GetYRange(), m_pPlot->IsYOpposite(), false, -1);
+			barRect.top = barRect.bottom - m_nColorBarWidth;
+			barRect.top += margini;
+			barRect.bottom -= margino;
+		}
+		break;
+	case kLocationVZero:
+		if(IsAxisLower())
+		{
+			barRect.right = GetPlotCord(0.0, chartRect, m_pPlot->GetXRange(), m_pPlot->IsXOpposite(), true, -1);
+			barRect.left = barRect.right - m_nColorBarWidth;
+			barRect.left += margini;
+			barRect.right -= margino;
+		}
+		else
+		{
+			barRect.left = GetPlotCord(0.0, chartRect, m_pPlot->GetXRange(), m_pPlot->IsXOpposite(), true, -1);
+			barRect.right = barRect.left + m_nColorBarWidth;
+			barRect.left += margino;
+			barRect.right -= margini;
+		}
+		break;
 	}
 	return barRect;
 }
 
-
-int	CAxisImpl::GetMaxTickLength()
+RECT	CAxisImpl::GetPlotRectQuick( HDC hDC, const RECT &clientRect, const RECT &chartRect )
 {
-	int mtlen=0;
+	// [FIX R3] removed function-local static cache (re-entrancy hazard); compute directly.
+	return GetPlotRect(hDC, clientRect, chartRect);
+}
+
+RECT	CAxisImpl::GetPlotRectWithoutBarQuick( HDC hDC, const RECT &clientRect, const RECT &chartRect )
+{
+	// [FIX R3] removed function-local static cache (re-entrancy hazard); compute directly.
+	return GetPlotRectWithoutBar(hDC, clientRect, chartRect);
+}
+
+
+float	CAxisImpl::GetMaxTickLength()
+{
+	float mtlen=0;
 	if(m_bShowMajorTicks)
 	{
 		// Addint the major tick
 		switch(m_nTickPosition)
 		{
 		case kTickPositionInner:
-			if(m_nTickLength>mtlen)mtlen=m_nTickLength;
+			if(m_fTickLength>mtlen)mtlen=m_fTickLength;
 			break;
 		case kTickPositionBoth:
-			if(m_nTickLength/2>mtlen)mtlen=m_nTickLength/2;
+			if(m_fTickLength/2>mtlen)mtlen=m_fTickLength/2;
 			break;
 		default:
 			break;
@@ -336,10 +400,10 @@ int	CAxisImpl::GetMaxTickLength()
 		switch(m_nMinorTickPosition)
 		{
 		case kTickPositionInner:
-			if(m_nMinorTickLength>mtlen)mtlen=m_nMinorTickLength;
+			if(m_fMinorTickLength>mtlen)mtlen=m_fMinorTickLength;
 			break;
 		case kTickPositionBoth:
-			if(m_nMinorTickLength/2>mtlen)mtlen=m_nMinorTickLength/2;
+			if(m_fMinorTickLength/2>mtlen)mtlen=m_fMinorTickLength/2;
 			break;
 		default:
 			break;
@@ -349,9 +413,9 @@ int	CAxisImpl::GetMaxTickLength()
 }
 
 
-SIZE CAxisImpl::GetRealTickLabelDimension(HDC hDC)//, RECT chartRect)
+SIZE CAxisImpl::GetRealTickLabelDimension(HDC hDC, const RECT &chartRect)
 {
-	RECT chartRect = GetPlot()->GetLastPlotRect();
+//	RECT chartRect = GetPlot()->GetLastPlotRect();
 
 	bool			keepGoing = true;
 //	HFONT			hFont,hOldFont;
@@ -372,7 +436,7 @@ SIZE CAxisImpl::GetRealTickLabelDimension(HDC hDC)//, RECT chartRect)
 	while( keepGoing == true )
 	{
 		nMaxLabelWidth=0;
-		for(i=0; i<nTicks+2; i++)
+		for(i=0; i<nTicks+2; ++i)
 		{
 			tickLabel=GetMajorTickLabel(i);
 			//GetTextExtentPoint(hDC, tickLabel.c_str(),tickLabel.length(),&labelExtent );
@@ -381,10 +445,17 @@ SIZE CAxisImpl::GetRealTickLabelDimension(HDC hDC)//, RECT chartRect)
 		}
 		if(IsXAxis())
 		{
-			if( nMaxLabelWidth > (m_bTwoStoreyX?2:1)*abs(chartRect.right - chartRect.left) / (nTicks<0?(nTicks+2):(nTicks+1)) && logFont.lfHeight > 4 )
-				logFont.lfHeight--;
+			if(!m_bXLabelRotate)
+			{
+				if( nMaxLabelWidth > (m_bTwoStoreyX?2:1)*abs(chartRect.right - chartRect.left) / (nTicks<0?(nTicks+2):(nTicks+1)) && logFont.lfHeight > 4 )
+					logFont.lfHeight--;
+				else
+					keepGoing = false;
+			}
 			else
+			{
 				keepGoing = false;
+			}
 		}
 		else
 		{
@@ -400,10 +471,15 @@ SIZE CAxisImpl::GetRealTickLabelDimension(HDC hDC)//, RECT chartRect)
 	return labelExtent;
 }
 
-
-int	CAxisImpl::GetRealTitleHeight(HDC hDC)//, RECT clientRect, RECT chartRect)
+SIZE	CAxisImpl::GetRealTickLabelDimensionCache(HDC hDC, const RECT &chartRect)
 {
-	RECT chartRect = GetPlot()->GetLastPlotRect();
+	// [FIX R3] removed function-local static cache (re-entrancy hazard); compute directly.
+	return GetRealTickLabelDimension(hDC, chartRect);
+}
+
+int	CAxisImpl::GetRealTitleHeight(HDC hDC, const RECT &clientRect, const RECT &chartRect)
+{
+//	RECT chartRect = GetPlot()->GetLastPlotRect();
 
 	bool keepGoing;
 	LOGFONT logFont;
@@ -439,11 +515,16 @@ int	CAxisImpl::GetRealTitleHeight(HDC hDC)//, RECT clientRect, RECT chartRect)
 	return logFont.lfHeight;
 }
 
-
-RECT CAxisImpl::GetTitleRect(HDC hDC)//, RECT clientRect, RECT chartRect)
+int	CAxisImpl::GetRealTitleHeightCache(HDC hDC, const RECT &clientRect, const RECT &chartRect)
 {
-	RECT chartRect = GetPlot()->GetLastPlotRect();
-	RECT textRect= GetPlot()->GetLastClientRect();;
+	// [FIX R3] removed function-local static cache (re-entrancy hazard); compute directly.
+	return GetRealTitleHeight(hDC, clientRect, chartRect);
+}
+
+RECT CAxisImpl::GetTitleRect(HDC hDC, const RECT &clientRect, const RECT &chartRect)
+{
+	//RECT chartRect = GetPlot()->GetLastPlotRect();
+	RECT textRect= clientRect;//GetPlot()->GetLastClientRect();;
 
 	LOGFONT			logFont;
 	SIZE			tmSize;
@@ -454,7 +535,7 @@ RECT CAxisImpl::GetTitleRect(HDC hDC)//, RECT clientRect, RECT chartRect)
 	SIZE			MaxLabelExtent={0,0};
 
 	bool bX = IsXAxis() ;
-	bool bFloat = (bX?m_pPlot->IsFloatXTicks():m_pPlot->IsFloatYTicks());
+	bool bFloat = (bX?m_pPlot->IsXFloatTicks():m_pPlot->IsYFloatTicks());
 	if(!bFloat)
 		paddingSize = GetPaddingSize( hDC, chartRect );
 	else
@@ -463,14 +544,14 @@ RECT CAxisImpl::GetTitleRect(HDC hDC)//, RECT clientRect, RECT chartRect)
 	//calc the size of tick labels
 	if(m_bTickLabelShow)
 	{
-		MaxLabelExtent = GetRealTickLabelDimension(hDC);//, chartRect);
+		MaxLabelExtent = GetRealTickLabelDimensionCache(hDC, chartRect);
 		if(IsXAxis() && IsTwoStoreyX())MaxLabelExtent.cy *= 2;
 	}
 
 	logFont=m_lfTitleFont;
-	logFont.lfHeight = GetRealTitleHeight(hDC);//, clientRect, chartRect);
+	logFont.lfHeight = GetRealTitleHeightCache(hDC, clientRect, chartRect);
 
-	if(!IsXAxis() && m_bYTitleVerticle)
+	if(!IsXAxis() && m_bYTitleVertical)
 	{
 		HFONT hFont, hOldFont;
 		logFont.lfEscapement = 900;
@@ -486,18 +567,21 @@ RECT CAxisImpl::GetTitleRect(HDC hDC)//, RECT clientRect, RECT chartRect)
 		MyGetTextExtentPoint(hDC,&logFont,m_strTitle, 0,&tmSize);
 	}
 
-	RECT plotRect = GetPlotRect(hDC);//, clientRect, chartRect);
+	RECT plotRect = GetPlotRectCache(hDC, clientRect, chartRect);
 	// Find the rectangle that encloses our axis title
 	switch( GetLocation() )
 	{
 	case kLocationLeft:
 	case kLocationCenterVL:
+al:
 		textRect = chartRect;
 		if(GetLocation()==kLocationLeft)
 			textRect.right = chartRect.left - m_nTitleGap - MaxLabelExtent.cx - GetMaxTickLength() - m_nLabelGap - m_nAxisGap;
-		else 
+		else if(GetLocation()==kLocationCenterVL)
 			textRect.right = (chartRect.left + chartRect.right)/2  - m_nTitleGap - MaxLabelExtent.cx - GetMaxTickLength() - m_nLabelGap;
-		textRect.left = textRect.right - (m_bYTitleVerticle?tmSize.cy:tmSize.cx);
+		else
+			textRect.right = GetPlotCord(0.0, chartRect, m_pPlot->GetXRange(), m_pPlot->IsXOpposite(), true, -1)  - m_nTitleGap - MaxLabelExtent.cx - GetMaxTickLength() - m_nLabelGap;
+		textRect.left = textRect.right - (m_bYTitleVertical?tmSize.cy:tmSize.cx);
 
 		//ugly repair
 		if(textRect.left < plotRect.left)OffsetRect(&textRect, plotRect.left-textRect.left, 0);
@@ -507,18 +591,18 @@ RECT CAxisImpl::GetTitleRect(HDC hDC)//, RECT clientRect, RECT chartRect)
 		// Adjust position for font orientation and size
 		if(m_nTitlePosition == 0)
 		{
-			textRect.top = chartRect.top + height/2 - (m_bYTitleVerticle?tmSize.cx:tmSize.cy)/2;
-			textRect.bottom = textRect.top + (m_bYTitleVerticle?tmSize.cx:tmSize.cy);
+			textRect.top = chartRect.top + height/2 - (m_bYTitleVertical?tmSize.cx:tmSize.cy)/2;
+			textRect.bottom = textRect.top + (m_bYTitleVertical?tmSize.cx:tmSize.cy);
 		}
 		else if(m_nTitlePosition<0)
 		{
 			textRect.bottom = chartRect.bottom;
-			textRect.top = textRect.bottom - (m_bYTitleVerticle?tmSize.cx:tmSize.cy);
+			textRect.top = textRect.bottom - (m_bYTitleVertical?tmSize.cx:tmSize.cy);
 		}
 		else
 		{
 			textRect.top = chartRect.top;
-			textRect.bottom = textRect.top + (m_bYTitleVerticle?tmSize.cx:tmSize.cy);
+			textRect.bottom = textRect.top + (m_bYTitleVertical?tmSize.cx:tmSize.cy);
 		}
 		if(IsShowColorBar())
 		{
@@ -527,12 +611,15 @@ RECT CAxisImpl::GetTitleRect(HDC hDC)//, RECT clientRect, RECT chartRect)
 		break;
 	case kLocationRight:
 	case kLocationCenterVR:
+ar:
 		textRect = chartRect;
 		if(GetLocation()==kLocationRight)
 			textRect.left = chartRect.right + m_nTitleGap + MaxLabelExtent.cx + GetMaxTickLength() + m_nLabelGap + m_nAxisGap;
-		else
+		else if(GetLocation()==kLocationCenterVR)
 			textRect.left = (chartRect.left + chartRect.right)/2  + m_nTitleGap + MaxLabelExtent.cx + GetMaxTickLength() + m_nLabelGap;
-		textRect.right = textRect.left + (m_bYTitleVerticle?tmSize.cy:tmSize.cx);
+		else
+			textRect.left = GetPlotCord(0.0, chartRect, m_pPlot->GetXRange(), m_pPlot->IsXOpposite(), true, -1)  + m_nTitleGap + MaxLabelExtent.cx + GetMaxTickLength() + m_nLabelGap;
+		textRect.right = textRect.left + (m_bYTitleVertical?tmSize.cy:tmSize.cx);
 
 		// ugly repair
 		if(textRect.right > plotRect.right)OffsetRect(&textRect, plotRect.right-textRect.right, 0);
@@ -541,18 +628,18 @@ RECT CAxisImpl::GetTitleRect(HDC hDC)//, RECT clientRect, RECT chartRect)
 
 		if(m_nTitlePosition == 0)
 		{
-			textRect.top = chartRect.top + height/2 - (m_bYTitleVerticle?tmSize.cx:tmSize.cy)/2;
-			textRect.bottom = textRect.top + (m_bYTitleVerticle?tmSize.cx:tmSize.cy);
+			textRect.top = chartRect.top + height/2 - (m_bYTitleVertical?tmSize.cx:tmSize.cy)/2;
+			textRect.bottom = textRect.top + (m_bYTitleVertical?tmSize.cx:tmSize.cy);
 		}
 		else if(m_nTitlePosition<0)
 		{
 			textRect.bottom = chartRect.bottom;
-			textRect.top = textRect.bottom - (m_bYTitleVerticle?tmSize.cx:tmSize.cy);
+			textRect.top = textRect.bottom - (m_bYTitleVertical?tmSize.cx:tmSize.cy);
 		}
 		else
 		{
 			textRect.top = chartRect.top;
-			textRect.bottom = textRect.top + (m_bYTitleVerticle?tmSize.cx:tmSize.cy);
+			textRect.bottom = textRect.top + (m_bYTitleVertical?tmSize.cx:tmSize.cy);
 		}
 		if(IsShowColorBar())
 		{
@@ -561,11 +648,14 @@ RECT CAxisImpl::GetTitleRect(HDC hDC)//, RECT clientRect, RECT chartRect)
 		break;
 	case kLocationTop:
 	case kLocationCenterHT:
+at:
 		textRect = chartRect;
 		if(GetLocation()==kLocationTop)
 			textRect.bottom = chartRect.top - m_nTitleGap - MaxLabelExtent.cy - GetMaxTickLength() -m_nLabelGap - m_nAxisGap;
-		else
+		else if(GetLocation()==kLocationCenterHT)
 			textRect.bottom = (chartRect.top + chartRect.bottom)/2 - m_nTitleGap - MaxLabelExtent.cy - GetMaxTickLength() - m_nLabelGap;
+		else
+			textRect.bottom = GetPlotCord(0.0, chartRect, m_pPlot->GetYRange(), m_pPlot->IsYOpposite(), false, -1) - m_nTitleGap - MaxLabelExtent.cy - GetMaxTickLength() - m_nLabelGap;
 		textRect.top = textRect.bottom - tmSize.cy;
 
 		width = chartRect.right - chartRect.left; 
@@ -594,15 +684,17 @@ RECT CAxisImpl::GetTitleRect(HDC hDC)//, RECT clientRect, RECT chartRect)
 		{
 			OffsetRect(&textRect, 0, -m_nColorBarWidth);
 		}
-
 		break;
 	case kLocationBottom:
 	case kLocationCenterHB:
+ab:
 		textRect = chartRect;
 		if(GetLocation()==kLocationBottom)
 			textRect.top = chartRect.bottom + m_nTitleGap + MaxLabelExtent.cy + GetMaxTickLength() + m_nLabelGap + m_nAxisGap;
-		else
+		else if(GetLocation()==kLocationCenterHB)
 			textRect.top = (chartRect.top + chartRect.bottom)/2 + m_nTitleGap + MaxLabelExtent.cy + GetMaxTickLength() + m_nLabelGap;
+		else
+			textRect.top = GetPlotCord(0.0, chartRect, m_pPlot->GetYRange(), m_pPlot->IsYOpposite(), false, -1) + m_nTitleGap + MaxLabelExtent.cy + GetMaxTickLength() + m_nLabelGap;
 		textRect.bottom = textRect.top + tmSize.cy;
 
 		width = chartRect.right - chartRect.left; 
@@ -629,7 +721,26 @@ RECT CAxisImpl::GetTitleRect(HDC hDC)//, RECT clientRect, RECT chartRect)
 		{
 			OffsetRect(&textRect, 0, m_nColorBarWidth);
 		}
-
+		break;
+	case kLocationVZero:
+		if(IsAxisLower())
+		{
+			goto al;
+		}
+		else
+		{
+			goto ar;
+		}
+		break;
+	case kLocationHZero:
+		if(IsAxisLower())
+		{
+			goto ab;
+		}
+		else
+		{
+			goto at;
+		}
 		break;
 	}
 
@@ -652,9 +763,9 @@ RECT CAxisImpl::GetTitleRect(HDC hDC)//, RECT clientRect, RECT chartRect)
 }
 
 
-RECT CAxisImpl::GetPseudoChartRect( )//RECT chartRect )
+RECT CAxisImpl::GetPseudoChartRect( const RECT &chartRect )
 {
-	RECT chartRect = GetPlot()->GetLastPlotRect();
+//	RECT chartRect = GetPlot()->GetLastPlotRect();
 
 	if(!m_bColorBar)
 		return chartRect;
@@ -680,10 +791,135 @@ RECT CAxisImpl::GetPseudoChartRect( )//RECT chartRect )
 	return psRect;
 }
 
-
-void CAxisImpl::OnDraw(HDC hDC)//, RECT clientRect, RECT chartRect)
+RECT CAxisImpl::GetTitleRectCache(HDC hDC, const RECT &clientRect, const RECT &chartRect)
 {
-	if(!m_bVisible) return;
+	// [FIX R3] removed function-local static cache (re-entrancy hazard); compute directly.
+	RECT rt = GetTitleRect(hDC, clientRect, chartRect);
+	OffsetRect(&rt, m_sizeTitleOffset.cx, m_sizeTitleOffset.cy);
+	return rt;
+}
+
+RECT	CAxisImpl::GetLabelRect(int whichTick, tstring &tickLabel, HDC hDC, const RECT &clientRect, const RECT &chartRect, LOGFONT &logFont, bool bX, bool bFloat, double *pfRange, int sign, double position, int tickMarkLength)
+{
+	double		range;
+	
+	RECT		textRect;
+	double		scale;
+	long		startPoint;
+	POINT		tickPoint;
+	SIZE		labelExtent={0,0};
+
+	// [FIX FT3] float-tick positions are ABSOLUTE DATA VALUES: map with pfRange, not [TickMin,TickMax] (G3 reverted, plan A)
+	range = pfRange[1] - pfRange[0];
+
+	logFont.lfEscapement = 0;
+	logFont.lfOrientation = 0;
+
+
+	if(bX)
+	{
+		//startPoint = (GetLocation() == kLocationBottom || GetLocation() == kLocationCenterHB)?chartRect.bottom:chartRect.top;
+		if(GetLocation() == kLocationBottom)
+			startPoint = chartRect.bottom + m_nAxisGap;
+		else if(GetLocation() == kLocationTop)
+			startPoint = chartRect.top - m_nAxisGap;
+		else if(GetLocation()==kLocationCenterHB || GetLocation()==kLocationCenterHT)
+			startPoint = (chartRect.bottom + chartRect.top)/2;
+		else
+			startPoint = GetPlotCord(0.0, chartRect, m_pPlot->GetYRange(), m_pPlot->IsYOpposite(), false, -1);
+		
+		scale = (fabs(range)>fMinVal)? (double)abs(chartRect.right - chartRect.left)/range : 0.0; // [FIX GH-F1]
+		
+		// Tick labels
+		tickPoint.x = GetPlotCord(position, chartRect, pfRange, m_pPlot->IsXOpposite(), true, scale);
+		//tickPoint.y = startPoint - sign*tickMarkLength/2;
+		tickPoint.y = startPoint - sign*(tickMarkLength + m_nLabelGap);
+		
+		//
+		MyGetTextExtentPoint(hDC, &logFont, tickLabel, 0, &labelExtent);
+		textRect.left = tickPoint.x - (m_bXLabelRotate?labelExtent.cy:labelExtent.cx)/2;
+		textRect.right = tickPoint.x + (m_bXLabelRotate?labelExtent.cy:labelExtent.cx)/2;
+		
+		//if(GetLocation() == kLocationBottom || GetLocation() == kLocationCenterHB)
+		if(IsAxisLower())
+		{
+			textRect.top = tickPoint.y;
+			textRect.bottom = textRect.top + (m_bXLabelRotate?labelExtent.cx+m_nXLabelRotateModification:labelExtent.cy);
+			
+			if(IsTwoStoreyX() && whichTick%2==1)
+				OffsetRect(&textRect, 0, (m_bXLabelRotate?labelExtent.cx+m_nXLabelRotateModification:labelExtent.cy));
+		}
+		else
+		{
+			textRect.bottom = tickPoint.y;
+			textRect.top = textRect.bottom - (m_bXLabelRotate?labelExtent.cx+m_nXLabelRotateModification:labelExtent.cy);
+			
+			if(IsTwoStoreyX()  && whichTick%2==1)
+				OffsetRect(&textRect, 0, -(m_bXLabelRotate?labelExtent.cx+m_nXLabelRotateModification:labelExtent.cy));
+		}
+		OffsetRect(&textRect, m_sizeLabelOffset.cx, m_sizeLabelOffset.cy);// Adding offset
+	}
+	else
+	{
+		// Major Tick marks
+		//startPoint = ((GetLocation()==kLocationLeft || GetLocation()==kLocationCenterVL)?chartRect.left:chartRect.right);
+		if(GetLocation() == kLocationLeft)
+			startPoint = chartRect.left - m_nAxisGap;
+		else if(GetLocation() == kLocationRight)
+			startPoint = chartRect.right + m_nAxisGap;
+		else if(GetLocation()==kLocationCenterVL || GetLocation()==kLocationCenterVR)
+			startPoint = (chartRect.left + chartRect.right)/2;
+		else
+			startPoint = GetPlotCord(0.0, chartRect, m_pPlot->GetXRange(), m_pPlot->IsXOpposite(), true, -1);
+		
+		scale = (fabs(range)>fMinVal)? fabs(double(chartRect.bottom - chartRect.top))/range : 0.0; // [FIX GH-F1]
+		
+		// Tick labels
+		tickPoint.y = GetPlotCord(position, chartRect, pfRange, m_pPlot->IsYOpposite(), false, scale);
+		//tickPoint.x = startPoint - sign*tickMarkLength/2;
+		tickPoint.x = startPoint - sign*(tickMarkLength + m_nLabelGap);
+		//TEST
+		TCHAR *str = (TCHAR *)tickLabel.c_str();
+		//
+		MyGetTextExtentPoint(hDC, &logFont, tickLabel, 0, &labelExtent);
+		textRect.top = tickPoint.y - labelExtent.cy/2;
+		textRect.bottom = tickPoint.y + labelExtent.cy/2;
+		
+		//if(GetLocation() == kLocationLeft || GetLocation() == kLocationCenterVL)
+		if(IsAxisLower())
+		{
+			textRect.right = tickPoint.x;
+			textRect.left = textRect.right - labelExtent.cx;
+		}
+		else
+		{
+			textRect.left = tickPoint.x;
+			textRect.right = textRect.left + labelExtent.cx;
+		}
+
+		if(m_bSciNotation && GetPowerMag()!=0)
+		{
+			//if(m_nLocation == kLocationLeft || m_nLocation == kLocationCenterVL)
+			if(IsAxisLower())
+			{
+				SIZE sizeSN = GetSizeSN(hDC);
+				OffsetRect(&textRect, -sizeSN.cx, 0);
+			}
+			
+		}
+		OffsetRect(&textRect, m_sizeLabelOffset.cx, m_sizeLabelOffset.cy);// Adding offset
+	}
+
+	return textRect;
+}
+
+void CAxisImpl::OnDraw(HDC hDC, const RECT &clientRect, const RECT &chartRect)
+{
+	if(!m_bVisible)
+	{
+		CGlobal::SetLastError(_TEXT("The axis is invisible."));
+		return;
+	}
 
 	if(m_bIndependent)
 	{
@@ -691,19 +927,19 @@ void CAxisImpl::OnDraw(HDC hDC)//, RECT clientRect, RECT chartRect)
 		m_pPlotIndep->SetLastPlotRect(m_pPlotDep->GetLastPlotRect());
 	}
 	
-	DrawFrame(hDC);//, clientRect, chartRect);
-	DrawColorBar(hDC);//, clientRect, chartRect);
-	DrawTitle(hDC);//, clientRect, chartRect );
-	DrawAxisLine(hDC);//,clientRect,chartRect);
-	DrawAxisArrows(hDC);//, clientRect, chartRect);
-	DrawMajorTicks(hDC);//,clientRect,chartRect);
-	DrawMinorTicks(hDC);//,clientRect,chartRect);
-	DrawTickLabels(hDC);//,clientRect,chartRect);
-	DrawSNPower(hDC);//, clientRect, chartRect);
+	DrawFrame(hDC, clientRect, chartRect);
+	DrawColorBar(hDC, clientRect, chartRect);
+	DrawTitle(hDC, clientRect, chartRect );
+	DrawAxisLine(hDC,clientRect,chartRect);
+	DrawAxisArrows(hDC, clientRect, chartRect);
+	DrawMajorTicks(hDC,clientRect,chartRect);
+	DrawMinorTicks(hDC,clientRect,chartRect);
+	DrawTickLabels(hDC,clientRect,chartRect);
+	DrawSNPower(hDC, clientRect, chartRect);
 }
 
 
-void	CAxisImpl::DrawFrame(HDC hDC)//, RECT clientRect, RECT chartRect)
+void	CAxisImpl::DrawFrame(HDC hDC, const RECT &clientRect, const RECT &chartRect)
 {
 	HPEN hPen, hOldPen;
 	HBRUSH hBrush, hOldBrush;
@@ -711,12 +947,12 @@ void	CAxisImpl::DrawFrame(HDC hDC)//, RECT clientRect, RECT chartRect)
 	if(m_bSelected)
 	{
 		if(m_pPlot->GetLightLineSize()<=0)return;
-		hPen = CreatePen(m_pPlot->GetLigntLineStyle(), m_pPlot->GetLightLineSize(), m_pPlot->GetSelectColor());
+		hPen = CreatePen(m_pPlot->GetSelectLineStyle(), m_pPlot->GetSelectLineSize(), m_pPlot->GetSelectColor());
 	}
 	else if(m_bLighted)
 	{
 		if(m_pPlot->GetLightLineSize()<=0)return;
-		hPen = CreatePen(m_pPlot->GetLigntLineStyle(), m_pPlot->GetLightLineSize(), m_pPlot->GetLightColor());
+		hPen = CreatePen(m_bBorderShow?m_pPlot->GetLightLineStyle():PS_DASHDOT, m_bBorderShow?m_nBorderSize+1:1, m_pPlot->GetLightColor());
 	}
 	else if(m_bBorderShow)
 	{
@@ -746,8 +982,28 @@ void	CAxisImpl::DrawFrame(HDC hDC)//, RECT clientRect, RECT chartRect)
 	hOldPen = (HPEN)SelectObject(hDC, hPen);
 	hOldBrush = (HBRUSH)SelectObject(hDC, hBrush);
 
-	RECT rect = GetPlotRectWithoutBar( hDC );//, clientRect, chartRect );
-	Rectangle(hDC,rect.left,rect.top,rect.right,rect.bottom);
+	////////////////////////////////////////
+	//optimize calculation of rect
+// 	static RECT rtL[kMaxAxes], rtS[kMaxAxes], rt[kMaxAxes];
+// 	if(!RectEqual(rtL[m_nLocation], clientRect) || !RectEqual(rtS[m_nLocation], chartRect) || m_pPlot->IsForceUpdateAxes())
+// 	{
+// 		rt[m_nLocation] = GetPlotRectWithoutBar(hDC, clientRect,chartRect);
+// 		rtL[m_nLocation] = clientRect;
+// 		rtS[m_nLocation] = chartRect;
+// 	}
+// 	RECT rect = rt[m_nLocation];
+
+	RECT rect = GetPlotRectWithoutBarQuick(hDC, clientRect, chartRect);
+	//original
+//	RECT rect = GetPlotRectWithoutBar( hDC, clientRect, chartRect );
+
+	//ugly repair
+	RECT edgeRect = {rect.left, rect.top, rect.right+1, rect.bottom+1};
+	if(!DrawRectEdgeGuarded(hDC, edgeRect))	/* [DX-FULLSWAP-P4K-plotcall] */
+	{
+		if(!DrawRectBrushGuarded(hDC, edgeRect))	/* [DX-P5A-bgcall] */
+			if(!DrawRectFullGuarded(hDC,rect.left, rect.top, rect.right+1, rect.bottom+1)) Rectangle(hDC,rect.left, rect.top, rect.right+1, rect.bottom+1) /* [DX-P6D-rect] */;
+	}
 
 	SelectObject(hDC,hOldBrush);
 	DeleteObject(hBrush);
@@ -756,7 +1012,7 @@ void	CAxisImpl::DrawFrame(HDC hDC)//, RECT clientRect, RECT chartRect)
 }
 
 
-void CAxisImpl::DrawTitle(HDC hDC)//, RECT clientRect, RECT chartRect)
+void CAxisImpl::DrawTitle(HDC hDC, const RECT &clientRect, const RECT &chartRect)
 {
 	if( m_strTitle == _TEXT("") || !m_bShowTitle )return;
 
@@ -766,9 +1022,9 @@ void CAxisImpl::DrawTitle(HDC hDC)//, RECT clientRect, RECT chartRect)
 	LOGFONT logFont;
 	COLORREF titlecolor;
 
-	textRect = GetTitleRect(hDC);//, clientRect,chartRect);// also set height of title font and ticklabel font
-	// Adding offset
-	OffsetRect(&textRect, m_sizeTitleOffset.cx, m_sizeTitleOffset.cy);
+	textRect = GetTitleRectCache(hDC, clientRect,chartRect);// also set height of title font and ticklabel font
+// 	// Adding offset
+// 	OffsetRect(&textRect, m_sizeTitleOffset.cx, m_sizeTitleOffset.cy);
 	
 	logFont=m_lfTitleFont;
 	logFont.lfHeight = m_nRealTitleHeight;
@@ -788,12 +1044,13 @@ void CAxisImpl::DrawTitle(HDC hDC)//, RECT clientRect, RECT chartRect)
 	x0 = textRect.left;
 	y0 = textRect.top;
 
-	if(!IsXAxis() && m_bYTitleVerticle)
+	if(!IsXAxis() && m_bYTitleVertical)
 	{
 		switch( GetLocation() )
 		{
 		case kLocationLeft:
 		case kLocationCenterVL:
+bl:
 			logFont.lfEscapement = 900;
 			logFont.lfOrientation = 900;
 			x0 = textRect.left;
@@ -801,10 +1058,21 @@ void CAxisImpl::DrawTitle(HDC hDC)//, RECT clientRect, RECT chartRect)
 			break;
 		case kLocationRight:
 		case kLocationCenterVR:
+br:
 			logFont.lfEscapement = 2700;
 			logFont.lfOrientation = 2700;
 			x0 = textRect.right;
 			y0 = textRect.top;
+			break;
+		case kLocationVZero:
+			if(IsAxisLower())
+			{
+				goto bl;
+			}
+			else
+			{
+				goto br;
+			}
 			break;
 		default:
 			break;
@@ -817,17 +1085,17 @@ void CAxisImpl::DrawTitle(HDC hDC)//, RECT clientRect, RECT chartRect)
 	
 	//if(GetLocation() == kLocationBottom || GetLocation() == kLocationTop
 	//	|| GetLocation() == kLocationCenterHB || GetLocation() == kLocationCenterHT)
-	if(IsXAxis() || !m_bYTitleVerticle)
+	if(IsXAxis() || !m_bYTitleVertical)
 	{
 		RECT rect;
 		rect.left = rect.right = x0;
 		rect.bottom = rect.top = y0;
-		DrawText(hDC, m_strTitle.c_str(), (int)m_strTitle.length(), &rect, DT_CALCRECT);
-		DrawText(hDC, m_strTitle.c_str(), (int)m_strTitle.length(), &rect, DT_CENTER);
+		if(!DrawTextGuarded(hDC, m_strTitle.c_str(), (int)m_strTitle.length(), &rect, DT_CALCRECT)) DrawText(hDC, m_strTitle.c_str(), (int)m_strTitle.length(), &rect, DT_CALCRECT) /* [DX-P6A-text] */;
+		if(!DrawTextGuarded(hDC, m_strTitle.c_str(), (int)m_strTitle.length(), &rect, DT_CENTER)) DrawText(hDC, m_strTitle.c_str(), (int)m_strTitle.length(), &rect, DT_CENTER) /* [DX-P6A-text] */;
 	}
 	else
 	{
-		TextOut(hDC, x0, y0, m_strTitle.c_str(), (int)m_strTitle.length());
+		if(!TextOutGuarded(hDC, x0, y0, m_strTitle.c_str(), (int)m_strTitle.length())) TextOut(hDC, x0, y0, m_strTitle.c_str(), (int)m_strTitle.length()) /* [DX-P6A-text] */;
 	}
 
 	SelectObject(hDC, hOldFont );
@@ -843,7 +1111,9 @@ void CAxisImpl::DrawTitle(HDC hDC)//, RECT clientRect, RECT chartRect)
 		hOldBrush = (HBRUSH)SelectObject(hDC, hBrush);
 
 		//FrameRect(hDC, &textRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
-		Rectangle(hDC, textRect.left, textRect.top, textRect.right, textRect.bottom);
+		RECT titleEdgeRect = {textRect.left, textRect.top, textRect.right, textRect.bottom};
+		if(!DrawRectEdgeGuarded(hDC, titleEdgeRect))	/* [DX-FULLSWAP-P4K-titlecall] */
+			if(!DrawRectFullGuarded(hDC, textRect.left, textRect.top, textRect.right, textRect.bottom)) Rectangle(hDC, textRect.left, textRect.top, textRect.right, textRect.bottom) /* [DX-P6D-rect] */;
 		
 		SelectObject(hDC, hOldBrush);
 		SelectObject(hDC, hOldPen);
@@ -852,11 +1122,11 @@ void CAxisImpl::DrawTitle(HDC hDC)//, RECT clientRect, RECT chartRect)
 }
 
 
-void CAxisImpl::DrawAxisLine(HDC hDC)//, RECT clientRect, RECT chartRect)
+void CAxisImpl::DrawAxisLine(HDC hDC, const RECT &clientRect, const RECT &chartRect)
 {
 	if(!m_bShowAxisLine)return;
 	
-	RECT chartRect = GetPlot()->GetLastPlotRect();
+//	RECT chartRect = GetPlot()->GetLastPlotRect();
 	//POINT tmpPoint;
 	bool bX = IsXAxis() ;
 	double pfRange[2];
@@ -864,8 +1134,10 @@ void CAxisImpl::DrawAxisLine(HDC hDC)//, RECT clientRect, RECT chartRect)
 	else m_pPlot->GetYRange(pfRange);
 	if( fabs( pfRange[1] - pfRange[0] ) <= fMinVal )return;
 
+	RECT chartRct = chartRect;
+
 	if(m_bColorBar)
-		chartRect = GetPseudoChartRect( );//chartRect);
+		chartRct = GetPseudoChartRect(chartRct);
 
 	HPEN		hPen,hOldPen;
 
@@ -875,29 +1147,42 @@ void CAxisImpl::DrawAxisLine(HDC hDC)//, RECT clientRect, RECT chartRect)
 	switch( GetLocation() )
 	{
 	case kLocationLeft:
-		MoveToEx(hDC,chartRect.left - m_nAxisGap, chartRect.bottom,NULL);
-		LineTo(hDC,chartRect.left - m_nAxisGap, chartRect.top);
+		MoveToEx(hDC,chartRct.left - m_nAxisGap, chartRct.bottom,NULL);
+		if(!LineToGuarded(hDC,chartRct.left - m_nAxisGap, chartRct.top)) LineTo(hDC,chartRct.left - m_nAxisGap, chartRct.top) /* [DX-P6B-line] */;
 		break;
 	case kLocationRight:
-		MoveToEx(hDC,chartRect.right + m_nAxisGap, chartRect.bottom,NULL);
-		LineTo(hDC,chartRect.right + m_nAxisGap, chartRect.top);
+		MoveToEx(hDC,chartRct.right + m_nAxisGap, chartRct.bottom,NULL);
+		if(!LineToGuarded(hDC,chartRct.right + m_nAxisGap, chartRct.top)) LineTo(hDC,chartRct.right + m_nAxisGap, chartRct.top) /* [DX-P6B-line] */;
 		break;
 	case kLocationBottom:
-		MoveToEx(hDC,chartRect.left, chartRect.bottom + m_nAxisGap,NULL);
-		LineTo(hDC,chartRect.right, chartRect.bottom + m_nAxisGap);
+		MoveToEx(hDC,chartRct.left, chartRct.bottom + m_nAxisGap,NULL);
+		if(!LineToGuarded(hDC,chartRct.right, chartRct.bottom + m_nAxisGap)) LineTo(hDC,chartRct.right, chartRct.bottom + m_nAxisGap) /* [DX-P6B-line] */;
 		break;
 	case kLocationTop:
-		MoveToEx(hDC,chartRect.left, chartRect.top - m_nAxisGap, NULL);
-		LineTo(hDC,chartRect.right, chartRect.top - m_nAxisGap );
+		MoveToEx(hDC,chartRct.left, chartRct.top - m_nAxisGap, NULL);
+		if(!LineToGuarded(hDC,chartRct.right, chartRct.top - m_nAxisGap )) LineTo(hDC,chartRct.right, chartRct.top - m_nAxisGap ) /* [DX-P6B-line] */;
 		break;
 	case kLocationCenterVL:
 	case kLocationCenterVR:
-		MoveToEx(hDC,(chartRect.left+chartRect.right)/2,chartRect.bottom,NULL);
-		LineTo(hDC,(chartRect.left+chartRect.right)/2,chartRect.top);
+		MoveToEx(hDC,(chartRct.left+chartRct.right)/2,chartRct.bottom,NULL);
+		if(!LineToGuarded(hDC,(chartRct.left+chartRct.right)/2,chartRct.top)) LineTo(hDC,(chartRct.left+chartRct.right)/2,chartRct.top) /* [DX-P6B-line] */;
+		break;	// [FA1] S2: center-vertical (VL/VR) axis fell through into horizontal (HB/HT) case, drawing an extra cross line
 	case kLocationCenterHB:
 	case kLocationCenterHT:
-		MoveToEx(hDC,chartRect.left,(chartRect.top+chartRect.bottom)/2,NULL);
-		LineTo(hDC,chartRect.right,(chartRect.top+chartRect.bottom)/2);
+		MoveToEx(hDC,chartRct.left,(chartRct.top+chartRct.bottom)/2,NULL);
+		if(!LineToGuarded(hDC,chartRct.right,(chartRct.top+chartRct.bottom)/2)) LineTo(hDC,chartRct.right,(chartRct.top+chartRct.bottom)/2) /* [DX-P6B-line] */;
+		break;
+	case kLocationVZero:
+		long X0;
+		X0 = GetPlotCord(0.0, chartRct, m_pPlot->GetXRange(), m_pPlot->IsXOpposite(), true, -1.0);
+		MoveToEx(hDC,X0,chartRct.bottom,NULL);
+		if(!LineToGuarded(hDC,X0,chartRct.top)) LineTo(hDC,X0,chartRct.top) /* [DX-P6B-line] */;
+		break;
+	case kLocationHZero:
+		long Y0;
+		Y0 = GetPlotCord(0.0, chartRct, m_pPlot->GetYRange(), m_pPlot->IsYOpposite(), false, -1.0);
+		MoveToEx(hDC,chartRct.left,Y0,NULL);
+		if(!LineToGuarded(hDC,chartRct.right,Y0)) LineTo(hDC,chartRct.right,Y0) /* [DX-P6B-line] */;
 		break;
 	}
 	SelectObject(hDC,hOldPen);
@@ -905,9 +1190,9 @@ void CAxisImpl::DrawAxisLine(HDC hDC)//, RECT clientRect, RECT chartRect)
 }
 
 
-void CAxisImpl::DrawAxisArrows(HDC hDC)//, RECT clientRect, RECT chartRect)
+void CAxisImpl::DrawAxisArrows(HDC hDC, const RECT &clientRect, const RECT &chartRect)
 {
-	RECT chartRect = GetPlot()->GetLastPlotRect();
+//	RECT chartRect = GetPlot()->GetLastPlotRect();
 
 	bool bX = IsXAxis() ;
 	double pfRange[2];
@@ -915,8 +1200,9 @@ void CAxisImpl::DrawAxisArrows(HDC hDC)//, RECT clientRect, RECT chartRect)
 	else m_pPlot->GetYRange(pfRange);
 	if( fabs( pfRange[1] - pfRange[0] ) <= fMinVal )return;
 
+	RECT chartRct = chartRect;
 	if(m_bColorBar)
-		chartRect = GetPseudoChartRect( );//chartRect);
+		chartRct = GetPseudoChartRect(chartRct);
 	
 	HPEN		hPen,hOldPen;
 	HBRUSH		hBrush, hOldBrush;
@@ -934,38 +1220,38 @@ void CAxisImpl::DrawAxisArrows(HDC hDC)//, RECT clientRect, RECT chartRect)
 		case kLocationLeft:
 			if(!m_bArrowReverse)
 			{
-				point.x = chartRect.left - m_nAxisGap;
-				point.y = chartRect.bottom - m_nArrowRatio*m_nArrowSize;
+				point.x = chartRct.left - m_nAxisGap;
+				point.y = chartRct.bottom - m_nArrowRatio*m_nArrowSize;
 			}
 			else
 			{
-				point.x = chartRect.left - m_nAxisGap;
-				point.y = chartRect.bottom;
+				point.x = chartRct.left - m_nAxisGap;
+				point.y = chartRct.bottom;
 			}
 			goto yStart;
 		case kLocationRight:
 			if(!m_bArrowReverse)
 			{
-				point.x = chartRect.right + m_nAxisGap;
-				point.y = chartRect.bottom - m_nArrowRatio*m_nArrowSize;
+				point.x = chartRct.right + m_nAxisGap;
+				point.y = chartRct.bottom - m_nArrowRatio*m_nArrowSize;
 			}
 			else
 			{
-				point.x = chartRect.right + m_nAxisGap;
-				point.y = chartRect.bottom;
+				point.x = chartRct.right + m_nAxisGap;
+				point.y = chartRct.bottom;
 			}
 			goto yStart;
 		case kLocationCenterVL:
 		case kLocationCenterVR:
 			if(!m_bArrowReverse)
 			{
-				point.x = (chartRect.left + chartRect.right)/2;
-				point.y = chartRect.bottom - m_nArrowRatio*m_nArrowSize;
+				point.x = (chartRct.left + chartRct.right)/2;
+				point.y = chartRct.bottom - m_nArrowRatio*m_nArrowSize;
 			}
 			else
 			{
-				point.x = (chartRect.left + chartRect.right)/2;
-				point.y = chartRect.bottom;
+				point.x = (chartRct.left + chartRct.right)/2;
+				point.y = chartRct.bottom;
 			}
 yStart:
 			DrawArrow(hDC, point, false, hPen, hBrush, false);
@@ -973,38 +1259,38 @@ yStart:
 		case kLocationBottom:
 			if(!m_bArrowReverse)
 			{
-				point.x = chartRect.left + m_nArrowRatio*m_nArrowSize;
-				point.y = chartRect.bottom + m_nAxisGap;
+				point.x = chartRct.left + m_nArrowRatio*m_nArrowSize;
+				point.y = chartRct.bottom + m_nAxisGap;
 			}
 			else
 			{
-				point.x = chartRect.left;
-				point.y = chartRect.bottom + m_nAxisGap;
+				point.x = chartRct.left;
+				point.y = chartRct.bottom + m_nAxisGap;
 			}
 			goto xStart;
 		case kLocationTop:
 			if(!m_bArrowReverse)
 			{
-				point.x = chartRect.left + m_nArrowRatio*m_nArrowSize;
-				point.y = chartRect.top - m_nAxisGap;
+				point.x = chartRct.left + m_nArrowRatio*m_nArrowSize;
+				point.y = chartRct.top - m_nAxisGap;
 			}
 			else
 			{
-				point.x = chartRect.left;
-				point.y = chartRect.top - m_nAxisGap;
+				point.x = chartRct.left;
+				point.y = chartRct.top - m_nAxisGap;
 			}
 			goto xStart;
 		case kLocationCenterHB:
 		case kLocationCenterHT:
 			if(!m_bArrowReverse)
 			{
-				point.x = chartRect.left + m_nArrowRatio*m_nArrowSize;
-				point.y = (chartRect.bottom + chartRect.top)/2;
+				point.x = chartRct.left + m_nArrowRatio*m_nArrowSize;
+				point.y = (chartRct.bottom + chartRct.top)/2;
 			}
 			else
 			{
-				point.x = chartRect.left;
-				point.y = (chartRect.bottom + chartRect.top)/2;
+				point.x = chartRct.left;
+				point.y = (chartRct.bottom + chartRct.top)/2;
 			}
 xStart:
 			DrawArrow(hDC, point, true, hPen, hBrush, false);
@@ -1021,38 +1307,38 @@ xStart:
 		case kLocationLeft:
 			if(!m_bArrowReverse)
 			{
-				point.x = chartRect.left - m_nAxisGap;
-				point.y = chartRect.top;
+				point.x = chartRct.left - m_nAxisGap;
+				point.y = chartRct.top;
 			}
 			else
 			{
-				point.x = chartRect.left - m_nAxisGap;
-				point.y = chartRect.top + m_nArrowRatio*m_nArrowSize;
+				point.x = chartRct.left - m_nAxisGap;
+				point.y = chartRct.top + m_nArrowRatio*m_nArrowSize;
 			}
 			goto yEnd;
 		case kLocationRight:
 			if(!m_bArrowReverse)
 			{
-				point.x = chartRect.right + m_nAxisGap;
-				point.y = chartRect.top;
+				point.x = chartRct.right + m_nAxisGap;
+				point.y = chartRct.top;
 			}
 			else
 			{
-				point.x = chartRect.right + m_nAxisGap;
-				point.y = chartRect.top + m_nArrowRatio*m_nArrowSize;
+				point.x = chartRct.right + m_nAxisGap;
+				point.y = chartRct.top + m_nArrowRatio*m_nArrowSize;
 			}
 			goto yEnd;
 		case kLocationCenterVL:
 		case kLocationCenterVR:
 			if(!m_bArrowReverse)
 			{
-				point.x = (chartRect.left + chartRect.right)/2;
-				point.y = chartRect.top;
+				point.x = (chartRct.left + chartRct.right)/2;
+				point.y = chartRct.top;
 			}
 			else
 			{
-				point.x = (chartRect.left + chartRect.right)/2;
-				point.y = chartRect.top + m_nArrowRatio*m_nArrowSize;
+				point.x = (chartRct.left + chartRct.right)/2;
+				point.y = chartRct.top + m_nArrowRatio*m_nArrowSize;
 			}
 			
 yEnd:
@@ -1061,38 +1347,38 @@ yEnd:
 		case kLocationBottom:
 			if(!m_bArrowReverse)
 			{
-				point.x = chartRect.right;
-				point.y = chartRect.bottom + m_nAxisGap;
+				point.x = chartRct.right;
+				point.y = chartRct.bottom + m_nAxisGap;
 			}
 			else
 			{
-				point.x = chartRect.right - m_nArrowRatio*m_nArrowSize;
-				point.y = chartRect.bottom + m_nAxisGap;
+				point.x = chartRct.right - m_nArrowRatio*m_nArrowSize;
+				point.y = chartRct.bottom + m_nAxisGap;
 			}
 			goto xEnd;
 		case kLocationTop:
 			if(!m_bArrowReverse)
 			{
-				point.x = chartRect.right;
-				point.y = chartRect.top - m_nAxisGap;
+				point.x = chartRct.right;
+				point.y = chartRct.top - m_nAxisGap;
 			}
 			else
 			{
-				point.x = chartRect.right - m_nArrowRatio*m_nArrowSize;
-				point.y = chartRect.top - m_nAxisGap;
+				point.x = chartRct.right - m_nArrowRatio*m_nArrowSize;
+				point.y = chartRct.top - m_nAxisGap;
 			}
 			goto xEnd;
 		case kLocationCenterHB:
 		case kLocationCenterHT:
 			if(!m_bArrowReverse)
 			{
-				point.x = chartRect.right;
-				point.y = (chartRect.bottom + chartRect.top)/2;
+				point.x = chartRct.right;
+				point.y = (chartRct.bottom + chartRct.top)/2;
 			}
 			else
 			{
-				point.x = chartRect.right - m_nArrowRatio*m_nArrowSize;
-				point.y = (chartRect.bottom + chartRect.top)/2;
+				point.x = chartRct.right - m_nArrowRatio*m_nArrowSize;
+				point.y = (chartRct.bottom + chartRct.top)/2;
 			}
 xEnd:
 			DrawArrow(hDC, point, true, hPen, hBrush, true);
@@ -1109,16 +1395,17 @@ xEnd:
 }
 
 
-void CAxisImpl::DrawMajorTicks(HDC hDC)//, RECT clientRect, RECT chartRect)
+void CAxisImpl::DrawMajorTicks(HDC hDC, const RECT &clientRect, const RECT &chartRect)
 {
-	RECT chartRect = GetPlot()->GetLastPlotRect();
+//	RECT chartRect = GetPlot()->GetLastPlotRect();
 
 	if(!m_bShowMajorTicks)return;
 
 	bool bX = IsXAxis() ;
 
+	RECT chartRct = chartRect;
 	if(m_bColorBar)
-		chartRect = GetPseudoChartRect( );//chartRect);
+		chartRct = GetPseudoChartRect(chartRct);
 
 	double position, range;
 
@@ -1145,7 +1432,7 @@ void CAxisImpl::DrawMajorTicks(HDC hDC)//, RECT clientRect, RECT chartRect)
 	double pfRange[2];
 	if(bX) m_pPlot->GetXRange(pfRange);
 	else m_pPlot->GetYRange(pfRange);
-	bool bFloat = (bX?m_pPlot->IsFloatXTicks():m_pPlot->IsFloatYTicks());
+	bool bFloat = (bX?m_pPlot->IsXFloatTicks():m_pPlot->IsYFloatTicks());
 	double fTickMax = (bX?m_pPlot->GetXTickMax():m_pPlot->GetYTickMax());
 	double fTickMin = (bX?m_pPlot->GetXTickMin():m_pPlot->GetYTickMin());
 
@@ -1158,7 +1445,8 @@ void CAxisImpl::DrawMajorTicks(HDC hDC)//, RECT clientRect, RECT chartRect)
 		range = fTickMax - fTickMin;
 	}
 	
-	tickMarkLength = m_nTickLength;
+	// [FIX FT3] float-tick positions are ABSOLUTE DATA VALUES: map with pfRange, not [TickMin,TickMax] (G3 reverted, plan A)
+	tickMarkLength = m_fTickLength;
 
 	int nTicks, nMinorTicks;
 	if(bX)
@@ -1172,101 +1460,97 @@ void CAxisImpl::DrawMajorTicks(HDC hDC)//, RECT clientRect, RECT chartRect)
 		nMinorTicks = m_pPlot->GetYMinorTickCount();
 	}
 	
-	interval = range/(nTicks+1); //GetMajorTickPosValue(1) - GetMajorTickPosValue(0);
-	tickScale = interval /nMinorTicks;
+	interval = (nTicks+1!=0)? range/(nTicks+1) : 0.0; // [FIX GH-F3] guard nTicks==-1
+	tickScale = (nMinorTicks!=0)? interval /nMinorTicks : 0.0; // [FIX GH-F3] guard nMinorTicks==0
 
 	//then draw ticks and marks
-	for( i = 0; i <= nTicks+1; i++ )
+	for( i = 0; i <= nTicks+1; ++i )
 	{
 		position = m_pPlot->GetMajorTickPosValue( bX?0:1, i );
 
 		if(IsXAxis())
 		{
-			//startPoint = GetLocation() == kLocationBottom?chartRect.bottom:chartRect.top;
+			//startPoint = GetLocation() == kLocationBottom?chartRct.bottom:chartRct.top;
 			if(GetLocation()==kLocationBottom)
-				startPoint = chartRect.bottom + m_nAxisGap;
+				startPoint = chartRct.bottom + m_nAxisGap;
 			else if(GetLocation()==kLocationTop)
-				startPoint = chartRect.top - m_nAxisGap;
+				startPoint = chartRct.top - m_nAxisGap;
+			else if(GetLocation()==kLocationCenterHB || GetLocation()==kLocationCenterHT)
+				startPoint = (chartRct.bottom + chartRct.top)/2;
 			else
-				startPoint = (chartRect.bottom + chartRect.top)/2;
-			scale = (double)abs(chartRect.right - chartRect.left) / (pfRange[1] - pfRange[0]);
+				startPoint = GetPlotCord(0.0, chartRct, m_pPlot->GetYRange(), m_pPlot->IsYOpposite(), false, -1);
+			scale = (fabs(pfRange[1]-pfRange[0])>fMinVal)? (double)abs(chartRct.right - chartRct.left)/(pfRange[1]-pfRange[0]) : 0.0; // [FIX GH-F1]
 			// Major Tick marks
 			switch(m_nTickPosition)
 			{
 			case kTickPositionNone:
 				goto NoMajorTick;
 			case kTickPositionOuter:
-				switch( GetLocation() )
+
+				if(IsAxisLower())
 				{
-				case kLocationBottom:
-				case kLocationCenterHB:
 					tickPoint.y = startPoint - tickMarkLength;
-					break;
-				default:
+				}
+				else
+				{
 					tickPoint.y = startPoint;
 				}
 				break;
 			case kTickPositionInner:
-				switch( GetLocation() )
+
+				if(IsAxisLower())
 				{
-				case kLocationBottom:
-				case kLocationCenterHB:
 					tickPoint.y = startPoint;
-					break;
-				default:
+				}
+				else
+				{
 					tickPoint.y = startPoint - tickMarkLength;
 				}
 				break;
 			default:
 				tickPoint.y = startPoint - tickMarkLength/2;
 			}
-			if(!m_pPlot->IsXOpposite())
-				tickPoint.x = chartRect.left + (long)((position-pfRange[0]) * scale);
-			else
-				tickPoint.x = chartRect.right - (long)((position-pfRange[0]) * scale);
+			tickPoint.x = GetPlotCord(position, chartRct, pfRange, m_pPlot->IsXOpposite(), true, scale);
 			MoveToEx(hDC, tickPoint.x, tickPoint.y, NULL );
 			tickPoint.y += tickMarkLength;
-			LineTo(hDC, tickPoint.x, tickPoint.y );
+			if(!LineToGuarded(hDC, tickPoint.x, tickPoint.y )) LineTo(hDC, tickPoint.x, tickPoint.y ) /* [DX-P6B-line] */;
 		}
 		else
 		{
 			// Major Tick marks
-			//startPoint = (GetLocation()==kLocationLeft?chartRect.left:chartRect.right);
+			//startPoint = (GetLocation()==kLocationLeft?chartRct.left:chartRct.right);
 			if(GetLocation()==kLocationLeft)
-				startPoint = chartRect.left - m_nAxisGap;
+				startPoint = chartRct.left - m_nAxisGap;
 			else if(GetLocation()==kLocationRight)
-				startPoint = chartRect.right + m_nAxisGap;
+				startPoint = chartRct.right + m_nAxisGap;
+			else if(GetLocation()==kLocationCenterVL || GetLocation()==kLocationCenterVR)
+				startPoint = (chartRct.left + chartRct.right)/2;
 			else
-				startPoint = (chartRect.left + chartRect.right)/2;
+				startPoint = GetPlotCord(0.0, chartRct, m_pPlot->GetXRange(), m_pPlot->IsXOpposite(), true, -1);
 			
-			scale = fabs(double(chartRect.bottom - chartRect.top)) / (pfRange[1] - pfRange[0]);
-			if(!m_pPlot->IsYOpposite())
-				tickPoint.y = chartRect.bottom - (long)((position-pfRange[0]) * scale);
-			else
-				tickPoint.y = chartRect.top + (long)((position-pfRange[0]) * scale);
+			scale = (fabs(pfRange[1]-pfRange[0])>fMinVal)? fabs(double(chartRct.bottom - chartRct.top))/(pfRange[1]-pfRange[0]) : 0.0; // [FIX GH-F1]
+			tickPoint.y = GetPlotCord(position, chartRct, pfRange, m_pPlot->IsYOpposite(), false, scale);
 			switch( m_nTickPosition )
 			{
 			case kTickPositionNone:
 				goto NoMajorTick;
 			case kTickPositionOuter:
-				switch( GetLocation() )
+				if(IsAxisLower())
 				{
-				case kLocationLeft:
-				case kLocationCenterVL:
 					tickPoint.x = startPoint;
-					break;
-				default:
+				}
+				else
+				{
 					tickPoint.x = startPoint - tickMarkLength;
 				}
 				break;
 			case kTickPositionInner:
-				switch( GetLocation() )
+				if(IsAxisLower())
 				{
-				case kLocationLeft:
-				case kLocationCenterVL:
 					tickPoint.x = startPoint - tickMarkLength;
-					break;
-				default:
+				}
+				else
+				{
 					tickPoint.x = startPoint;
 				}
 				break;
@@ -1275,7 +1559,7 @@ void CAxisImpl::DrawMajorTicks(HDC hDC)//, RECT clientRect, RECT chartRect)
 			}
 			MoveToEx(hDC, tickPoint.x, tickPoint.y, NULL );
 			tickPoint.x += tickMarkLength;
-			LineTo( hDC, tickPoint.x, tickPoint.y );
+			if(!LineToGuarded( hDC, tickPoint.x, tickPoint.y )) LineTo( hDC, tickPoint.x, tickPoint.y ) /* [DX-P6B-line] */;
 		}
 
 	}
@@ -1286,14 +1570,15 @@ NoMajorTick:
 }
 
 
-void CAxisImpl::DrawMinorTicks(HDC hDC)//, RECT clientRect, RECT chartRect)
+void CAxisImpl::DrawMinorTicks(HDC hDC, const RECT &clientRect, const RECT &chartRect)
 {
-	RECT chartRect = GetPlot()->GetLastPlotRect();
+//	RECT chartRect = GetPlot()->GetLastPlotRect();
 
 	if(!m_bShowMinorTicks)return;
 
+	RECT chartRct = chartRect;
 	if(m_bColorBar)
-		chartRect = GetPseudoChartRect( );//chartRect);
+		chartRct = GetPseudoChartRect(chartRct);
 
 	double position, range;
 	
@@ -1319,7 +1604,7 @@ void CAxisImpl::DrawMinorTicks(HDC hDC)//, RECT clientRect, RECT chartRect)
 	hOldPen = (HPEN)SelectObject(hDC,hPen);
 
 	bool bX = IsXAxis() ;
-	bool bFloat = (bX?m_pPlot->IsFloatXTicks():m_pPlot->IsFloatYTicks());
+	bool bFloat = (bX?m_pPlot->IsXFloatTicks():m_pPlot->IsYFloatTicks());
 
 	double pfRange[2];
 	if(bX) m_pPlot->GetXRange(pfRange);
@@ -1346,7 +1631,8 @@ void CAxisImpl::DrawMinorTicks(HDC hDC)//, RECT clientRect, RECT chartRect)
 	{
 		range =fTickMax - fTickMin;
 	}
-	minorTickMarkLength = m_nMinorTickLength;
+	// [FIX FT3] float-tick positions are ABSOLUTE DATA VALUES: map with pfRange, not [TickMin,TickMax] (G3 reverted, plan A)
+	minorTickMarkLength = m_fMinorTickLength;
 
 	interval = range/(nTicks+1);;
 	tickScale = interval / nMinorTicks;
@@ -1379,56 +1665,52 @@ void CAxisImpl::DrawMinorTicks(HDC hDC)//, RECT clientRect, RECT chartRect)
 	
 	minorPos = new double[nMinorTicks+1];
 	//then draw ticks and marks
-	for( i = startIdx; i <= endIdx; i++ )
+	for( i = startIdx; i <= endIdx; ++i )
 	{
 		position = m_pPlot->GetMajorTickPosValue( bX?0:1, i );
 
 		if(IsXAxis())
 		{
 			if(GetLocation()==kLocationBottom)
-				startPoint = chartRect.bottom + m_nAxisGap;
+				startPoint = chartRct.bottom + m_nAxisGap;
 			else if(GetLocation()==kLocationTop)
-				startPoint = chartRect.top - m_nAxisGap;
+				startPoint = chartRct.top - m_nAxisGap;
+			else if(GetLocation()==kLocationCenterHB || GetLocation()==kLocationCenterHT)
+				startPoint = (chartRct.bottom + chartRct.top)/2;
 			else
-				startPoint = (chartRect.bottom + chartRect.top)/2;
-			//startPoint = GetLocation() == kLocationBottom?chartRect.bottom:chartRect.top;
-			scale = (double)abs(chartRect.right - chartRect.left) / (pfRange[1] - pfRange[0]);
+				startPoint = GetPlotCord(0.0, chartRct, m_pPlot->GetYRange(), m_pPlot->IsYOpposite(), false, -1);
+			//startPoint = GetLocation() == kLocationBottom?chartRct.bottom:chartRct.top;
+			scale = (fabs(pfRange[1]-pfRange[0])>fMinVal)? (double)abs(chartRct.right - chartRct.left)/(pfRange[1]-pfRange[0]) : 0.0; // [FIX GH-F1]
 			
 			// Minor tick marks
 			//minorPos = new double[nMinorTicks+1];
 			m_pPlot->GetMinorTickPosValue(bX?0:1, i, minorPos);
 			
-			for( j = 1; j < nMinorTicks; j++ )
+			for( j = 1; j < nMinorTicks; ++j )
 			{
 				if(minorPos[j] < pfRange[0] || minorPos[j] > pfRange[1])continue;
-				//tickPoint.x = chartRect.left + (long)((position-m_Range[0]+j*tickScale) * scale);
-				if(!m_pPlot->IsXOpposite())
-					tickPoint.x = chartRect.left + (long)((minorPos[j] - pfRange[0]) * scale);
-				else
-					tickPoint.x = chartRect.right - (long)((minorPos[j] - pfRange[0]) * scale);
+				tickPoint.x = GetPlotCord(minorPos[j], chartRct, pfRange, m_pPlot->IsXOpposite(), true, scale);
 				switch( m_nMinorTickPosition )
 				{
 				case kTickPositionNone:
 					goto NoMinorTick;
 				case kTickPositionOuter:
-					switch( GetLocation() )
+					if(IsAxisLower())
 					{
-					case kLocationBottom:
-					case kLocationCenterHB:
 						tickPoint.y = startPoint - minorTickMarkLength;
-						break;
-					default:
+					}
+					else
+					{
 						tickPoint.y = startPoint;
 					}
 					break;
 				case kTickPositionInner:
-					switch( GetLocation() )
+					if(IsAxisLower())
 					{
-					case kLocationBottom:
-					case kLocationCenterHB:
 						tickPoint.y = startPoint;
-						break;
-					default:
+					}
+					else
+					{
 						tickPoint.y = startPoint - minorTickMarkLength;
 					}
 					break;
@@ -1437,57 +1719,53 @@ void CAxisImpl::DrawMinorTicks(HDC hDC)//, RECT clientRect, RECT chartRect)
 				}
 				MoveToEx(hDC, tickPoint.x, tickPoint.y, NULL );
 				tickPoint.y += minorTickMarkLength;
-				LineTo(hDC, tickPoint.x, tickPoint.y );
+				if(!LineToGuarded(hDC, tickPoint.x, tickPoint.y )) LineTo(hDC, tickPoint.x, tickPoint.y ) /* [DX-P6B-line] */;
 			}
 			//delete []minorPos;
 		}
 		else
 		{
 			// Major Tick marks
-			//startPoint = (GetLocation()==kLocationLeft?chartRect.left:chartRect.right);
+			//startPoint = (GetLocation()==kLocationLeft?chartRct.left:chartRct.right);
 			if(GetLocation()==kLocationLeft)
-				startPoint = chartRect.left - m_nAxisGap;
+				startPoint = chartRct.left - m_nAxisGap;
 			else if(GetLocation()==kLocationRight)
-				startPoint = chartRect.right + m_nAxisGap;
+				startPoint = chartRct.right + m_nAxisGap;
+			else if(GetLocation()==kLocationCenterVL || GetLocation()==kLocationCenterVR)
+				startPoint = (chartRct.left + chartRct.right)/2;
 			else
-				startPoint = (chartRect.left + chartRect.right)/2;
+				startPoint = GetPlotCord(0.0, chartRct, m_pPlot->GetXRange(), m_pPlot->IsXOpposite(), true, -1);
 			
-			scale = fabs(double(chartRect.bottom - chartRect.top)) / (pfRange[1] - pfRange[0]);
+			scale = (fabs(pfRange[1]-pfRange[0])>fMinVal)? fabs(double(chartRct.bottom - chartRct.top))/(pfRange[1]-pfRange[0]) : 0.0; // [FIX GH-F1]
 			// Minor tick marks
 			//minorPos = new double[nMinorTicks+1];
 			m_pPlot->GetMinorTickPosValue(bX?0:1, i, minorPos);
 			
-			for( j = 1; j < nMinorTicks; j++ )
+			for( j = 1; j < nMinorTicks; ++j )
 			{
 				if(minorPos[j] < pfRange[0] || minorPos[j] > pfRange[1])continue;
-				//tickPoint.y = chartRect.bottom - (long)((position-m_Range[0]+j*tickScale) * scale);
-				if(!m_pPlot->IsYOpposite())
-					tickPoint.y = chartRect.bottom - (long)((minorPos[j] - pfRange[0]) * scale);
-				else
-					tickPoint.y = chartRect.top + (long)((minorPos[j] - pfRange[0]) * scale);
+				tickPoint.y = GetPlotCord(minorPos[j], chartRct, pfRange, m_pPlot->IsYOpposite(), false, scale);
 				switch( m_nMinorTickPosition )
 				{
 				case kTickPositionNone:
 					goto NoMinorTick;
 				case kTickPositionOuter:
-					switch( GetLocation() )
+					if(IsAxisLower())
 					{
-					case kLocationLeft:
-					case kLocationCenterVL:
 						tickPoint.x = startPoint;
-						break;
-					default:
+					}
+					else
+					{
 						tickPoint.x = startPoint - minorTickMarkLength;
 					}
 					break;
 				case kTickPositionInner:
-					switch( GetLocation() )
+					if(IsAxisLower())
 					{
-					case kLocationLeft:
-					case kLocationCenterVL:
 						tickPoint.x = startPoint - minorTickMarkLength;
-						break;
-					default:
+					}
+					else
+					{
 						tickPoint.x = startPoint;
 					}
 					break;
@@ -1496,44 +1774,38 @@ void CAxisImpl::DrawMinorTicks(HDC hDC)//, RECT clientRect, RECT chartRect)
 				}
 				MoveToEx(hDC, tickPoint.x, tickPoint.y, NULL );
 				tickPoint.x += minorTickMarkLength;
-				LineTo(hDC, tickPoint.x, tickPoint.y );
+				if(!LineToGuarded(hDC, tickPoint.x, tickPoint.y )) LineTo(hDC, tickPoint.x, tickPoint.y ) /* [DX-P6B-line] */;
 			}
 			//delete []minorPos;
 		}
 	}
-	delete []minorPos;
+	
 NoMinorTick:
+	delete []minorPos;
 	SelectObject(hDC,hOldPen);
 	DeleteObject(hPen);
 }
 
 
-void CAxisImpl::DrawTickLabels(HDC hDC)//, RECT clientRect, RECT chartRect)
+void CAxisImpl::DrawTickLabels(HDC hDC, const RECT &clientRect, const RECT &chartRect)
 {
-	RECT chartRect = GetPlot()->GetLastPlotRect();
+//	RECT chartRect = GetPlot()->GetLastPlotRect();
 
 	if(!m_bTickLabelShow)return;
 
+	RECT chartRct = chartRect;
 	if(m_bColorBar)
-	{
-		chartRect = GetPseudoChartRect( );//chartRect);
-	}
+		chartRct = GetPseudoChartRect(chartRct);
 
-	double position, range;
+	double position;
 	
 	HFONT		hFont,hOldFont;
 	LOGFONT		logFont;
 	RECT			textRect;
-	SIZE			tmSize={0,0};
 	unsigned int	textMode;
-	int				maxTickLength;
-	double		scale, interval,tickScale;
 	int			i,sign;
-	long		startPoint;
-	POINT		tickPoint;
 	int			tickMarkLength;
 	tstring		tickLabel;
-	SIZE		labelExtent={0,0};
 	
 	COLORREF	ticklabelcolor;
 	if(m_bSameColor)
@@ -1548,23 +1820,37 @@ void CAxisImpl::DrawTickLabels(HDC hDC)//, RECT clientRect, RECT chartRect)
 	// the following functin is called in GetTitleRect
 	// when no title, the following function do not execute, we cannot get a good ticklabelheight
 	if(m_strTitle==_TEXT(""))
-		GetRealTickLabelDimension(hDC);//, chartRect);
+		GetRealTickLabelDimensionCache(hDC, chartRct);
 	
 	// now ready
 	logFont = m_lfLabelFont;
 	logFont.lfHeight = m_nRealTickLabelHeight;
+	int x0,y0;
+	
+	if(m_bXLabelRotate)
+	{
+		if(m_nXLabelRotateMethod == kLabelRotateL)
+		{
+			logFont.lfEscapement = 900;
+			logFont.lfOrientation = 900;
+		}
+		else
+		{
+			logFont.lfEscapement = 2700;
+			logFont.lfOrientation = 2700;
+		}
+	}
 
 	hFont = CreateFontIndirect( &logFont );
 	hOldFont = (HFONT)SelectObject(hDC,hFont);
 
 	bool bX = IsXAxis() ;
-	bool bFloat = (bX?m_pPlot->IsFloatXTicks():m_pPlot->IsFloatYTicks());
+	bool bFloat = (bX?m_pPlot->IsXFloatTicks():m_pPlot->IsYFloatTicks());
 	
 	double pfRange[2];
 	if(bX) m_pPlot->GetXRange(pfRange);
 	else m_pPlot->GetYRange(pfRange);
-	double fTickMax = (bX?m_pPlot->GetXTickMax():m_pPlot->GetYTickMax());
-	double fTickMin = (bX?m_pPlot->GetXTickMin():m_pPlot->GetYTickMin());
+
 	int nTicks, nMinorTicks;
 	if(bX)
 	{
@@ -1577,8 +1863,7 @@ void CAxisImpl::DrawTickLabels(HDC hDC)//, RECT clientRect, RECT chartRect)
 		nMinorTicks = m_pPlot->GetYMinorTickCount();
 	}
 	
-	range = pfRange[1] - pfRange[0];
-	tickMarkLength = GetMaxTickLength();//m_nTickLength;
+	tickMarkLength = GetMaxTickLength();//m_fTickLength;
 	
 	// Setup of ranges, pens
 	int nOldBkMode = SetBkMode(hDC, TRANSPARENT );
@@ -1605,30 +1890,49 @@ void CAxisImpl::DrawTickLabels(HDC hDC)//, RECT clientRect, RECT chartRect)
 	
 	// For moving our labels and titles, we need to be away
 	// from the longest tick mark
-	maxTickLength = GetMaxTickLength();
 
 	// Do we add or subtract distance to move labels?
 	if( GetLocation() == kLocationBottom || GetLocation() == kLocationRight
 		|| m_nLocation == kLocationCenterHB || m_nLocation == kLocationCenterVR)
-		sign = -1; else sign = 1;
-	
-	if(!bX)
+		sign = -1;
+	else sign = 1;
+	if( GetLocation() == kLocationHZero || GetLocation() == kLocationVZero )
 	{
-		interval = m_pPlot->GetMajorTickPosValue(bX?0:1, 1) - m_pPlot->GetMajorTickPosValue(bX?0:1, 0);
-		tickScale = interval / nMinorTicks;
+		if(GetLocation() == kLocationHZero)
+		{
+			if(IsAxisLower())sign = -1;
+			else sign = 1;
+		}
+		else
+		{
+			if(IsAxisLower())sign = 1;
+			else sign = -1;
+		}
 	}
-	else
+
+	//????????????????????
+	RECT maxRect={0, 0, 0, 0};
+	if(bX && m_bXLabelRotate)
 	{
-		interval = (fTickMax - fTickMin)/(nTicks-1);
-		tickScale = interval / nMinorTicks;
+		position = m_pPlot->GetMajorTickPosValue( bX?0:1, 0 );		
+		tickLabel = GetMajorTickLabel( 0 );
+		maxRect = GetLabelRect(0, tickLabel, hDC, clientRect, chartRct, logFont, bX, bFloat, pfRange, sign, position, tickMarkLength);
+		for(i=0; i<=nTicks+1; ++i)
+		{
+			position = m_pPlot->GetMajorTickPosValue( bX?0:1, i );		
+			tickLabel = GetMajorTickLabel( i );
+			textRect = GetLabelRect(i, tickLabel, hDC, clientRect, chartRct, logFont, bX, bFloat, pfRange, sign, position, tickMarkLength);
+			if(textRect.bottom>maxRect.bottom)maxRect.bottom=textRect.bottom;
+			if(textRect.top<maxRect.top)maxRect.top=textRect.top;
+		}
 	}
 	
 	//then draw ticks and marks
-	for( i = 0; i <= nTicks+1; i++ )
+	for( i = 0; i <= nTicks+1; ++i )
 	{
 		if(m_bTickLabelSEOnly)
 		{
-			if( (i != 0) && (i != (bX?m_pPlot->GetXTickCount():m_pPlot->GetYTickCount())+1))continue;
+			if( (i != 0) && (i != nTicks+1))continue;
 		}
 		
 		position = m_pPlot->GetMajorTickPosValue( bX?0:1, i );
@@ -1636,107 +1940,74 @@ void CAxisImpl::DrawTickLabels(HDC hDC)//, RECT clientRect, RECT chartRect)
 		// Hide this label
 		if(CheckLabelHiden(position))continue;
 
-		if(IsXAxis())
-		{
-			//startPoint = (GetLocation() == kLocationBottom || GetLocation() == kLocationCenterHB)?chartRect.bottom:chartRect.top;
-			if(GetLocation() == kLocationBottom)
-				startPoint = chartRect.bottom + m_nAxisGap;
-			else if(GetLocation() == kLocationTop)
-				startPoint = chartRect.top - m_nAxisGap;
-			else
-				startPoint = (chartRect.bottom + chartRect.top)/2;
-			
-			scale = (double)abs(chartRect.right - chartRect.left) / range;
-			
-			// Tick labels
-			if(!m_pPlot->IsXOpposite())
-				tickPoint.x = chartRect.left + (long)((position-pfRange[0]) * scale);
-			else
-				tickPoint.x = chartRect.right - (long)((position-pfRange[0]) * scale);
-			//tickPoint.y = startPoint - sign*tickMarkLength/2;
-			tickPoint.y = startPoint - sign*(tickMarkLength + m_nLabelGap);
-			
-			tickLabel = GetMajorTickLabel( i );
-			//
-			MyGetTextExtentPoint(hDC, &logFont, tickLabel, 0, &labelExtent);
-			textRect.left = tickPoint.x - labelExtent.cx/2;
-			textRect.right = tickPoint.x + labelExtent.cx/2;
-			
-			if(GetLocation() == kLocationBottom || GetLocation() == kLocationCenterHB)
-			{
-				textRect.top = tickPoint.y;
-				textRect.bottom = textRect.top + labelExtent.cy;
-				
-				if(IsTwoStoreyX() && i%2==1)
-					OffsetRect(&textRect, 0, labelExtent.cy);
-			}
-			else
-			{
-				textRect.bottom = tickPoint.y;
-				textRect.top = textRect.bottom - labelExtent.cy;
-				
-				if(IsTwoStoreyX()  && i%2==1)
-					OffsetRect(&textRect, 0, -labelExtent.cy);
-			}
-			OffsetRect(&textRect, m_sizeLabelOffset.cx, m_sizeLabelOffset.cy);// Adding offset
-			
-			//
-			DrawText(hDC, tickLabel.c_str(), (int)tickLabel.length(), (LPRECT)&textRect, textMode );
+		tickLabel = GetMajorTickLabel( i );
 
+		textRect = GetLabelRect(i, tickLabel, hDC, clientRect, chartRct, logFont, bX, bFloat, pfRange, sign, position, tickMarkLength);
+
+		if(m_bTickLabelWithdraw)
+		{
+			if(bX)
+			{
+				if( (!m_pPlot->IsXOpposite() && i==0) || (m_pPlot->IsXOpposite() && i==nTicks+1) )
+				{
+					OffsetRect(&textRect, Width(textRect)/2.0+m_nTickLabelWithdrawLength, 0);
+				}
+				if( (!m_pPlot->IsXOpposite() && i==nTicks+1) || (m_pPlot->IsXOpposite() && i==0) )
+				{
+					OffsetRect(&textRect, -Width(textRect)/2.0-m_nTickLabelWithdrawLength, 0);
+				}
+			}
+			else
+			{
+				if( (!m_pPlot->IsYOpposite() && i==0) || (m_pPlot->IsYOpposite() && i==nTicks+1) )
+				{
+					OffsetRect(&textRect, 0, -Height(textRect)/2.0-m_nTickLabelWithdrawLength);
+				}
+				if( (!m_pPlot->IsYOpposite() && i==nTicks+1) || (m_pPlot->IsYOpposite() && i==0) )
+				{
+					OffsetRect(&textRect, 0, Height(textRect)/2.0+m_nTickLabelWithdrawLength);
+				}
+			}
+		}
+
+		x0 = textRect.left;
+		y0 = textRect.top;
+		if(m_bXLabelRotate)
+		{
+			if(m_nXLabelRotateMethod == kLabelRotateL)
+			{
+				x0 = textRect.left;
+				y0 = maxRect.bottom;//????
+			}
+			else
+			{
+				x0 = textRect.right;
+				y0 = textRect.top;
+			}
+		}
+
+		//Set Manual Label Color
+		if(m_bManualLabelColor && i<(int)m_vcrManualLabelColors.size())
+		{
+			SetTextColor(hDC, m_vcrManualLabelColors[i]);
+		}
+		//DrawText(hDC, tickLabel.c_str(), (int)tickLabel.length(), (LPRECT)&textRect, textMode );
+		if(bX && m_bXLabelRotate)
+		{
+			if(!TextOutGuarded(hDC, x0, y0, tickLabel.c_str(), (int)tickLabel.length())) TextOut(hDC, x0, y0, tickLabel.c_str(), (int)tickLabel.length()) /* [DX-P6A-text] */;
 		}
 		else
 		{
-			// Major Tick marks
-			//startPoint = ((GetLocation()==kLocationLeft || GetLocation()==kLocationCenterVL)?chartRect.left:chartRect.right);
-			if(GetLocation() == kLocationLeft)
-				startPoint = chartRect.left - m_nAxisGap;
-			else if(GetLocation() == kLocationRight)
-				startPoint = chartRect.right + m_nAxisGap;
-			else
-				startPoint = (chartRect.left + chartRect.right)/2;
-			
-			scale = fabs(double(chartRect.bottom - chartRect.top)) / range;
-			
-			// Tick labels
-			if(!m_pPlot->IsYOpposite())
-				tickPoint.y = chartRect.bottom - (long)((position-pfRange[0]) * scale);
-			else
-				tickPoint.y = chartRect.top + (long)((position-pfRange[0]) * scale);
-			//tickPoint.x = startPoint - sign*tickMarkLength/2;
-			tickPoint.x = startPoint - sign*(tickMarkLength + m_nLabelGap);
-			tickLabel = GetMajorTickLabel( i );
-			//TEST
-			TCHAR *str = (TCHAR *)tickLabel.c_str();
-			//
-			MyGetTextExtentPoint(hDC, &logFont, tickLabel, 0, &labelExtent);
-			textRect.top = tickPoint.y - labelExtent.cy/2;
-			textRect.bottom = tickPoint.y + labelExtent.cy/2;
-			
-			if(GetLocation() == kLocationLeft || GetLocation() == kLocationCenterVL)
-			{
-				textRect.right = tickPoint.x;
-				textRect.left = textRect.right - labelExtent.cx;
-			}
-			else
-			{
-				textRect.left = tickPoint.x;
-				textRect.right = textRect.left + labelExtent.cx;
-			}
-
-			if(m_bSciNotation && GetPowerMag()!=0)
-			{
-				if(m_nLocation == kLocationLeft || m_nLocation == kLocationCenterVL)
-				{
-					SIZE sizeSN = GetSizeSN(hDC);
-					OffsetRect(&textRect, -sizeSN.cx, 0);
-				}
-				
-			}
-
-			OffsetRect(&textRect, m_sizeLabelOffset.cx, m_sizeLabelOffset.cy);// Adding offset
-			
-			DrawText(hDC, tickLabel.c_str(), (int)tickLabel.length(), (LPRECT)&textRect, textMode );
-
+			RECT rect;
+			rect.left = rect.right = x0;
+			rect.bottom = rect.top = y0;
+			if(!DrawTextGuarded(hDC, tickLabel.c_str(), (int)tickLabel.length(), &rect, DT_CALCRECT)) DrawText(hDC, tickLabel.c_str(), (int)tickLabel.length(), &rect, DT_CALCRECT) /* [DX-P6A-text] */;
+			if(!DrawTextGuarded(hDC, tickLabel.c_str(), (int)tickLabel.length(), &rect, DT_CENTER)) DrawText(hDC, tickLabel.c_str(), (int)tickLabel.length(), &rect, DT_CENTER) /* [DX-P6A-text] */;
+		}
+		//Reset Label Color
+		if(m_bManualLabelColor && i<(int)m_vcrManualLabelColors.size())
+		{
+			SetTextColor(hDC, ticklabelcolor);
 		}
 	}
 	
@@ -1747,20 +2018,35 @@ void CAxisImpl::DrawTickLabels(HDC hDC)//, RECT clientRect, RECT chartRect)
 }
 
 
-void	CAxisImpl::DrawColorBar(HDC hDC)//, RECT clientRect, RECT chartRect)
+void	CAxisImpl::DrawColorBar(HDC hDC, const RECT &clientRect, const RECT &chartRect)
 {
 	if(!m_bColorBar)return;
 
-	RECT barRect;
+	// [FIX R3] removed function-local static cache (re-entrancy hazard); compute directly.
+	RECT barRect = GetBarRect(hDC, clientRect, chartRect);
 	if(IsXAxis())
 	{
-		barRect = GetBarRect(hDC);//, clientRect, chartRect);
-		GradientRect(hDC, barRect, kGradientL2R, m_crBarColor1, m_crBarColor2);
+		//barRect = GetBarRect(hDC, clientRect, chartRect);
+		if(!m_bColorBarUserDrawing || m_fcnUserBarDraw==0)
+		{
+			GradientRect(hDC, barRect, kGradientL2R, m_crBarColor1, m_crBarColor2);
+		}
+		else
+		{
+			(*m_fcnUserBarDraw)(hDC, barRect, true, m_pUserBarDrawData);
+		}
 	}
 	else
 	{
-		barRect = GetBarRect(hDC);//, clientRect, chartRect);
-		GradientRect(hDC, barRect, kGradientT2B, m_crBarColor2, m_crBarColor1);
+		//barRect = GetBarRect(hDC, clientRect, chartRect);
+		if(!m_bColorBarUserDrawing || m_fcnUserBarDraw==0)
+		{
+			GradientRect(hDC, barRect, kGradientT2B, m_crBarColor2, m_crBarColor1);
+		}
+		else
+		{
+			(*m_fcnUserBarDraw)(hDC, barRect, false, m_pUserBarDrawData);
+		}
 	}
 }
 
@@ -1838,12 +2124,16 @@ void	CAxisImpl::DrawArrow(HDC hDC, POINT point, bool bHor, HPEN hPen, HBRUSH hBr
 		pPt[3].y = point.y + m_nArrowSize;
 	}
 	hRgn = CreatePolygonRgn(pPt, 4, ALTERNATE);
-	FillRgn(hDC, hRgn, hBrush);
+	if(!FillPolygonBrush(hDC, hRgn, hBrush))	/* [DX-P5A-arrowcall] */
+	{
+		if(!FillPolygonSolid(hDC, pPt, 4, hBrush))	/* [DX-FULLSWAP-P4J-arrowcall] */
+			FillRgn(hDC, hRgn, hBrush);
+	}
 	DeleteObject(hRgn);
 }
 
 
-void	CAxisImpl::DrawSNPower(HDC hDC)//, RECT clientRect, RECT chartRect)
+void	CAxisImpl::DrawSNPower(HDC hDC, const RECT &clientRect, const RECT &chartRect)
 {
 	if(!m_bSciNotation || GetPowerMag()==0 || !m_bTickLabelShow)return;
 
@@ -1852,7 +2142,7 @@ void	CAxisImpl::DrawSNPower(HDC hDC)//, RECT clientRect, RECT chartRect)
 	SIZE sizeSA = GetSizeAntilog(hDC);
 	SIZE sizeSP = GetSizePower(hDC);
 
-	snRect = GetSNRect(hDC);//, clientRect, chartRect);
+	snRect = GetSNRect(hDC, clientRect, chartRect);
 	
 	saRect = snRect;
 	saRect.right -= sizeSP.cx;
@@ -1895,8 +2185,9 @@ void	CAxisImpl::DrawSNPower(HDC hDC)//, RECT clientRect, RECT chartRect)
 	hOldFont = (HFONT)SelectObject(hDC,hFont);
 
 	tstring strSA = _T("x10");
-	DrawText(hDC, strSA.c_str(), (int)strSA.length(), (LPRECT)&saRect, textMode );
+	if(!DrawTextGuarded(hDC, strSA.c_str(), (int)strSA.length(), (LPRECT)&saRect, textMode )) DrawText(hDC, strSA.c_str(), (int)strSA.length(), (LPRECT)&saRect, textMode ) /* [DX-P6A-text] */;
 
+	SelectObject(hDC, hOldFont); // [FIX GH-H1] deselect font A before deleting (was still selected -> GDI violation)
 	DeleteObject(hFont);
 	logFont.lfHeight = long(logFont.lfHeight*m_fSnFontRatio);
 	hFont = CreateFontIndirect( &logFont );
@@ -1906,7 +2197,7 @@ void	CAxisImpl::DrawSNPower(HDC hDC)//, RECT clientRect, RECT chartRect)
 	tstring strSP;
 	tostr<<GetPowerMag();
 	strSP = tostr.str();
-	DrawText(hDC, strSP.c_str(), (int)strSP.length(), (LPRECT)&spRect, textMode );
+	if(!DrawTextGuarded(hDC, strSP.c_str(), (int)strSP.length(), (LPRECT)&spRect, textMode )) DrawText(hDC, strSP.c_str(), (int)strSP.length(), (LPRECT)&spRect, textMode ) /* [DX-P6A-text] */;
 
 	SelectObject(hDC, hOldFont);
 	DeleteObject(hFont);
@@ -1919,27 +2210,15 @@ void	CAxisImpl::DrawSNPower(HDC hDC)//, RECT clientRect, RECT chartRect)
 	//FrameRect(hDC, &spRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
 }
 
-/*
-tstring	CAxisImpl::GetTimeString(time_t theTime)
+void	CAxisImpl::EraseAxis(HDC hDC, COLORREF cr, const RECT &clientRect, const RECT &chartRect )
 {
-	TCHAR strLabel[32];
-	struct tm *myTm;
-	
-#if defined(_MSC_VER) && (_MSC_VER>=1300)
-	myTm = new struct tm;
-	localtime_s(myTm, &theTime);
-#else
-	myTm = localtime(&theTime);
-#endif
-	
-	memset(strLabel, 0, sizeof(TCHAR)*32);
-	_tcsftime(strLabel, 31, m_strTimeFormat.c_str(), myTm);
+	RECT rect = GetPlotRectWithoutBarQuick(hDC, clientRect, chartRect);
 
-#if defined(_MSC_VER) && (_MSC_VER>=1300)
-	delete myTm;
-#endif
-	return strLabel;
-}*/
+	//HBRUSH hBrush = CreateSolidBrush(cr);
+	//FillRect(hDC, &rect, hBrush);
+	//DeleteObject(hBrush);
+	if(m_pPlot)m_pPlot->DrawBkgndInRectRgn(hDC, rect);
+}
 
 // Returns the rectangle, in the current coordinate space,
 // that the axis will take up. Used to adjust the size
@@ -1958,7 +2237,7 @@ SIZE	CAxisImpl::GetMinDisplaySize( HDC hDC )
 		MyGetTextExtentPoint(hDC, &m_lfTitleFont, m_strTitle, 0, &minSize);
 
 		// for y and title not verticle
-		if(!IsXAxis() && !m_bYTitleVerticle)
+		if(!IsXAxis() && !m_bYTitleVertical)
 			swap(minSize.cx, minSize.cy);
 
 		// add gap of title and labels
@@ -1980,19 +2259,31 @@ SIZE	CAxisImpl::GetMinDisplaySize( HDC hDC )
 			while( keepGoing == true )
 			{
 				int nMaxLabelWidth=0;
-				for(i=0; i<nTicks+2; i++)
+				int nLabelHeight=0;
+				for(i=0; i<nTicks+2; ++i)
 				{
 					tickLabel=GetMajorTickLabel(i);
 					//GetTextExtentPoint(hDC, tickLabel.c_str(),tickLabel.length(),&labelExtent );
 					MyGetTextExtentPoint(hDC, &logFont, tickLabel, 0, &labelExtent );
 					if(labelExtent.cx>nMaxLabelWidth)nMaxLabelWidth=labelExtent.cx;
 				}
+				nLabelHeight = labelExtent.cy;
 				if(bX)
 				{
-					if( nMaxLabelWidth > (m_bTwoStoreyX?2:1)*abs(chartRect.right - chartRect.left) / (nTicks<0?(nTicks+2):(nTicks+1)) && logFont.lfHeight > 4 )
-						logFont.lfHeight--;
+					if(!m_bXLabelRotate)
+					{
+						if( nMaxLabelWidth > (m_bTwoStoreyX?2:1)*abs(chartRect.right - chartRect.left) / (nTicks<0?(nTicks+2):(nTicks+1)) && logFont.lfHeight > 4 )
+							logFont.lfHeight--;
+						else
+							keepGoing = false;
+					}
 					else
-						keepGoing = false;
+					{
+						if( nLabelHeight > abs(chartRect.right - chartRect.left) / (nTicks<0?(nTicks+2):(nTicks+1)) && logFont.lfHeight > 4 )
+							logFont.lfHeight--;
+						else
+							keepGoing = false;
+					}
 				}
 				else
 				{
@@ -2008,18 +2299,23 @@ SIZE	CAxisImpl::GetMinDisplaySize( HDC hDC )
 
 		SIZE		temp={0,0}, temp2={0,0};
 		tstring strLabel;
-		for( i = 0; i <= nTicks+1; i++ )
+		for( i = 0; i <= nTicks+1; ++i )
 		{
 			strLabel = GetMajorTickLabel(i);
 			//MyGetTextExtentPoint(hDC, &m_lfLabelFont, strLabel, 0,&temp);
 			MyGetTextExtentPoint(hDC, &logFont, strLabel, 0,&temp);
-			
-			// special
-			if(bX && IsTwoStoreyX())temp.cy*=2;
+
+			if(bX && m_bXLabelRotate)
+			{
+				swap(temp.cx, temp.cy);
+				temp.cy += m_nXLabelRotateModification;
+			}
 			
 			if( temp.cx > temp2.cx ) temp2.cx = temp.cx;
 			if( temp.cy > temp2.cy ) temp2.cy = temp.cy;
 		}
+		// Two Storey
+		if(bX && IsTwoStoreyX())temp2.cy*=2;
 
 		// Some approximate spacings
 		if(!bX)
@@ -2043,7 +2339,7 @@ SIZE	CAxisImpl::GetMinDisplaySize( HDC hDC )
 	}
 	
 	// Finally the tick marks
-	//minSize.cy += max(m_nMinorTickLength, m_nTickLength)/2;//Infact, this line should be changed with the tick position
+	//minSize.cy += max(m_fMinorTickLength, m_fTickLength)/2;//Infact, this line should be changed with the tick position
 	minSize.cy += GetMaxTickLength();
 	minSize.cy += m_nLabelGap;
 
@@ -2052,13 +2348,9 @@ SIZE	CAxisImpl::GetMinDisplaySize( HDC hDC )
 //		|| m_nLocation == kLocationCenterVL || m_nLocation == kLocationCenterVR)
 	if(!bX)
 	{
-		SIZE	temp={minSize.cy,minSize.cx};
-		return temp;
+		swap(minSize.cy,minSize.cx);
 	}
-	else
-	{
-		return minSize;
-	}
+	return minSize;
 }
 
 // These are always returned axis-specific
@@ -2072,9 +2364,11 @@ SIZE	CAxisImpl::GetMinDisplaySize( HDC hDC )
 // chart. It assumes that the first and last tick marks
 // go on the end of the axis. This may change in the future.
 
-SIZE	CAxisImpl::GetPaddingSize( HDC hDC, RECT chartRect )
+SIZE	CAxisImpl::GetPaddingSize( HDC hDC, const RECT &chartRect )
 {
 	SIZE		temp1={0,0}, temp2={0,0};
+	if(m_bTickLabelWithdraw)return temp2;
+
 	int			i;
 //	TEXTMETRIC	tm;
 	bool bX = IsXAxis();
@@ -2092,7 +2386,7 @@ SIZE	CAxisImpl::GetPaddingSize( HDC hDC, RECT chartRect )
 			MyGetTextExtentPoint(hDC, &m_lfLabelFont, strLabel, 0,&temp1);
 			if(IsXAxis())
 			{
-				if( i == 0 ) temp2.cx = temp1.cx / 2; else temp2.cy = temp1.cx / 2;
+				if( i == 0 ) temp2.cx = (m_bXLabelRotate?temp1.cy:temp1.cx) / 2; else temp2.cy = (m_bXLabelRotate?temp1.cy:temp1.cx) / 2;
 			}
 			else
 			{
@@ -2123,15 +2417,23 @@ SIZE	CAxisImpl::GetPaddingSize( HDC hDC )
 	return GetPaddingSize( hDC, GetPlot()->GetLastPlotRect());
 }
 
-SIZE	CAxisImpl::GetPaddingSizeForFloatTicks( HDC hDC, RECT chartRect )
+SIZE	CAxisImpl::GetPaddingSizeForFloatTicks( HDC hDC, const RECT &chartRect )
 {
 	//RECT chartRect = GetPlot()->GetLastPlotRect();
 	//first time
-	if(Width(chartRect)==0 || Height(chartRect)==0)
-		chartRect = GetPlot()->GetLastClientRect();
+	if(m_bTickLabelWithdraw)
+	{
+		SIZE zs = {0, 0};
+		return zs;
+	}
+
+	RECT chtRect = chartRect;
+
+	if(Width(chtRect)==0 || Height(chtRect)==0)
+		chtRect = GetPlot()->GetLastClientRect();
 
 	bool bX = IsXAxis() ;
-	bool bFloat = (bX?m_pPlot->IsFloatXTicks():m_pPlot->IsFloatYTicks());
+	bool bFloat = (bX?m_pPlot->IsXFloatTicks():m_pPlot->IsYFloatTicks());
 	
 	double pfRange[2];
 	if(bX) m_pPlot->GetXRange(pfRange);
@@ -2139,7 +2441,7 @@ SIZE	CAxisImpl::GetPaddingSizeForFloatTicks( HDC hDC, RECT chartRect )
 	double fTickMax = (bX?m_pPlot->GetXTickMax():m_pPlot->GetYTickMax());
 	double fTickMin = (bX?m_pPlot->GetXTickMin():m_pPlot->GetYTickMin());
 
-	SIZE paddingSize = GetPaddingSize(hDC, chartRect);
+	SIZE paddingSize = GetPaddingSize(hDC, chtRect);
 	if(!bFloat)return paddingSize;
 
 	double scale;
@@ -2147,11 +2449,11 @@ SIZE	CAxisImpl::GetPaddingSizeForFloatTicks( HDC hDC, RECT chartRect )
 
 	if(bX)
 	{
-		scale = (double)abs(chartRect.right - chartRect.left) / (pfRange[1] - pfRange[0]);
+		scale = (fabs(pfRange[1]-pfRange[0])>fMinVal)? (double)abs(chtRect.right - chtRect.left)/(pfRange[1]-pfRange[0]) : 0.0; // [FIX GH-F1]
 	}
 	else
 	{
-		scale = (double)abs(chartRect.bottom - chartRect.top) / (pfRange[1] - pfRange[0]);
+		scale = (fabs(pfRange[1]-pfRange[0])>fMinVal)? (double)abs(chtRect.bottom - chtRect.top)/(pfRange[1]-pfRange[0]) : 0.0; // [FIX GH-F1]
 	}
 
 	leftLow = (fTickMin - pfRange[0])*scale;
@@ -2174,7 +2476,7 @@ SIZE	CAxisImpl::GetPaddingSizeForFloatTicks( HDC hDC, RECT chartRect )
 SIZE	CAxisImpl::GetSize( HDC hDC )
 {
 	bool bX = IsXAxis() ;
-	bool bFloat = (bX?m_pPlot->IsFloatXTicks():m_pPlot->IsFloatYTicks());
+	bool bFloat = (bX?m_pPlot->IsXFloatTicks():m_pPlot->IsYFloatTicks());
 	
 	double pfRange[2];
 	if(bX) m_pPlot->GetXRange(pfRange);
@@ -2207,7 +2509,7 @@ SIZE	CAxisImpl::GetSize( HDC hDC )
 
 bool		CAxisImpl::CheckLabelHiden(double val)
 {
-	for(int i=0; i<(int)m_vRanges4LabelHiden.size(); i++)
+	for(int i=0; i<(int)m_vRanges4LabelHiden.size(); ++i)
 	{
 		if((val - m_vRanges4LabelHiden[i].val[0])*(m_vRanges4LabelHiden[i].val[1] - val)>=0)
 		{
@@ -2220,18 +2522,18 @@ bool		CAxisImpl::CheckLabelHiden(double val)
 void		CAxisImpl::ApplyMapAlternated()
 {
 	if(!m_bMapAlternateMode)return;
-	if(!m_bReplaceLabel)return;
+	if(!m_bManualLabel)return;
 	double gap;
 	bool bX = IsXAxis();
 	if(bX)
 	{
-		if(!GetPlot()->IsFloatXTicks())return;
+		if(!GetPlot()->IsXFloatTicks())return;
 		if(!GetPlot()->IsXGapDetermined())return;
 		gap = GetPlot()->GetXTickGap();
 	}
 	else
 	{
-		if(!GetPlot()->IsFloatYTicks())return;
+		if(!GetPlot()->IsYFloatTicks())return;
 		if(!GetPlot()->IsYGapDetermined())return;
 		gap = GetPlot()->GetYTickGap();
 	}
@@ -2244,7 +2546,7 @@ void		CAxisImpl::ApplyMapAlternated()
 	tstring tickLabel;
 	int tickCnt;
 	tickCnt = bX?m_pPlot->GetXTickCount():m_pPlot->GetYTickCount();
-	for(i=0; i<=tickCnt+1; i++)
+	for(i=0; i<=tickCnt+1; ++i)
 	{
 		tickVal = m_pPlot->GetMajorTickPosValue(bX?0:1, i);
 		n = (tickVal - m_fMapAlternateStartVal)/gap;
@@ -2263,21 +2565,42 @@ tstring		CAxisImpl::GetMajorTickLabel( int whichTick )
 	bool bX = IsXAxis() ;
 	bool bLog = (bX?m_pPlot->IsXLogarithm():m_pPlot->IsYLogarithm());
 
+	if(whichTick == 0 && m_bReplaceFirstLabel)
+	{
+		return m_strAlternateFirstLabel;
+	}
+	int nTicks = bX?m_pPlot->GetXTickCount():m_pPlot->GetYTickCount();
+	if(whichTick == nTicks+1 && m_bReplaceLastLabel )
+	{
+		return m_strAlternateLastLabel;
+	}
+
 	tstring			tickLabel;
 	
-	if(!m_bReplaceLabel)
+	if(!m_bManualLabel)
 	{
-		double			value = m_pPlot->GetMajorTickPosValue( bX?0:1, whichTick );
+		double			value = m_pPlot->GetMajorTickPosValue( bX?0:1, whichTick ); // [FIX CM4] switch to DATA units
+		// [FIX CM4] ScaleFactor / MinusTicks / time are LINEAR transforms of
+		// the displayed data value. On a log axis they used to act on log10
+		// units and were then exponentiated, turning 2*x into x^2 and -x
+		// into 1/x. Convert first so both coordinate modes agree.
+		if(bLog)value = pow(10.0, value);
+		// ????任
+		value = m_fScaleFactorA * value + m_fScaleFactorB;
+
 		if(m_bMinusTicks)value*=-1.0;
 		if(m_bSciNotation)
 		{
-			if(!bLog)value /= pow(10.0, GetPowerMag());
-			else value -= GetPowerMag();
+			// [FIX CM4] Now a plain /10^mag on the label value in BOTH
+			// modes; the old log-space subtraction only worked because
+			// the antilog used to happen after the transform.
+			value /= pow(10.0, GetPowerMag());
 		}
 
-		if(!m_bTime)
+		TCHAR tstr[64];
+		if(!m_bTime || bLog) // [FIX CM4] time formatting is undefined on a log axis
 		{
-			TCHAR tstr[64];
+			
 			if(!bLog)
 			{
 #if defined(_MSC_VER) && (_MSC_VER>=1300)
@@ -2289,19 +2612,40 @@ tstring		CAxisImpl::GetMajorTickLabel( int whichTick )
 			else
 			{
 #if defined(_MSC_VER) && (_MSC_VER>=1300)
-				_stprintf_s(tstr, 64, m_strLabelFormat.c_str(), pow(10.0, value));
+				_stprintf_s(tstr, 64, m_strLabelFormat.c_str(), value); // [FIX CM4] already antilogged
 #else
-				_stprintf(tstr, m_strLabelFormat.c_str(), pow(10.0, value));
+				_stprintf(tstr, m_strLabelFormat.c_str(), value); // [FIX CM4] already antilogged
 #endif
 			}
 			tickLabel = tstr;
 		}
 		else
 		{
-			//for safety
-			if(value<0.0)value=0.0;
-			//tickLabel = GetTimeString((time_t)value);
-			MyTime2Str((time_t)value, tickLabel, m_strTimeFormat);
+			if(!m_bMixTime)
+			{
+				//for safety
+				if(value<0.0)value=0.0;
+				MyTime2Str((time_t)value, tickLabel, m_strTimeFormat);
+			}
+			else
+			{
+				int v1 = (int)floor(value);
+				double v2 = value-v1;
+				MyTime2Str(m_timeBase+v1, tickLabel, m_strTimeFormat);
+
+				if(v2>DBL_EPSILON || !m_bOmitZeroDecimalTime)
+				{
+#if defined(_MSC_VER) && (_MSC_VER>=1300)
+					_stprintf_s(tstr, 64, m_strDecimalTimeFormat.c_str(), v2);
+#else
+					_stprintf(tstr, m_strDecimalTimeFormat.c_str(), v2);
+#endif
+					tstring str = tstr;
+					trimright(str, _TEXT("0"));
+					tickLabel += str;
+				}
+				
+			}
 		}
 	}
 	else
@@ -2317,6 +2661,18 @@ tstring		CAxisImpl::GetMajorTickLabel( int whichTick )
 		tickLabel = m_strLabelPrefix + tickLabel;
 	if(tickLabel != _TEXT("") && m_strLabelSuffix != _TEXT(""))
 		tickLabel += m_strLabelSuffix;
+
+	if(bX && m_bTickLabelSEOnly && m_bTickLabelWithdraw)
+	{
+		if( (!m_pPlot->IsXOpposite() && whichTick==0) || (m_pPlot->IsXOpposite() && whichTick==m_pPlot->GetXTickCount()+1) )
+		{
+			tickLabel = __TEXT("[")+tickLabel;
+		}
+		if( (!m_pPlot->IsXOpposite() && whichTick==m_pPlot->GetXTickCount()+1) || (m_pPlot->IsXOpposite() && whichTick==0) )
+		{
+			tickLabel = tickLabel+__TEXT("]");
+		}
+	}
 
 	return tickLabel;
 }
@@ -2374,13 +2730,13 @@ SIZE		CAxisImpl::GetSizeSN(HDC hDC)
 }
 
 
-RECT		CAxisImpl::GetSNRect(HDC hDC)//, RECT clientRect, RECT chartRect)
+RECT		CAxisImpl::GetSNRect(HDC hDC, const RECT &clientRect, const RECT &chartRect)
 {
-	RECT clientRect = GetPlot()->GetLastClientRect();
-	RECT chartRect = GetPlot()->GetLastPlotRect();
+//	RECT clientRect = GetPlot()->GetLastClientRect();
+//	RECT chartRect = GetPlot()->GetLastPlotRect();
 
 	bool bX = IsXAxis();
-	bool bFloat = (bX?m_pPlot->IsFloatXTicks():m_pPlot->IsFloatYTicks());
+	bool bFloat = (bX?m_pPlot->IsXFloatTicks():m_pPlot->IsYFloatTicks());
 	int sign;
 	if( GetLocation() == kLocationBottom || GetLocation() == kLocationRight
 		|| m_nLocation == kLocationCenterHB || m_nLocation == kLocationCenterVR)
@@ -2390,7 +2746,7 @@ RECT		CAxisImpl::GetSNRect(HDC hDC)//, RECT clientRect, RECT chartRect)
 	long		startPoint;
 	POINT		tickPoint;
 
-	int			tickMarkLength = GetMaxTickLength();
+	float			tickMarkLength = GetMaxTickLength();
 
 	SIZE		paddingSize;
 	if(!bFloat)
@@ -2457,7 +2813,7 @@ RECT		CAxisImpl::GetSNRect(HDC hDC)//, RECT clientRect, RECT chartRect)
 		else
 		{
 			snRect.left = tickPoint.x;
-			SIZE tickLabelSize = GetRealTickLabelDimension(hDC);//, chartRect);
+			SIZE tickLabelSize = GetRealTickLabelDimensionCache(hDC, chartRect);
 			snRect.left += tickLabelSize.cx;
 			if(m_bColorBar)snRect.left += m_nColorBarWidth;
 
@@ -2477,5 +2833,43 @@ int		CAxisImpl::GetPowerMag()
 	if(bX) m_pPlot->GetXRange(pfRange);
 	else m_pPlot->GetYRange(pfRange);
 	return GetMagnitude((pfRange[1]-pfRange[0])/9.0);
+}
+
+bool	CAxisImpl::IsAxisLower()
+{
+	RECT chartRect = m_pPlot->GetLastPlotRect();
+	long Cord;
+	if(m_nLocation == kLocationVZero)
+	{
+		Cord = GetPlotCord(0.0, chartRect, m_pPlot->GetXRange(), m_pPlot->IsXOpposite(), true, -1.0);
+		if(fabs((double)Cord-chartRect.left)>fabs(chartRect.right-(double)Cord))
+		{
+			return true;
+		}
+		else
+		{
+			return false;
+		}
+	}
+	else if(m_nLocation == kLocationHZero)
+	{
+		Cord = GetPlotCord(0.0, chartRect, m_pPlot->GetYRange(), m_pPlot->IsYOpposite(), false, -1.0);
+		if(fabs((double)Cord-chartRect.bottom)>fabs(chartRect.top-(double)Cord))
+		{
+			return true;
+		}
+		else
+		{
+			return false;
+		}
+	}
+	else if(m_nLocation == kLocationLeft || m_nLocation == kLocationCenterVL || m_nLocation == kLocationBottom || m_nLocation == kLocationCenterHB)
+	{
+		return true;
+	}
+	else
+	{
+		return false;
+	}
 }
 

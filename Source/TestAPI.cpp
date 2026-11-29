@@ -4,17 +4,33 @@
 #include "stdafx.h"
 #include "resource.h"
 
-#ifdef _DEBUG
-#	if defined(_UNICODE) || defined(UNICODE)								
-#		pragma comment(lib,"..\\Source\\Bin\\Plotud.lib")			
-#	else												
-#		pragma comment(lib,"..\\Source\\Bin\\Plotd.lib")
-#	endif												
-#else				
-#	if defined(_UNICODE) || defined(UNICODE)								
-#		pragma comment(lib,"..\\Source\\Bin\\Plotu.lib")			
-#	else												
-#		pragma comment(lib,"..\\Source\\Bin\\Plot.lib")
+#if defined(WIN64) || defined(_WIN64)
+#	ifdef _DEBUG
+#		if defined(_UNICODE) || defined(UNICODE)								
+#			pragma comment(lib,"..\\Source2\\Bin64\\Plotud.lib")			
+#		else												
+#			pragma comment(lib,"..\\Source2\\Bin64\\Plotd.lib")
+#		endif												
+#	else				
+#		if defined(_UNICODE) || defined(UNICODE)								
+#			pragma comment(lib,"..\\Source2\\Bin64\\Plotu.lib")			
+#		else												
+#			pragma comment(lib,"..\\Source2\\Bin64\\Plot.lib")
+#		endif
+#	endif
+#else
+#	ifdef _DEBUG
+#		if defined(_UNICODE) || defined(UNICODE)								
+#			pragma comment(lib,"..\\Source2\\Bin\\Plotud.lib")			
+#		else												
+#			pragma comment(lib,"..\\Source2\\Bin\\Plotd.lib")
+#		endif												
+#	else				
+#		if defined(_UNICODE) || defined(UNICODE)								
+#			pragma comment(lib,"..\\Source2\\Bin\\Plotu.lib")			
+#		else												
+#			pragma comment(lib,"..\\Source2\\Bin\\Plot.lib")
+#		endif
 #	endif
 #endif
 
@@ -164,7 +180,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 	LoadString(hInst, IDS_HELLO, szHello, MAX_LOADSTRING);
 
 	static CXYPlotImplI plot;
-	RECT rt;
+//	RECT rt;
 	const int num = 4;
 	const int len = 201;
 
@@ -190,18 +206,25 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		break;
 	case WM_CREATE:
 		plot.SetMargin(5, 5, 5, 5);
-		int i;
-		for(i=0; i<9; i++)
+		for(int i=0; i<len; i++)
 		{
-			TCHAR str[32];
-			_stprintf(str, _T("2019-03-0%d"), i+1);
-			plot.AddPointByStrTime(str, _T("%Y-%m-%d"), i*i+2);
+			plot.AddPoint(i, 2*sin(i*2.0*myPi/40.0), 0);
+			plot.AddPoint(i, 2*cos(i*2.0*myPi/40.0), 1);
+			plot.AddPoint(i, 2.5*cos(i*2.0*myPi/40.0), 2);
 		}
-
 		plot.SetBLAxis();
-		plot.SetTitle(_T("My Title"));
-		plot.SetXToTime(true);
-		plot.SetAtomX(86400);
+
+		plot.SetTitle(_T("Title"));
+		// meta graph
+		plot.SetMetaGraphShow(true);
+		plot.AddMetaLine(50.0, -1.0, 100.0, 2.0, true, 2);
+		plot.AddMetaRect(10.0, -1.0, 80.0, 0.0, PS_DASH, 2, RGB(255, 255,0), true, RGB(128, 0, 0));
+		plot.AddMetaEllipse(100, 0, 30, 1, PS_SOLID, 2, RGB(255, 0, 0), true, RGB(128, 128, 255), 128);
+		plot.AddMetaCircle(150, 0, 20, true);
+
+		plot.SetAutoDataColorGeneral(false);
+		plot.SetAutoColor(plot.GetDataID(2), true);
+		plot.SetDataColor(plot.GetDataID(2), RGB(0, 128, 255));
 
 		break;
 
@@ -212,19 +235,20 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 	case WM_CONTEXTMENU:
 	case WM_MOUSELEAVE:
 	case WM_KEYDOWN:
+	case 0x020A:
 		plot.Interactive(hWnd, message, wParam, lParam);
 		break;
 
 	case WM_PAINT:
-	hdc = BeginPaint(hWnd, &ps);
-	// TODO: Add any drawing code here...
-//			RECT rt;
-	GetClientRect(hWnd, &rt);
-	//DrawText(hdc, szHello, strlen(szHello), &rt, DT_CENTER);
-	plot.OnDraw(hdc, rt);
-	//plot.OnDraw(hWnd);
-	EndPaint(hWnd, &ps);
-	break;
+		hdc = BeginPaint(hWnd, &ps);
+		// TODO: Add any drawing code here...
+		RECT rt;
+		GetClientRect(hWnd, &rt);
+		//DrawText(hdc, szHello, strlen(szHello), &rt, DT_CENTER);
+		plot.OnDraw(hdc, rt);
+		//plot.OnDraw(hWnd);
+		EndPaint(hWnd, &ps);
+		break;
 
 	case WM_ERASEBKGND:
 		break;

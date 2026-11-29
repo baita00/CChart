@@ -3,6 +3,8 @@
 
 #include "mergecell.h"
 
+namespace NsMyGrid{
+
 class CMergeCellB
 {
 public:
@@ -21,5 +23,7 @@ public:
 protected:
 	CMyArray<CMergeCell>	m_aryMerge;
 };
+
+}
 
 #endif

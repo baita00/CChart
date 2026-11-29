@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -35,12 +35,13 @@ Declare_Namespace_CChart
 
 template<typename PlotImplT>
 class CStemHandler :	public CHandler,
-					public CTitleHandler<CStemHandler<PlotImplT> >,
-					public CAxesHandler<CStemHandler<PlotImplT> >,
-					public CDataHandler<CStemHandler<PlotImplT> >,
-					public CLegendHandler<CStemHandler<PlotImplT> >,
-					public CCommentsHandler<CStemHandler<PlotImplT> >,
-					public CDefaultHandler<CStemHandler<PlotImplT> >
+						public CHandlerInteractive<PlotImplT>,
+						public CTitleHandler<CStemHandler<PlotImplT> >,
+						public CAxesHandler<CStemHandler<PlotImplT> >,
+						public CDataHandler<CStemHandler<PlotImplT> >,
+						public CLegendHandler<CStemHandler<PlotImplT> >,
+						public CCommentsHandler<CStemHandler<PlotImplT> >,
+						public CDefaultHandler<CStemHandler<PlotImplT> >
 {
 public:
 	PlotImplT			*GetPlot();
@@ -50,10 +51,9 @@ public:
 	bool		OnLButtonDblClk( HDC hDC, POINT point, UINT ctrlKey );
 	bool		OnMouseMove( HDC hDC, POINT point, UINT ctrlKey );
 	bool		OnMouseLeave( HDC hDC, POINT point, UINT ctrlKey );
+	bool		OnMouseWheel( HDC hDC, POINT point, UINT ctrlKey );
 	bool		OnContextMenu( HMENU hMenu, HDC hDC, POINT point );
 	bool		OnKeyDown(HDC hDC, UINT key);
-	
-	void		Interactive(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
 	
 public:
 	CStemHandler();
@@ -84,6 +84,10 @@ template<typename PlotImplT>
 bool	CStemHandler<PlotImplT>::OnLButtonDown( HDC hDC, POINT point, UINT ctrlKey )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	if(!this->m_bReact)return false;
+	if(!this->m_bReactLButtonDown)return false;
+
+	if(pT->IsVirtualMode())point = pT->ScaleVirtualPoint(point);
 	
 	if(pT->IsEmpty()) return false;
 	if(!PtInRect(&pT->GetLastClientRect(), point))return false;
@@ -102,9 +106,9 @@ bool	CStemHandler<PlotImplT>::OnLButtonDown( HDC hDC, POINT point, UINT ctrlKey 
 	DPtoLP( hDC, &point, 1);
 	
 	bool bContinue = true;
-	if(m_fcnPreLButtonDown)
+	if(this->m_fcnPreLButtonDown)
 	{
-		needUpdate = (*m_fcnPreLButtonDown)(pT, hDC, point, ctrlKey, m_pParaPreLButtonDown, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreLButtonDown)(pT, hDC, point, ctrlKey, this->m_pParaPreLButtonDown, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)return needUpdate;
 	}
@@ -114,9 +118,9 @@ bool	CStemHandler<PlotImplT>::OnLButtonDown( HDC hDC, POINT point, UINT ctrlKey 
 	needUpdate = pT->CAxesHandler<CStemHandler>::LButtonDown(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDataHandler<CStemHandler>::LButtonDown(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDefaultHandler<CStemHandler>::LButtonDown(hDC, point, ctrlKey) || needUpdate;
-	if(m_fcnPostLButtonDown)
+	if(this->m_fcnPostLButtonDown)
 	{
-		needUpdate = (*m_fcnPostLButtonDown)(pT, hDC, point, ctrlKey, m_pParaPostLButtonDown, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostLButtonDown)(pT, hDC, point, ctrlKey, this->m_pParaPostLButtonDown, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 	
@@ -127,10 +131,14 @@ template<typename PlotImplT>
 bool	CStemHandler<PlotImplT>::OnLButtonUp( HDC hDC, POINT point, UINT ctrlKey )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	if(!this->m_bReact)return false;
+	if(!this->m_bReactLButtonUp)return false;
 	
 	SetMsgHandled(false);
 	
 	DPtoLP(hDC, &point, 1);
+
+	if(pT->IsVirtualMode())point = pT->ScaleVirtualPoint(point);
 	
 	bool	needUpdate = false;
 	if(!PtInRect(&pT->GetLastClientRect(), point))
@@ -141,9 +149,9 @@ bool	CStemHandler<PlotImplT>::OnLButtonUp( HDC hDC, POINT point, UINT ctrlKey )
 	}
 	
 	bool bContinue = true;
-	if(m_fcnPreLButtonUp)
+	if(this->m_fcnPreLButtonUp)
 	{
-		needUpdate = (*m_fcnPreLButtonUp)(pT, hDC, point, ctrlKey, m_pParaPreLButtonUp, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreLButtonUp)(pT, hDC, point, ctrlKey, this->m_pParaPreLButtonUp, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)
 		{
@@ -158,9 +166,9 @@ bool	CStemHandler<PlotImplT>::OnLButtonUp( HDC hDC, POINT point, UINT ctrlKey )
 	needUpdate = pT->CAxesHandler<CStemHandler>::LButtonUp(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDataHandler<CStemHandler>::LButtonUp(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDefaultHandler<CStemHandler>::LButtonUp(hDC, point, ctrlKey) || needUpdate;
-	if(m_fcnPostLButtonUp)
+	if(this->m_fcnPostLButtonUp)
 	{
-		needUpdate = (*m_fcnPostLButtonUp)(pT, hDC, point, ctrlKey, m_pParaPostLButtonUp, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostLButtonUp)(pT, hDC, point, ctrlKey, this->m_pParaPostLButtonUp, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 	
@@ -173,10 +181,14 @@ template<typename PlotImplT>
 bool	CStemHandler<PlotImplT>::OnLButtonDblClk( HDC hDC, POINT point, UINT ctrlKey )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	if(!this->m_bReact)return false;
+	if(!this->m_bReactLButtonDblClk)return false;
 	
 	SetMsgHandled(false);
 	
 	DPtoLP(hDC, &point, 1);
+
+	if(pT->IsVirtualMode())point = pT->ScaleVirtualPoint(point);
 	
 	bool needUpdate = false;
 	if(!PtInRect(&pT->GetLastClientRect(), point))
@@ -187,10 +199,10 @@ bool	CStemHandler<PlotImplT>::OnLButtonDblClk( HDC hDC, POINT point, UINT ctrlKe
 		return false;
 	}
 	
-	bool bContinue = true;;
-	if(m_fcnPreLButtonDblClk)
+	bool bContinue = true;
+	if(this->m_fcnPreLButtonDblClk)
 	{
-		needUpdate = (*m_fcnPreLButtonDblClk)(pT, hDC, point, ctrlKey, m_pParaPreLButtonDblClk, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreLButtonDblClk)(pT, hDC, point, ctrlKey, this->m_pParaPreLButtonDblClk, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)
 		{
@@ -207,9 +219,9 @@ bool	CStemHandler<PlotImplT>::OnLButtonDblClk( HDC hDC, POINT point, UINT ctrlKe
 	needUpdate = pT->CDataHandler<CStemHandler>::LButtonDblClk(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDefaultHandler<CStemHandler>::LButtonDblClk(hDC, point, ctrlKey) || needUpdate;
 	if(false)needUpdate = DefPlotSettings(GetPlot(), hDC);
-	if(m_fcnPostLButtonDblClk)
+	if(this->m_fcnPostLButtonDblClk)
 	{
-		needUpdate = (*m_fcnPostLButtonDblClk)(pT, hDC, point, ctrlKey, m_pParaPostLButtonDblClk, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostLButtonDblClk)(pT, hDC, point, ctrlKey, this->m_pParaPostLButtonDblClk, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 	
@@ -222,10 +234,14 @@ template<typename PlotImplT>
 bool	CStemHandler<PlotImplT>::OnMouseMove( HDC hDC, POINT point, UINT ctrlKey )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	if(!this->m_bReact)return false;
+	if(!this->m_bReactMouseMove)return false;
 	
 	SetMsgHandled(false);
 	
 	DPtoLP( hDC, &point,1);
+
+	if(pT->IsVirtualMode())point = pT->ScaleVirtualPoint(point);
 	
 	if(!PtInRect(&pT->GetLastClientRect(), point) || pT->IsEmpty())
 	{
@@ -234,10 +250,10 @@ bool	CStemHandler<PlotImplT>::OnMouseMove( HDC hDC, POINT point, UINT ctrlKey )
 	
 	bool needUpdate = false;
 	
-	bool bContinue = true;;
-	if(m_fcnPreMouseMove)
+	bool bContinue = true;
+	if(this->m_fcnPreMouseMove)
 	{
-		needUpdate = (*m_fcnPreMouseMove)(pT, hDC, point, ctrlKey, m_pParaPreMouseMove, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreMouseMove)(pT, hDC, point, ctrlKey, this->m_pParaPreMouseMove, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)return needUpdate;
 	}
@@ -247,9 +263,9 @@ bool	CStemHandler<PlotImplT>::OnMouseMove( HDC hDC, POINT point, UINT ctrlKey )
 	needUpdate = pT->CAxesHandler<CStemHandler>::MouseMove(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDataHandler<CStemHandler>::MouseMove(hDC, point, ctrlKey) || needUpdate;
 	needUpdate = pT->CDefaultHandler<CStemHandler>::MouseMove(hDC, point, ctrlKey) || needUpdate;
-	if(m_fcnPostMouseMove)
+	if(this->m_fcnPostMouseMove)
 	{
-		needUpdate = (*m_fcnPostMouseMove)(pT, hDC, point, ctrlKey, m_pParaPostMouseMove, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostMouseMove)(pT, hDC, point, ctrlKey, this->m_pParaPostMouseMove, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 	
@@ -261,6 +277,46 @@ bool	CStemHandler<PlotImplT>::OnMouseLeave( HDC hDC, POINT point, UINT ctrlKey )
 {
 	PlotImplT *pT=static_cast<PlotImplT*>(this);
 
+	bool needUpdate = false;
+
+	bool bContinue = true;
+	if(this->m_fcnPreMouseLeave)
+	{
+		needUpdate = (*this->m_fcnPreMouseLeave)(pT, hDC, point, ctrlKey, this->m_pParaPreMouseLeave, bContinue) || needUpdate;
+		//if(bContinue)SetMsgHandled(false);
+		if(!bContinue)return needUpdate;
+	}
+
+	if(this->m_fcnPostMouseLeave)
+	{
+		needUpdate = (*this->m_fcnPostMouseLeave)(pT, hDC, point, ctrlKey, this->m_pParaPostMouseLeave, bContinue) || needUpdate;
+		if(bContinue)SetMsgHandled(false);
+	}
+
+	return needUpdate;
+}
+
+template<typename PlotImplT>
+bool	CStemHandler<PlotImplT>::OnMouseWheel( HDC hDC, POINT point, UINT ctrlKey )
+{
+	PlotImplT *pT=static_cast<PlotImplT*>(this);
+
+	bool needUpdate = false;
+
+	bool bContinue = true;
+	if(this->m_fcnPreMouseWheel)
+	{
+		needUpdate = (*this->m_fcnPreMouseWheel)(pT, hDC, point, ctrlKey, this->m_pParaPreMouseWheel, bContinue) || needUpdate;
+		//if(bContinue)SetMsgHandled(false);
+		if(!bContinue)return needUpdate;
+	}
+	
+	if(this->m_fcnPostMouseWheel)
+	{
+		needUpdate = (*this->m_fcnPostMouseWheel)(pT, hDC, point, ctrlKey, this->m_pParaPostMouseWheel, bContinue) || needUpdate;
+		if(bContinue)SetMsgHandled(false);
+	}
+	
 	return false;
 }
 
@@ -269,14 +325,20 @@ bool	CStemHandler<PlotImplT>::OnContextMenu(HMENU hMenu, HDC hDC, POINT point  )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 	
-	SetMsgHandled(false);
+	if(!this->m_bReact)return false;
+	if(!this->m_bReactContextMenu)return false;
+
+	HWND hWnd = WindowFromDC(hDC);
+	if(!hWnd)return false;
 	
-	//HWND hWnd = WindowFromDC(hDC);
-	//if(hWnd)ScreenToClient(hWnd, &point);
+	SetMsgHandled(false);
 	
 	DPtoLP(hDC, &point, 1);
 	
-	if(!PtInRect(&pT->GetLastClientRect(), point))
+	POINT pt_screen=point;
+	ScreenToClient(hWnd, &pt_screen);
+	if(pT->GetFramePlot() && pT->GetFramePlot()->IsVirtualMode())pt_screen=pT->GetFramePlot()->ScaleVirtualPoint(pt_screen);
+	if(!PtInRect(&pT->GetLastClientRect(), pt_screen))
 	{
 		return false;
 	}
@@ -291,33 +353,28 @@ template<typename PlotImplT>
 bool	CStemHandler<PlotImplT>::OnKeyDown(HDC hDC, UINT key)
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	if(!this->m_bReact)return false;
+	if(!this->m_bReactKeyDown)return false;
 
 	SetMsgHandled(false);
 
 	bool needUpdate = false;
 
-	bool bContinue = true;;
-	if(m_fcnPreKeyDown)
+	bool bContinue = true;
+	if(this->m_fcnPreKeyDown)
 	{
-		needUpdate = (*m_fcnPreKeyDown)(pT, hDC, key, m_pParaPreKeyDown, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreKeyDown)(pT, hDC, key, this->m_pParaPreKeyDown, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)return needUpdate;
 	}
 	needUpdate = pT->CDefaultHandler<CStemHandler>::KeyDown(hDC, key) || needUpdate;
-	if(m_fcnPostKeyDown)
+	if(this->m_fcnPostKeyDown)
 	{
-		needUpdate = (*m_fcnPostKeyDown)(pT, hDC, key, m_pParaPostKeyDown, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostKeyDown)(pT, hDC, key, this->m_pParaPostKeyDown, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 	
 	return needUpdate;
-}
-
-template<typename PlotImplT>
-void	CStemHandler<PlotImplT>::Interactive(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
-{
-	PlotImplT *pT=static_cast<PlotImplT*>(this);
-	if(OnEvent(hWnd, message, wParam, lParam))pT->OnDraw(hWnd, pT->GetLastClientRect());
 }
 
 Declare_Namespace_End

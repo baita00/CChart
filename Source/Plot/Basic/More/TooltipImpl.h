@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -51,27 +51,27 @@ CTooltipImpl<PlotImplT>::~CTooltipImpl()
 template<class PlotImplT>
 void	CTooltipImpl<PlotImplT>::DrawTooltip(HDC hDC, RECT destRect)
 {
-	if(CGlobal::m_bEnableToolTip && m_bShowTooltip && m_strTooltip.length()>0)
+	if(CGlobal::m_bEnableToolTip && this->m_bShowTooltip && this->m_strTooltip.length()>0)
 	{
-		if(PtInRect(&destRect, m_pointTooltip))
+		if(PtInRect(&destRect, this->m_pointTooltip))
 		{
-			RECT tooltipRect = GetTextRect(hDC, m_pointTooltip, m_strTooltip, &m_lfTooltipFont, true, &destRect, false);
-			if(m_bTooltipRectShow)
+			RECT tooltipRect = GetTextRect(hDC, this->m_pointTooltip, this->m_strTooltip, &this->m_lfTooltipFont, true, &destRect, false);
+			if(this->m_bTooltipRectShow)
 			{
 				HPEN hPen, hOldPen;
 				HBRUSH hBrush, hOldBrush;
-				hPen = CreatePen(m_nTooltipRectLineStyle, m_nTooltipRectLineSize, m_crTooltipRect);
+				hPen = CreatePen(this->m_nTooltipRectLineStyle, this->m_nTooltipRectLineSize, this->m_crTooltipRect);
 				hBrush = (HBRUSH)GetStockObject(NULL_BRUSH);
 				hOldPen = (HPEN)SelectObject(hDC, hPen);
 				hOldBrush = (HBRUSH)SelectObject(hDC, hBrush);
 				
-				Rectangle(hDC, tooltipRect.left, tooltipRect.top,tooltipRect.right, tooltipRect.bottom);
+				Rectangle(hDC, tooltipRect.left, tooltipRect.top,tooltipRect.right+1, tooltipRect.bottom+1);
 				
 				SelectObject(hDC, hOldPen);
 				SelectObject(hDC, hOldBrush);
 				DeleteObject(hPen);
 			}
-			DrawTextInRect(hDC, tooltipRect, m_strTooltip, &m_lfTooltipFont, TRANSPARENT, m_crTooltip, DT_LEFT|DT_BOTTOM);
+			DrawTextInRect(hDC, tooltipRect, this->m_strTooltip, &this->m_lfTooltipFont, TRANSPARENT, this->m_crTooltip, DT_LEFT|DT_BOTTOM);
 		}
 	}
 }

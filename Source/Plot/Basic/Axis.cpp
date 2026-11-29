@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -24,9 +24,8 @@
 
 using namespace NsCChart;
 
-CAxis::CAxis()
+CAxis::CAxis() : m_hPattern(0)
 {
-	m_hPattern = 0;
 	m_nApperanceMode = kNormal;
 	SetDefaults();
 }
@@ -54,15 +53,17 @@ void	CAxis::SetDefaults()
 	m_nTitleRectLineSize = 1;
 	m_nTitleRectLineStyle = PS_SOLID;
 
-	m_nTickLength = 10;
-	m_nMinorTickLength = 5;
+	m_fTickLength = 10;
+	m_fMinorTickLength = 5;
 	m_nTickPosition = kTickPositionInner;
 	m_nMinorTickPosition = kTickPositionInner;
-	m_nTickSize = 3;
+	m_nTickSize = 1;
 	m_nMinorTickSize = 1;
 	m_crTickColor = m_crAxisColor;
 	m_crMinorTickColor = m_crAxisColor;
 
+	m_bTickLabelWithdraw = false;
+	m_nTickLabelWithdrawLength = 0;
 	m_bTickLabelSEOnly = false;
 
 	m_bShowMajorTicks = true;
@@ -92,7 +93,7 @@ void	CAxis::SetDefaults()
 	m_bTickLabelShow = true;
 	m_nTitleGap = 0;
 
-	m_nLineSize = 2;
+	m_nLineSize = 1;
 	m_nLineStyle = PS_SOLID;
 
 	m_nMarginHorizontal = 0;
@@ -116,11 +117,14 @@ void	CAxis::SetDefaults()
 
 	m_bSameColor = true;
 
-	m_bReplaceLabel = false;
+	m_bManualLabel = false;
 	m_vstrAlternateLabels.clear();
 
 	m_bMapAlternateMode = false;
 	m_fMapAlternateStartVal = 0.0;
+
+	m_bManualLabelColor = false;
+	m_vcrManualLabelColors.clear();
 
 	HFONT hFont;
 
@@ -136,7 +140,16 @@ void	CAxis::SetDefaults()
 	DeleteObject(hFont);
 	
 	m_bTime = false;
-	m_strTimeFormat = _TEXT("%Y/%m/%d\n%H:%M:%S");
+	tstrset(m_strTimeFormat, _TEXT("%Y/%m/%d\n%H:%M:%S"));
+	m_bMixTime = false;
+	m_timeBase = 0;
+	tstrset(m_strDecimalTimeFormat, _TEXT("::%0.12f"));
+	m_bOmitZeroDecimalTime = true;
+
+	m_bReplaceFirstLabel = false;
+	m_bReplaceLastLabel = false;
+	tstrset(m_strAlternateFirstLabel, _TEXT("First"));
+	tstrset(m_strAlternateLastLabel, _TEXT("Last"));
 
 	m_bColorBar = false;
 	m_nColorBarWidth = 20;
@@ -144,6 +157,9 @@ void	CAxis::SetDefaults()
 	m_crBarColor2 = RGB(0, 0, 255);
 	m_nColorBarMarginOuter = 4;
 	m_nColorBarMarginInner = 0;
+	m_bColorBarUserDrawing = false;
+	m_fcnUserBarDraw = 0;
+	m_pUserBarDrawData = 0;
 
 	//m_bIndependent = false;
 
@@ -152,11 +168,277 @@ void	CAxis::SetDefaults()
 	m_bSciNotation = false;
 	m_fSnFontRatio = 0.75;
 
-	m_bYTitleVerticle = true;
+	m_bYTitleVertical = true;
+
+	m_bXLabelRotate = false;
+	m_nXLabelRotateMethod = kLabelRotateL;
+	m_nXLabelRotateModification = 5;
 
 	m_vRanges4LabelHiden.clear();
 
 	SetApperanceMode(m_nApperanceMode);
+
+	m_fScaleFactorA = 1.0;
+	m_fScaleFactorB = 0.0;
+}
+
+void	CAxis::DeleteUsedHandles()
+{
+	if(m_hPattern)
+	{
+		DeleteObject(m_hPattern);
+		m_hPattern = 0;
+	}
+}
+
+void	CAxis::CopySettings(const CAxis *src)
+{
+	DECLARE_MEMBER_SET(ApperanceMode, n);
+	
+	DECLARE_MEMBER_SET(Visible, b);
+	DECLARE_MEMBER_SET(TickLength, f);
+	DECLARE_MEMBER_SET(MinorTickLength, f);
+	DECLARE_MEMBER_SET(TickPosition, n);
+	DECLARE_MEMBER_SET(MinorTickPosition, n);
+	DECLARE_MEMBER_SET(TickSize, n);
+	DECLARE_MEMBER_SET(MinorTickSize, n);
+	DECLARE_MEMBER_SET(TickColor, cr);
+	DECLARE_MEMBER_SET(MinorTickColor, cr);
+
+	DECLARE_MEMBER_SET(ShowAxisLine, b);
+	DECLARE_MEMBER_SET(LineSize, n);
+	DECLARE_MEMBER_SET(LineStyle, n);
+	DECLARE_MEMBER_SET(AxisGap, n);
+	DECLARE_MEMBER_SET(LabelGap, n);
+	DECLARE_MEMBER_SET(DespiteLow, b);
+	DECLARE_MEMBER_SET(DespiteHigh, b);
+
+	DECLARE_MEMBER_SET(Title, str);
+	DECLARE_MEMBER_SET(ShowTitle, b);
+	DECLARE_MEMBER_SET(Location, n);
+	DECLARE_MEMBER_SET(TitleGap, n);
+	DECLARE_MEMBER_SET(TitleFont, lf);
+	DECLARE_MEMBER_SET(LabelFont, lf);
+
+	DECLARE_MEMBER_SET(AxisColor, cr);
+	DECLARE_MEMBER_SET(TitleColor, cr);
+	DECLARE_MEMBER_SET(ShowTitleRect, b);
+	DECLARE_MEMBER_SET(TitleRectLineSize, n);
+	DECLARE_MEMBER_SET(TitleRectLineStyle, n);
+	
+	DECLARE_MEMBER_SET(BrushType, n);
+	DECLARE_MEMBER_SET(HatchStyle, n);
+	DECLARE_MEMBER_SET(BgColor, cr);
+	DECLARE_MEMBER_SET(HatchColor, cr);
+	DECLARE_MEMBER_SET_HBITMAP(Pattern, h);
+	DECLARE_MEMBER_SET(BorderShow, b);
+	DECLARE_MEMBER_SET(BorderSize, n);
+	
+	DECLARE_MEMBER_SET(ArrowStart, b);
+	DECLARE_MEMBER_SET(ArrowEnd, b);
+	DECLARE_MEMBER_SET(ArrowSize, n);
+	DECLARE_MEMBER_SET(ArrowRatio, n);
+	DECLARE_MEMBER_SET(ArrowFlatBottom, b);
+	DECLARE_MEMBER_SET(ArrowReverse, b);
+	
+	DECLARE_MEMBER_SET(ShowMajorTicks, b);
+	DECLARE_MEMBER_SET(ShowMinorTicks, b);
+	DECLARE_MEMBER_SET(TickLabelWithdraw, b);
+	DECLARE_MEMBER_SET(TickLabelWithdrawLength, n);
+	DECLARE_MEMBER_SET(TickLabelSEOnly, b);
+	DECLARE_MEMBER_SET(TickLabelShow, b);
+	DECLARE_MEMBER_SET(TickLabelColor, cr);
+
+	DECLARE_MEMBER_SET(MarginHorizontal, n);
+	DECLARE_MEMBER_SET(MarginVertical, n);
+	
+	DECLARE_MEMBER_SET(SameColor, b);
+	
+	DECLARE_MEMBER_SET(Lighted, b);
+	DECLARE_MEMBER_SET(Selected, b);
+	
+	DECLARE_MEMBER_SET(TitlePosition, n);
+	DECLARE_MEMBER_SET(TitleOffset, size);
+	DECLARE_MEMBER_SET(LabelOffset, size);
+	
+	DECLARE_MEMBER_SET(ManualLabel, b);
+	DECLARE_MEMBER_SET(MapAlternateMode, b);
+	DECLARE_MEMBER_SET(MapAlternateStartVal, f);
+	DECLARE_MEMBER_SET(AlternateLabels, vstr);
+	DECLARE_MEMBER_SET(AlternateLabels, map);
+	DECLARE_MEMBER_SET(LabelSuffix, str);
+	DECLARE_MEMBER_SET(LabelPrefix, str);
+	DECLARE_MEMBER_SET(LabelFormat, str);
+	DECLARE_MEMBER_SET(ReplaceFirstLabel, b);
+	DECLARE_MEMBER_SET(AlternateFirstLabel, str);
+	DECLARE_MEMBER_SET(ReplaceLastLabel, b);
+	DECLARE_MEMBER_SET(AlternateLastLabel, str);
+	DECLARE_MEMBER_SET(ManualLabelColor, b);
+	DECLARE_MEMBER_SET(ManualLabelColors, vcr);
+
+	DECLARE_MEMBER_SET(ColorBar, b);
+	DECLARE_MEMBER_SET(UserBarDraw, fcn);
+	DECLARE_MEMBER_SET(ColorBarWidth, n);
+	DECLARE_MEMBER_SET(BarColor1, cr);
+	DECLARE_MEMBER_SET(BarColor2, cr);
+	DECLARE_MEMBER_SET(ColorBarMarginOuter, n);
+	DECLARE_MEMBER_SET(ColorBarMarginInner, n);
+	DECLARE_MEMBER_SET(ColorBarUserDrawing, b);
+	
+	DECLARE_MEMBER_SET(Time, b);
+	DECLARE_MEMBER_SET(TimeFormat, str);
+	DECLARE_MEMBER_SET(MixTime, b);
+	DECLARE_MEMBER_SET(Base, time);
+	DECLARE_MEMBER_SET(DecimalTimeFormat, str);
+	DECLARE_MEMBER_SET(OmitZeroDecimalTime, b);
+	
+	DECLARE_MEMBER_SET(MinusTicks, b);
+	DECLARE_MEMBER_SET(TwoStoreyX, b);
+	DECLARE_MEMBER_SET(SciNotation, b);
+	DECLARE_MEMBER_SET(SnFontRatio, f);
+	
+	DECLARE_MEMBER_SET(YTitleVertical, b);
+
+	DECLARE_MEMBER_SET(XLabelRotate, b);
+	DECLARE_MEMBER_SET(XLabelRotateMethod, n);
+	DECLARE_MEMBER_SET(XLabelRotateModification, n);
+	
+	DECLARE_MEMBER_SET(Ranges4LabelHiden, v);
+
+	DECLARE_MEMBER_SET(ScaleFactorA, f);
+	DECLARE_MEMBER_SET(ScaleFactorB, f);
+}
+
+void	CAxis::CopyAll(const CAxis *src)
+{
+	CopySettings(src);
+}
+
+void	CAxis::Serialize(CMyArchive &ar)
+{
+	DECLARE_SERIAL_HEADER(ForAxis);
+
+	DECLARE_SERIAL_MEMBER(ApperanceMode, n);
+	
+	DECLARE_SERIAL_MEMBER(Visible, b);
+	DECLARE_SERIAL_MEMBER(TickLength, f);
+	DECLARE_SERIAL_MEMBER(MinorTickLength, f);
+	DECLARE_SERIAL_MEMBER(TickPosition, n);
+	DECLARE_SERIAL_MEMBER(MinorTickPosition, n);
+	DECLARE_SERIAL_MEMBER(TickSize, n);
+	DECLARE_SERIAL_MEMBER(MinorTickSize, n);
+	DECLARE_SERIAL_MEMBER(TickColor, cr);
+	DECLARE_SERIAL_MEMBER(MinorTickColor, cr);
+
+	DECLARE_SERIAL_MEMBER(ShowAxisLine, b);
+	DECLARE_SERIAL_MEMBER(LineSize, n);
+	DECLARE_SERIAL_MEMBER(LineStyle, n);
+	DECLARE_SERIAL_MEMBER(AxisGap, n);
+	DECLARE_SERIAL_MEMBER(LabelGap, n);
+	DECLARE_SERIAL_MEMBER(DespiteLow, b);
+	DECLARE_SERIAL_MEMBER(DespiteHigh, b);
+
+	DECLARE_SERIAL_MEMBER(Title, str);
+	DECLARE_SERIAL_MEMBER(ShowTitle, b);
+	DECLARE_SERIAL_MEMBER(Location, n);
+	DECLARE_SERIAL_MEMBER(TitleGap, n);
+	DECLARE_SERIAL_MEMBER(TitleFont, lf);
+	DECLARE_SERIAL_MEMBER(LabelFont, lf);
+
+	DECLARE_SERIAL_MEMBER(AxisColor, cr);
+	DECLARE_SERIAL_MEMBER(TitleColor, cr);
+	DECLARE_SERIAL_MEMBER(ShowTitleRect, b);
+	DECLARE_SERIAL_MEMBER(TitleRectLineSize, n);
+	DECLARE_SERIAL_MEMBER(TitleRectLineStyle, n);
+	
+	DECLARE_SERIAL_MEMBER(BrushType, n);
+	DECLARE_SERIAL_MEMBER(HatchStyle, n);
+	DECLARE_SERIAL_MEMBER(BgColor, cr);
+	DECLARE_SERIAL_MEMBER(HatchColor, cr);
+	static int cnt=1;
+	tstring fileName;
+	tostringstream ostr;
+	ostr.str(_TEXT(""));
+	ostr<<_TEXT("Axis_Pattern_")<<cnt<<_TEXT(".bmp");
+	fileName = ostr.str();
+	ar.SetCurName(fileName);
+	DECLARE_SERIAL_MEMBER(Pattern, h);
+	DECLARE_SERIAL_MEMBER(BorderShow, b);
+	DECLARE_SERIAL_MEMBER(BorderSize, n);
+	
+	DECLARE_SERIAL_MEMBER(ArrowStart, b);
+	DECLARE_SERIAL_MEMBER(ArrowEnd, b);
+	DECLARE_SERIAL_MEMBER(ArrowSize, n);
+	DECLARE_SERIAL_MEMBER(ArrowRatio, n);
+	DECLARE_SERIAL_MEMBER(ArrowFlatBottom, b);
+	DECLARE_SERIAL_MEMBER(ArrowReverse, b);
+	
+	DECLARE_SERIAL_MEMBER(ShowMajorTicks, b);
+	DECLARE_SERIAL_MEMBER(ShowMinorTicks, b);
+	DECLARE_SERIAL_MEMBER(TickLabelWithdraw, b);
+	DECLARE_SERIAL_MEMBER(TickLabelWithdrawLength, n);
+	DECLARE_SERIAL_MEMBER(TickLabelSEOnly, b);
+	DECLARE_SERIAL_MEMBER(TickLabelShow, b);
+	DECLARE_SERIAL_MEMBER(TickLabelColor, cr);
+
+	DECLARE_SERIAL_MEMBER(MarginHorizontal, n);
+	DECLARE_SERIAL_MEMBER(MarginVertical, n);
+	
+	DECLARE_SERIAL_MEMBER(SameColor, b);
+	
+	DECLARE_SERIAL_MEMBER(Lighted, b);
+	DECLARE_SERIAL_MEMBER(Selected, b);
+	
+	DECLARE_SERIAL_MEMBER(TitlePosition, n);
+	DECLARE_SERIAL_MEMBER(TitleOffset, size);
+	DECLARE_SERIAL_MEMBER(LabelOffset, size);
+	
+	DECLARE_SERIAL_MEMBER(ManualLabel, b);
+	DECLARE_SERIAL_MEMBER(MapAlternateMode, b);
+	DECLARE_SERIAL_MEMBER(MapAlternateStartVal, f);
+	DECLARE_SERIAL_MEMBER(AlternateLabels, vstr);
+	DECLARE_SERIAL_MEMBER(AlternateLabels, map);
+	DECLARE_SERIAL_MEMBER(LabelSuffix, str);
+	DECLARE_SERIAL_MEMBER(LabelPrefix, str);
+	DECLARE_SERIAL_MEMBER(LabelFormat, str);
+	DECLARE_SERIAL_MEMBER(ReplaceFirstLabel, b);
+	DECLARE_SERIAL_MEMBER(AlternateFirstLabel, str);
+	DECLARE_SERIAL_MEMBER(ReplaceLastLabel, b);
+	DECLARE_SERIAL_MEMBER(AlternateLastLabel, str);
+	DECLARE_SERIAL_MEMBER(ManualLabelColor, b);
+	DECLARE_SERIAL_MEMBER(ManualLabelColors, vcr);
+
+	DECLARE_SERIAL_MEMBER(ColorBar, b);
+//	DECLARE_SERIAL_MEMBER(UserBarDraw, fcn);
+	DECLARE_SERIAL_MEMBER(ColorBarWidth, n);
+	DECLARE_SERIAL_MEMBER(BarColor1, cr);
+	DECLARE_SERIAL_MEMBER(BarColor2, cr);
+	DECLARE_SERIAL_MEMBER(ColorBarMarginOuter, n);
+	DECLARE_SERIAL_MEMBER(ColorBarMarginInner, n);
+	DECLARE_SERIAL_MEMBER(ColorBarUserDrawing, b);
+	
+	DECLARE_SERIAL_MEMBER(Time, b);
+	DECLARE_SERIAL_MEMBER(TimeFormat, str);
+	DECLARE_SERIAL_MEMBER(MixTime, b);
+	DECLARE_SERIAL_MEMBER(Base, time);
+	DECLARE_SERIAL_MEMBER(DecimalTimeFormat, str);
+	DECLARE_SERIAL_MEMBER(OmitZeroDecimalTime, b);
+	
+	DECLARE_SERIAL_MEMBER(MinusTicks, b);
+	DECLARE_SERIAL_MEMBER(TwoStoreyX, b);
+	DECLARE_SERIAL_MEMBER(SciNotation, b);
+	DECLARE_SERIAL_MEMBER(SnFontRatio, f);
+	
+	DECLARE_SERIAL_MEMBER(YTitleVertical, b);
+
+	DECLARE_SERIAL_MEMBER(XLabelRotate, b);
+	DECLARE_SERIAL_MEMBER(XLabelRotateMethod, n);
+	DECLARE_SERIAL_MEMBER(XLabelRotateModification, n);
+	
+	DECLARE_SERIAL_MEMBER(Ranges4LabelHiden, v);
+
+	DECLARE_SERIAL_MEMBER(ScaleFactorA, f);
+	DECLARE_SERIAL_MEMBER(ScaleFactorB, f);
 }
 
 int		CAxis::GetApperanceMode()
@@ -164,7 +446,7 @@ int		CAxis::GetApperanceMode()
 	return m_nApperanceMode;
 }
 
-void	CAxis::SetApperanceMode(int mode)
+void	CAxis::SetApperanceMode(const int &mode)
 {
 	m_nApperanceMode = mode;
 
@@ -177,8 +459,8 @@ void	CAxis::SetApperanceMode(int mode)
 		m_lfTitleFont.lfWeight = FW_THIN;
 		m_lfLabelFont.lfWeight = FW_THIN;
 
-		m_nTickLength = 4;
-		m_nMinorTickLength = 2;
+		m_fTickLength = 4;
+		m_fMinorTickLength = 2;
 		break;
 	case kSmall:
 		m_lfTitleFont.lfHeight = 14;
@@ -187,8 +469,8 @@ void	CAxis::SetApperanceMode(int mode)
 		m_lfTitleFont.lfWeight = FW_LIGHT;
 		m_lfLabelFont.lfWeight = FW_LIGHT;
 
-		m_nTickLength = 6;
-		m_nMinorTickLength = 3;
+		m_fTickLength = 6;
+		m_fMinorTickLength = 3;
 		break;
 	case kNormal:
 		m_lfTitleFont.lfHeight = 18;
@@ -197,8 +479,8 @@ void	CAxis::SetApperanceMode(int mode)
 		m_lfTitleFont.lfWeight = FW_NORMAL;
 		m_lfLabelFont.lfWeight = FW_NORMAL;
 
-		m_nTickLength = 8;
-		m_nMinorTickLength = 4;
+		m_fTickLength = 8;
+		m_fMinorTickLength = 4;
 		break;
 	case kLarge:
 		m_lfTitleFont.lfHeight = 30;
@@ -207,8 +489,8 @@ void	CAxis::SetApperanceMode(int mode)
 		m_lfTitleFont.lfWeight = FW_BOLD;
 		m_lfLabelFont.lfWeight = FW_BOLD;
 
-		m_nTickLength = 10;
-		m_nMinorTickLength = 5;
+		m_fTickLength = 10;
+		m_fMinorTickLength = 5;
 		break;
 	case kExtraLarge:
 		m_lfTitleFont.lfHeight = 36;
@@ -217,29 +499,30 @@ void	CAxis::SetApperanceMode(int mode)
 		m_lfTitleFont.lfWeight = FW_ULTRABOLD;
 		m_lfLabelFont.lfWeight = FW_ULTRABOLD;
 
-		m_nTickLength = 14;
-		m_nMinorTickLength = 7;
+		m_fTickLength = 14;
+		m_fMinorTickLength = 7;
 		break;
 	default:
 		break;
 	}
 }
 
-void	CAxis::DeleteUsedHandles()
+void	CAxis::SetTimeBase(tstring strTime, tstring strFmt)
 {
-	if(m_hPattern)
-		DeleteObject(m_hPattern);
-	m_hPattern = 0;
+	time_t mytm = 0;
+	MyStr2Time(strTime, strFmt, mytm);
+	m_timeBase = mytm;
 }
 
 bool	CAxis::IsXAxis()
 {
-	if(m_nLocation == kLocationBottom
+/*	if(m_nLocation == kLocationBottom
 		|| m_nLocation == kLocationTop
 		|| m_nLocation == kLocationCenterHB
 		|| m_nLocation == kLocationCenterHT)
 		return true;
-	else return false;
+	else return false;*/
+	return IsXAxis(m_nLocation);
 }
 
 tstring		CAxis::GetDescription()
@@ -252,7 +535,7 @@ tstring		CAxis::GetDescription()
 		case kLangEnglish:
 			return _TEXT("Left axis");
 		case kLangChinese:
-			return _TEXT("左边坐标轴");
+			return _TEXT("左轴");
 		}
 		break;
 	case kLocationRight:
@@ -261,7 +544,7 @@ tstring		CAxis::GetDescription()
 		case kLangEnglish:
 			return _TEXT("Right axis");
 		case kLangChinese:
-			return _TEXT("右边坐标轴");
+			return _TEXT("右轴");
 		}
 		break;
 	case kLocationBottom:
@@ -270,7 +553,7 @@ tstring		CAxis::GetDescription()
 		case kLangEnglish:
 			return _TEXT("Bottom axis");
 		case kLangChinese:
-			return _TEXT("下边坐标轴");
+			return _TEXT("底轴");
 		}
 		break;
 	case kLocationTop:
@@ -279,7 +562,7 @@ tstring		CAxis::GetDescription()
 		case kLangEnglish:
 			return _TEXT("Top axis");
 		case kLangChinese:
-			return _TEXT("上边坐标轴");
+			return _TEXT("顶轴");
 		}
 		break;
 	case kLocationCenterVL:
@@ -288,7 +571,7 @@ tstring		CAxis::GetDescription()
 		case kLangEnglish:
 			return _TEXT("Center vertical axis, left side");
 		case kLangChinese:
-			return _TEXT("中间坐标轴，竖直偏左");
+			return _TEXT("中央垂直轴，左侧");
 		}
 		break;
 	case kLocationCenterVR:
@@ -297,7 +580,7 @@ tstring		CAxis::GetDescription()
 		case kLangEnglish:
 			return _TEXT("Center vertical axis, right side");
 		case kLangChinese:
-			return _TEXT("中间坐标轴，竖直偏右");
+			return _TEXT("中央垂直轴，右侧");
 		}
 		break;
 	case kLocationCenterHB:
@@ -306,7 +589,7 @@ tstring		CAxis::GetDescription()
 		case kLangEnglish:
 			return _TEXT("Center horizontal axis, bottom side");
 		case kLangChinese:
-			return _TEXT("中间坐标轴，水平偏下");
+			return _TEXT("中央水平轴，下方");
 		}
 		break;
 	case kLocationCenterHT:
@@ -315,7 +598,7 @@ tstring		CAxis::GetDescription()
 		case kLangEnglish:
 			return _TEXT("Center horizontal axis, top side");
 		case kLangChinese:
-			return _TEXT("中间坐标轴，水平偏上");
+			return _TEXT("中央水平轴，上方");
 		}
 		break;
 	}
@@ -327,12 +610,15 @@ bool	CAxis::IsXAxis(int location)
 	if(location == kLocationBottom ||
 		location == kLocationTop ||
 		location == kLocationCenterHB ||
-		location == kLocationCenterHT)
+		location == kLocationCenterHT ||
+		location == kLocationHZero)
 	{
 		return true;
 	}
 	else
+	{
 		return false;
+	}
 }
 
 void	CAxis::SetAlternateMap(int nVal, tstring strVal)

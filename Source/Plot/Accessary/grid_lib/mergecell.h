@@ -4,6 +4,8 @@
 #include "cellrange.h"
 #include "matrix.h"
 
+namespace NsMyGrid{
+
 class CMergeCell
 {
 public:
@@ -14,5 +16,7 @@ public:
 	DWORD					m_dwDrawTick;
 	RECT					m_rect;
 };
+
+}
 
 #endif

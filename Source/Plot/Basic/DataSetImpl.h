@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,16 +12,23 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
 #pragma once
 #include "DataSet.h"
 
-#include "../Accessary/grid_lib/grid_lib.h"
-#include "InterConnectImpl.h"
+//#include "../Accessary/grid_lib/grid_lib.h"
+#include "PlotData/PlotDataInterConnectImpl.h"
+#include "PlotData/PlotDataSequencyImpl.h"
+
+//using namespace NsMyGrid;
+
+#if defined(_MSC_VER) && (_MSC_VER>=1400)
+#	include <omp.h>
+#endif
 
 Declare_Namespace_CChart
 
@@ -29,14 +36,20 @@ Declare_Namespace_CChart
 
 template<class PlotImplT>
 class CDataSetImpl : public CDataSet<DataPoint2D>,
-					 public CInterConnectImpl<CDataSetImpl<PlotImplT> >
+					 public CPlotDataInterConnectImpl<CDataSetImpl<PlotImplT> >,
+					 public CPlotDataSequencyImpl<CDataSetImpl<PlotImplT> >
 {
 public:
 	CDataSetImpl();
 	virtual ~CDataSetImpl();
+	DECLARE_SETTING_FUNCS(CDataSetImpl<PlotImplT>);
+	DECLARE_MYSERIAL(CDataSetImpl<PlotImplT>);
 
 public:
-	PlotImplT			*GetPlot();
+	virtual	void		GetRangeZoomFactor(double *fact);
+	CPlotBasicImpl		*GetSafePlotBasicImpl(CPlotImpl *pPlotImpl){return (CPlotBasicImpl*)(PlotImplT*)pPlotImpl;}
+	void				SetPlotPointorForData(int index){if(index<0 || index>=GetPlotDataCount())return; PlotImplT* pT = static_cast<PlotImplT*>(this); GetAbsPlotData(index)->SetPlot(pT);}
+	PlotImplT			*GetPlotByData(){PlotImplT* pT = static_cast<PlotImplT*>(this); return pT;}
 
 public:
 	void				SetPlotColors();
@@ -44,69 +57,128 @@ public:
 	void				SetPlotLineSizes();
 
 public:
-	void				DrawDataSet(HDC hDC, double *xRange, double *yRange);
-	virtual	void		DrawPlotDataEach(HDC hDC, double *xRange, double *yRange);
-	virtual	void		DrawSinglePlotData(int which, HDC hDC, double *xRange, double *yRange);
+	void				DrawDataSet(HDC hDC, const double **ppfRange);
+	virtual	void		DrawPlotDataEach(HDC hDC, const double **ppfRange);
+	virtual	void		DrawSinglePlotData(int which, HDC hDC, const double **ppfRange);
 
 public:
 	void				SetDataDragMode( int dataID, bool bDrag, POINT pointStart );
 	void				SetDataDragMode( int dataID, bool drag );
 
 public:
-	int					AddPlotData( MyVData2D vData, int plottype );
+	void				ResizePlotDatas( int nCount );
 	int					AddEmpty();
-	int					AddCurve( MyVData2D vData,int plottype = kXYPlotConnect );
-	int					AddCurve( tstring *pStrTime, tstring fmt, double *pY, int nLen )
+	int					AddCurve()
+	{
+		return AddEmpty();
+	}
+	int					AddCurve( MyVData2D &vData );
+	int					AddCurve( DataPoint2D *pData, int nLen)
+	{
+		CGlobal::MyLock();
+		MyVData2D vData;
+		vData.resize(nLen);
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+		memcpy_s(&vData[0], nLen*sizeof(DataPoint2D), pData, nLen*sizeof(DataPoint2D));
+#else
+		memcpy(&vData[0], pData, nLen*sizeof(DataPoint2D));
+#endif
+		int dataID = AddCurve(vData);
+		CGlobal::MyUnlock();
+		return dataID;
+	}
+	int					AddCurve( tstring *pStrTime, const tstring &fmt, double *pY, int nLen )
 	{
 		return AddCurveByStrTime(pStrTime, fmt, pY, nLen);
 	}
-	int					AddCurveByStrTime( tstring *pStrTime, tstring fmt, double *pY, int nLen );
+	int					AddCurveByStrTime( tstring *pStrTime, const tstring &fmt, double *pY, int nLen );
 	int					AddCurve(double *pX, double (*func)(double x), int nLen);
 	int					AddCurve(double *pV, double (*funcx)(double v), double (*funcy)(double v),int nLen);
-	int					AddCurve( double *pY, int nLen );
-	template<typename T1, typename T2>
-	int					AddCurve( vector<T1> vX, vector<T2> vY )
+	int					AddCurve(double *pY, int nLen);
+	int					AddCurve(vector<double> &vY);
+	int					AddCurve(vector<double> &vY, int nMaxLen)
 	{
-		if(vX.size()<=0 || vY.size()<=0 )return -1;
-		MyVData2D vData;
-		if(m_nReservedDataLength>0)
+		if((int)vY.size()<nMaxLen || nMaxLen<=0)
 		{
-			vData.reserve(m_nReservedDataLength);
+			return AddCurve(vY);
+		}
+		else
+		{
+			vector<double> v1;
+			v1.resize(nMaxLen);
+			copy(vY.begin(), vY.begin()+nMaxLen, v1.begin());
+			return AddCurve(v1);
+		}
+	}
+	template<typename T1, typename T2>
+	int					AddCurve( vector<T1> &vX, vector<T2> &vY )
+	{
+		if(vX.size()<=0 || vY.size()<=0 )
+		{
+			CGlobal::SetLastError(_TEXT("The input data vector length is zero."));
+			return -1;
+		}
+		CGlobal::MyLock();
+		MyVData2D vData;
+		if(this->m_nReservedDataLength>0)
+		{
+			vData.reserve(this->m_nReservedDataLength);
 		}
 		
-		DataPoint2D dp;
 		int nLen = (int)min(vX.size(), vY.size());
-		for(int i=0;i<nLen;i++)
+		vData.resize(nLen);
+#if defined(_MSC_VER) && (_MSC_VER>=1400) && defined(_OPENMP)
+#	pragma omp parallel for
+#endif
+		for(int i=0;i<nLen;++i)
 		{
-			dp.val[0]=vX[i];
-			dp.val[1]=vY[i];
-			vData.push_back(dp);
+			vData[i].def.x = vX[i];
+			vData[i].def.y = vY[i];
 		}
-		return AddCurve(vData);
+		int dataID = AddCurve(vData);
+		CGlobal::MyUnlock();
+		return dataID;
 	}
 	template<typename T1, typename T2>
 	int					AddCurve( T1 *pX, T2 *pY, int nLen )
 	{
-		if(!pX || !pY || nLen<=0)return -1;
-		MyVData2D vData;
-		if(m_nReservedDataLength>0)
+		if(!pX || !pY || nLen<=0)
 		{
-			vData.reserve(m_nReservedDataLength);
+			CGlobal::SetLastError(_TEXT("The input data array length is zero."));
+			return -1;
+		}
+
+		CGlobal::MyLock();
+		MyVData2D vData;
+		if(this->m_nReservedDataLength>0)
+		{
+			vData.reserve(this->m_nReservedDataLength);
 		}
 		
-		DataPoint2D dp;
-		for(int i=0;i<nLen;i++)
+		vData.resize(nLen);
+#if defined(_MSC_VER) && (_MSC_VER>=1400) && defined(_OPENMP)
+#	pragma omp parallel for
+#endif
+		for(int i=0;i<nLen;++i)
 		{
-			dp.val[0]=pX[i];
-			dp.val[1]=pY[i];
-			vData.push_back(dp);
+			vData[i].def.x = pX[i];
+			vData[i].def.y = pY[i];
 		}
-		return AddCurve(vData);
+		int dataID = AddCurve(vData);
+		CGlobal::MyUnlock();
+
+		return dataID;
 	}
 	template<typename T1, typename T2>
 	int					AddCurve( T1 *pX, T2 *pY, double *pErrLB, double *pErrUB, int nLen )
 	{		
-		if(!pX || !pY || nLen<=0)return -1;
+		if(!pX || !pY || nLen<=0)
+		{
+			CGlobal::SetLastError(_TEXT("The input data array length is zero."));
+			return -1;
+		}
+
+		CGlobal::MyLock();
 		
 		MyVData2D vData;
 		DataPoint2D dp;
@@ -117,14 +189,18 @@ public:
 			vlb.reserve(GetReservedDataLength());
 			vub.reserve(GetReservedDataLength());
 		}
-		
-		for(int i=0;i<nLen;i++)
+		vData.resize(nLen);
+		vlb.resize(nLen);
+		vub.resize(nLen);
+#if defined(_MSC_VER) && (_MSC_VER>=1400) && defined(_OPENMP)
+#	pragma omp parallel for
+#endif
+		for(int i=0;i<nLen;++i)
 		{
-			dp.val[0]=pX[i];
-			dp.val[1]=pY[i];
-			vData.push_back(dp);
-			vlb.push_back(pErrLB[i]);
-			vub.push_back(pErrUB[i]);
+			vData[i].def.x = pX[i];
+			vData[i].def.y = pY[i];
+			vlb[i] = pErrLB[i];
+			vub[i] = pErrUB[i];
 		}
 		int dataID = AddCurve(vData);
 
@@ -134,6 +210,8 @@ public:
 		
 		GetPlotData(dataID)->SetDataRangeSet(false);
 		GetDataRange(dataID);
+
+		CGlobal::MyUnlock();
 		
 		return dataID;
 	}
@@ -142,106 +220,397 @@ public:
 	{
 		return AddCurve(pX, pY, pErrB, pErrB, nLen);
 	}
+	int					AddCurveMerged( double *pXY, int nLen )
+	{
+		//MyVData2D vData((DataPoint2D*)pXY, (DataPoint2D*)pXY+nLen);
+		MyVData2D vData;
+		if(this->m_nReservedDataLength>0)
+		{
+			vData.reserve(this->m_nReservedDataLength);
+		}
+		vData.resize(nLen);
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+		memcpy_s(&vData[0], nLen*sizeof(DataPoint2D), pXY, nLen*sizeof(DataPoint2D));
+#else
+		memcpy(&vData[0], pXY, nLen*sizeof(DataPoint2D));
+#endif
+		return AddCurve(vData);
+	}
 	template<typename T1, typename T2>
 	int					UpdateCurve( int dataID, T1 *pX, T2 *pY, int nLen )
 	{
-		if(GetIndex(dataID)<0)return -1;
-		if(!pX || !pY || nLen<=0)return -1;
+		if(GetIndex(dataID)<0)
+		{
+			CGlobal::SetLastError(_TEXT("The dataID is invalid."));
+			return -1;
+		}
+		if(!pX || !pY || nLen<=0)
+		{
+			CGlobal::SetLastError(_TEXT("The input data array length is zero."));
+			return -1;
+		}
 		
+		CGlobal::MyLock();
 		MyVData2D vData;
-		if(m_nReservedDataLength>0)
+		if(this->m_nReservedDataLength>0)
 		{
-			vData.reserve(m_nReservedDataLength);
+			vData.reserve(this->m_nReservedDataLength);
 		}
 		
-		DataPoint2D dp;
-		for(int i=0;i<nLen;i++)
+		vData.resize(nLen);
+#if defined(_MSC_VER) && (_MSC_VER>=1400) && defined(_OPENMP)
+#	pragma omp parallel for
+#endif
+		for(int i=0;i<nLen;++i)
 		{
-			dp.val[0]=pX[i];
-			dp.val[1]=pY[i];
-			vData.push_back(dp);
+			vData[i].def.x = pX[i];
+			vData[i].def.y = pY[i];
 		}
-		return SetData(dataID, vData);
+		int ret = SetData(dataID, vData);
+		CGlobal::MyUnlock();
+		return ret;
+	}
+	int					UpdateCurveMerged( int dataID, double *pXY, int nLen )
+	{
+		if(GetIndex(dataID)<0)
+		{
+			CGlobal::SetLastError(_TEXT("The dataID is invalid."));
+			return -1;
+		}
+		if(!pXY || nLen<=0)
+		{
+			CGlobal::SetLastError(_TEXT("The input data array length is zero."));
+			return -1;
+		}
+		
+		CGlobal::MyLock();
+		MyVData2D vData((DataPoint2D*)pXY, (DataPoint2D*)pXY+nLen);
+// 		MyVData2D vData;
+// 		if(m_nReservedDataLength>0)
+// 		{
+// 			vData.reserve(m_nReservedDataLength);
+// 		}
+// 		vData.resize(nLen);
+// 		memcpy(&vData[0], pXY, nLen*sizeof(DataPoint2D));
+		int ret = SetData(dataID, vData);
+		CGlobal::MyUnlock();
+		return ret;
+	}
+
+	int					UpdateCurveMerged( int dataID, double *pXY, int nLen, double *xRange, double *yRange )
+	{
+		PlotImplT* pT = static_cast<PlotImplT*>(this);
+		int index = GetIndex(dataID);
+		if(index<0)
+		{
+			CGlobal::SetLastError(_TEXT("The dataID is invalid."));
+			return -1;
+		}
+		if(!pXY || nLen<=0)
+		{
+			CGlobal::SetLastError(_TEXT("The input data array length is zero."));
+			return -1;
+		}
+		
+		CGlobal::MyLock();
+		MyVData2D vData((DataPoint2D*)pXY, (DataPoint2D*)pXY+nLen);
+// 		MyVData2D vData;
+// 		if(m_nReservedDataLength>0)
+// 		{
+// 			vData.reserve(m_nReservedDataLength);
+// 		}
+// 		vData.resize(nLen);
+// 		memcpy(&vData[0], pXY, nLen*sizeof(DataPoint2D));
+
+		bool bSet = this->m_vpPlotData[index]->SetData( vData );
+		if( bSet )
+		{
+			this->m_vpPlotData[index]->SetXDataRange(xRange);
+			this->m_vpPlotData[index]->SetYDataRange(yRange);
+			this->m_vpPlotData[index]->SetDataRangeSet(true);
+			pT->SetNewDataComming(true);
+			this->m_vpPlotData[index]->SetSorted(false);
+			this->m_vpPlotData[index]->m_bForceUpdate = true;
+			//m_bRangeChanged = true;
+		}
+		CGlobal::MyUnlock();
+		return bSet ? dataID : -1; // [FIX GH6] report SetData failure
 	}
 
 	// no range update!!!
 	template<typename T1, typename T2>
 	int					ReplaceCurve( int dataID, T1 *pX, T2 *pY, int nLen )
 	{
-		if(GetIndex(dataID)<0)return -1;
-		if(!pX || !pY || nLen<=0)return -1;
-		
-		MyVData2D *pvData = new MyVData2D;
-		if(m_nReservedDataLength>0)
+		int index = GetIndex(dataID);
+		if(index<0)
 		{
-			pvData->reserve(m_nReservedDataLength);
+			CGlobal::SetLastError(_TEXT("The dataID is invalid."));
+			return -1;
+		}
+		if(!pX || !pY || nLen<=0)
+		{
+			CGlobal::SetLastError(_TEXT("The input data array length is zero."));
+			return -1;
 		}
 		
-		DataPoint2D dp;
-		for(int i=0;i<nLen;i++)
+		CGlobal::MyLock();
+		MyVData2D *pvData = new MyVData2D;
+		if(this->m_nReservedDataLength>0)
 		{
-			dp.val[0]=pX[i];
-			dp.val[1]=pY[i];
-			pvData->push_back(dp);
+			pvData->reserve(this->m_nReservedDataLength);
+		}
+		
+		pvData->resize(nLen);
+#if defined(_MSC_VER) && (_MSC_VER>=1400) && defined(_OPENMP)
+#	pragma omp parallel for
+#endif
+		for(int i=0;i<nLen;++i)
+		{
+			(*pvData)[i].def.x = pX[i];
+			(*pvData)[i].def.y = pY[i];
 		}
 
-		GetPlotData(dataID)->SetData(pvData);
+		if(GetPlotData(dataID)->SetData(pvData))
+		{
+//			m_vpPlotData[index]->SetXDataRange(xRange);
+//			m_vpPlotData[index]->SetYDataRange(yRange);
+//			m_vpPlotData[index]->SetDataRangeSet(true);
+//			pT->SetNewDataComming(true);
+//			m_vpPlotData[index]->SetSorted(false);
+			this->m_vpPlotData[index]->m_bForceUpdate = true;
+		}
+		CGlobal::MyUnlock();
+		return dataID;
+	}
+	
+	int					ReplaceCurveMerged( int dataID, double *pXY, int nLen )
+	{
+		int index = GetIndex(dataID);
+		if(index<0)
+		{
+			CGlobal::SetLastError(_TEXT("The dataID is invalid."));
+			return -1;
+		}
+		if(!pXY || nLen<=0)
+		{
+			CGlobal::SetLastError(_TEXT("The input data array length is zero."));
+			return -1;
+		}
+		
+		CGlobal::MyLock();
+		MyVData2D *pvData = new MyVData2D;
+		if(this->m_nReservedDataLength>0)
+		{
+			pvData->reserve(this->m_nReservedDataLength);
+		}
+		pvData->resize(nLen);
+
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+		memcpy_s(&((*pvData)[0]), nLen*sizeof(DataPoint2D), pXY, nLen*sizeof(DataPoint2D));
+#else
+		memcpy(&((*pvData)[0]), pXY, nLen*sizeof(DataPoint2D));
+#endif
+		
+		if(GetPlotData(dataID)->SetData(pvData))
+		{
+			this->m_vpPlotData[index]->m_bForceUpdate = true;
+		}
+		CGlobal::MyUnlock();
+		return dataID;
+	}
+	
+	template<typename T1, typename T2>
+	int					AddPoint(T1 x, T2 y, int nWhich = 0)
+	{
+		if(nWhich < 0 || nWhich > GetPlotDataCount())
+		{
+			CGlobal::SetLastError(_TEXT("The data index is invalid."));
+			return -1;
+		}
+
+		CGlobal::MyLock();
+
+		int dataID;
+		
+		DataPoint2D dp2d={x, y};
+		dataID = AddPointFinal(dp2d, nWhich);
+		
+		CGlobal::MyUnlock();
 		return dataID;
 	}
 
-	int					AddPointFinal(DataPoint2D dp2d, int nWhich);
-	
-	template<typename T1, typename T2>
-	int					AddPoint(T1 x, T2 y, int nWhich)
-	{
-		if(nWhich < 0 || nWhich > GetPlotDataCount())return -1;
-		
-		if( nWhich == GetPlotDataCount() )
-		{
-			double pX[1], pY[1];
-			pX[0] = x;
-			pY[0] = y;
-			return AddCurve(pX, pY, 1);
-		}
-		
-		DataPoint2D dp2d;
-		dp2d.val[0] = x;
-		dp2d.val[1] = y;
-		return AddPointFinal(dp2d, nWhich);
-	}
-
-	template<typename T1, typename T2>
-	int					AddPoint(T1 x, T2 y)
-	{
-		if(GetPlotDataCount()<=0)
-		{
-			double pX[1], pY[1];
-			pX[0] = x;
-			pY[0] = y;
-			return AddCurve(pX, pY, 1);
-		}
-		else
-		{
-			return AddPoint(x, y, 0);
-		}
-	}
+// 	template<typename T1, typename T2>
+// 	int					AddPoint(T1 x, T2 y)
+// 	{
+// 		CGlobal::MyLock();
+// 		int dataID;
+// 		dataID = AddPoint(x, y, 0);
+// 		CGlobal::MyUnlock();
+// 		return dataID;
+// 	}
 	
 	template<typename T1>
 	int					AddPoint( T1 y )
 	{
-		if(GetPlotDataCount() <= 0)
-		{
-			return AddPoint(1, y);
-		}
-		else
-		{
-			double x;
-			x = GetAbsData(0)[GetAbsData(0).size()-1].val[0] + 1;
-			return AddPoint(x, y);
-		}
+		CGlobal::MyLock();
+		int dataID;
+		double x = (GetPlotDataCount() <= 0)?1.0:(GetAbsData(0).back().val[0] + 1);
+		dataID = AddPoint(x, y);
+		CGlobal::MyUnlock();
+		return dataID;
 	}
-	int					AddPointByStrTime( tstring strTime, tstring fmt, double y, int nWhich );
-	int					AddPointByStrTime( tstring strTime, tstring fmt, double y);
+	int					AddPoint( const tstring &strTime, const tstring &fmt, double y, int nWhich )
+	{
+		return AddPointByStrTime(strTime, fmt, y, nWhich);
+	}
+	int					AddPointByStrTime( const tstring &strTime, const tstring &fmt, double y, int nWhich );
+	int					AddPointByStrTime( const tstring &strTime, const tstring &fmt, double y)
+	{
+		return AddPointByStrTime(strTime, fmt, y, 0);
+	}
+	int					AddPointMerged(double *data, int nWhich=0)
+	{
+		if(nWhich < 0 || nWhich > GetPlotDataCount())
+		{
+			CGlobal::SetLastError(_TEXT("The data index is invalid."));
+			return -1;
+		}
+		
+		CGlobal::MyLock();
+		
+		int dataID;
+		
+		DataPoint2D dp2d={data[0], data[1]};
+		dataID = AddPointFinal(dp2d, nWhich);
+		
+		CGlobal::MyUnlock();
+		return dataID;
+	}
+
+	template<typename T1, typename T2>
+	int					AddPointEquidistant (T1 x, T2 y, int nWhich)
+	{
+		CGlobal::MyLock();
+		int dataID = AddPoint(x, y, nWhich); // [FIX GH1] point must target nWhich, not default curve 0		
+		if(dataID>=0 && GetPlotData(dataID)->GetData().size()>2)
+		{
+			GetData(nWhich).back().def.y = GetData(nWhich)[GetData(nWhich).size()-2].def.y + GetData(nWhich)[1].def.y - GetData(nWhich)[0].def.y;
+		}
+		CGlobal::MyUnlock();
+		return dataID;
+	}
+
+	template<typename T1, typename T2>
+	int					AddPointStable(T1 x, T2 y, int nWhich)
+	{
+		if(nWhich<0 || nWhich>GetPlotDataCount())
+		{
+			CGlobal::SetLastError(_TEXT("The data index is invalid."));
+			return -1;
+		}
+		if(nWhich==GetPlotDataCount())
+		{
+			return AddPoint(x, y, nWhich);
+		}
+
+		int nMaxPoints = GetAbsPlotData(nWhich)->GetMaxPoints();
+		if(nMaxPoints<=0 || GetAbsPlotData(nWhich)->GetDataCount()<nMaxPoints)
+		{
+			return AddPoint(x, y, nWhich);
+		}
+
+		GetAbsPlotData(nWhich)->SetMaxPoints(-1);
+		int dataID = CrowdOutFirstPoint(x, y, nWhich);
+		GetAbsPlotData(nWhich)->SetMaxPoints(nMaxPoints);
+		return dataID;
+	}
+
+	template<typename T1, typename T2>
+	int					AddPoints(T1 *pX, T2 *pY, int nLen, int nWhich=0)
+	{
+		if(nWhich < 0 || nWhich > GetPlotDataCount())
+		{
+			CGlobal::SetLastError(_TEXT("The data index is invalid."));
+			return -1;
+		}
+		if(nLen<=0)
+		{
+			CGlobal::SetLastError(_TEXT("The input array length is zero."));
+			return -1;
+		}
+
+		CGlobal::MyLock();
+
+		int dataID;
+		
+		MyVData2D vData;
+		vData.resize(nLen);
+#if defined(_MSC_VER) && (_MSC_VER>=1400) && defined(_OPENMP)
+#	pragma omp parallel for
+#endif
+		for(int i=0; i<nLen; ++i)
+		{
+			vData[i].def.x = pX[i];
+			vData[i].def.y = pY[i];
+		}
+		dataID = AddPointsFinal(vData, nWhich);
+		CGlobal::MyUnlock();
+		return dataID;
+	}
+	
+// 	template<typename T1, typename T2>
+// 	int					AddPoints(T1 *pX, T2 *pY, int nLen)
+// 	{
+// 		if(nLen<=0)
+// 		{
+// 			CGlobal::SetLastError(_TEXT("The input array length is zero."));
+// 			return -1;
+// 		}
+// 		CGlobal::MyLock();
+// 		int dataID = AddPoints(pX, pY, nLen, 0);
+// 		CGlobal::MyUnlock();
+// 		return dataID;
+// 	}
+	
+	template<typename T1>
+	int					AddPoints( T1 *pY, int nLen )
+	{
+		if(nLen<=0)
+		{
+			CGlobal::SetLastError(_TEXT("The input array length is zero."));
+			return -1;
+		}
+
+		CGlobal::MyLock();
+
+		int dataID;
+
+		double *pX = new double[nLen];
+#if defined(_MSC_VER) && (_MSC_VER>=1400) && defined(_OPENMP)
+#	pragma omp parallel for
+#endif
+		for(int i=0; i<nLen; ++i)
+		{
+			pX[i] = ( (GetPlotDataCount() <= 0)?0:GetAbsData(0).back().val[0] ) + i+1;
+		}
+		dataID = AddPoints(pX, pY, nLen);
+		delete []pX;
+		CGlobal::MyUnlock();
+		return dataID;
+	}
+
+	int					AddPointsMerged( double *pXY, int nLen, int nWhich )
+	{
+		if(nLen<=0)
+		{
+			CGlobal::SetLastError(_TEXT("The input array length is zero."));
+			return -1;
+		}
+		
+		MyVData2D vD((DataPoint2D*)pXY, (DataPoint2D*)pXY+nLen);
+		
+		return AddPointsFinal(vD, nWhich);
+	}
 
 	template<typename T1, typename T2>
 	int					InsertPoint( T1 x, T2 y, int nPos, int nWhich )
@@ -251,9 +620,18 @@ public:
 		return InsertPoint(X, Y, nPos, nWhich);
 	}
 	int					InsertPoint( double x, double y, int nPos, int nWhich );
-	virtual	int			InsertPointFinal( DataPoint2D dp2d, int nPos, int nWhich );
 
-	int					RemovePoint( int dataID, int nPointIndex );
+	int					RemovePoint( int dataID, int nPointIndex )
+	{
+		int nWhich = GetIndex(dataID);
+		if(nWhich>=0)
+			return RemovePointFinal(nPointIndex, nWhich);
+		else
+		{
+			CGlobal::SetLastError(_TEXT("The dataID is invalid."));
+			return -1;
+		}
+	}
 	int					RemoveFirstPoint( int dataID);
 	int					RemoveLastPoint( int dataID);
 	int					RemovePointAndShift( int dataID, int nPointIndex );
@@ -272,29 +650,40 @@ public:
 	int					SlipYValue(int step, int dataID);
 	
 	int					AddPointByID( double x, double y, int dataID );
-	int					AddPointByID( tstring strTime, tstring fmt, double y, int dataID );
-	int					AddPointFinalByID( DataPoint2D dp2d, int dataID );
+	int					AddPointByID( const tstring &strTime, const tstring &fmt, double y, int dataID );
+	int					AddPointByID( DataPoint2D dp2d, int dataID );
 
 public:
 	void				SwapXY(int dataID);
 	void				SortData(int dataID, int nSortType);
+	void				SwapAllPointors();
 
 public:
 	virtual	void		ShowDataInGrid(HWND hWndParent);
 	virtual	void		ShowDataInGrid(int nWhich, HWND hWndParent);
 
 public:
-	virtual	bool		WriteToFile( tstring pathName );
-	virtual	bool		WriteToFile( int which, tstring pathName );
+	virtual	bool		WriteToFile( const tstring &pathName );
+	virtual	bool		WriteToFile( int which, const tstring &pathName );
 	virtual	bool		WriteToBuff( tstring &buff );
-	virtual	bool		ReadFromFile( tstring pathName );
-	virtual	bool		ReadFromFile( int which, tstring pathName );
+	virtual	bool		ReadFromFile( const tstring &pathName );
+	virtual	bool		ReadFromFile( int which, const tstring &pathName );
 	virtual	bool		ReadFromBuff( tstring buff );
 	int					GetNumsInStr( tstring buff);
 
+public:
+	virtual	int			AddPointFinal(DataPoint2D &dp2d, int nWhich);
+	virtual	int			AddPointsFinal(MyVData2D &vData, int nWhich);
+	virtual	int			InsertPointFinal( DataPoint2D &dp2d, int nPos, int nWhich );
+	virtual	int			RemovePointFinal( int nPointIndex, int nWhich );
+
+public:
+	bool				RefreshDbData();
+
 protected:
-	virtual	int			AddData( MyVData2D vData );
-	virtual	int			SetData( int dataID, MyVData2D vData );
+	int					AddData( MyVData2D &vData, int nMaxLen);
+	virtual	int			AddData( MyVData2D &vData );
+	virtual	int			SetData( int dataID, MyVData2D &vData );
 	virtual	int			SetData( int dataID, MyVData2D *pvData );
 };
 
@@ -311,10 +700,37 @@ CDataSetImpl<PlotImplT>::~CDataSetImpl()
 }
 
 template<class PlotImplT>
-PlotImplT	*CDataSetImpl<PlotImplT>::GetPlot()
+void	CDataSetImpl<PlotImplT>::CopySettings(const CDataSetImpl<PlotImplT> *src)
+{
+	CDataSet<DataPoint2D>::CopySettings(src);
+	CPlotDataInterConnectImpl<CDataSetImpl<PlotImplT> >::CopySettings(src);
+	CPlotDataSequencyImpl<CDataSetImpl<PlotImplT> >::CopySettings(src);
+}
+
+template<class PlotImplT>
+void	CDataSetImpl<PlotImplT>::CopyAll(const CDataSetImpl<PlotImplT> *src)
+{
+	CDataSet<DataPoint2D>::CopyAll(src);
+	CPlotDataInterConnectImpl<CDataSetImpl<PlotImplT> >::CopyAll(src);
+	CPlotDataSequencyImpl<CDataSetImpl<PlotImplT> >::CopyAll(src);
+}
+
+template<class PlotImplT>
+void	CDataSetImpl<PlotImplT>::Serialize(CMyArchive &ar)
+{
+	DECLARE_SERIAL_HEADER(ForDataSetImpl);
+
+	CDataSet<DataPoint2D>::Serialize(ar);
+	CPlotDataInterConnectImpl<CDataSetImpl<PlotImplT> >::Serialize(ar);
+	CPlotDataSequencyImpl<CDataSetImpl<PlotImplT> >::Serialize(ar);
+}
+
+
+template<class PlotImplT>
+void	CDataSetImpl<PlotImplT>::GetRangeZoomFactor(double *fact)
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
-	return pT;
+	pT->GetRangeZoomFactor(fact[0], fact[1]);
 }
 
 template<class PlotImplT>
@@ -324,7 +740,7 @@ void	CDataSetImpl<PlotImplT>::SetPlotColors()
 
 	int nNum=GetPlotDataCount();
 	short r,g,b;
-	for( int i = 0; i < nNum; i++ )
+	for( int i = 0; i < nNum; ++i )
 	{
 		//Set color and line size
 		if(pT->IsAutoDataColorGeneral() && GetAbsPlotData(i)->IsAutoColor())
@@ -355,7 +771,7 @@ void	CDataSetImpl<PlotImplT>::SetPlotLineStyles()
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 
-	for( int i = 0; i < GetPlotDataCount(); i++ )
+	for( int i = 0; i < GetPlotDataCount(); ++i )
 	{
 		if(pT->IsAutoLineStyleGeneral() && GetAbsPlotData(i)->IsAutoLineStyle())
 			GetAbsPlotData(i)->SetPlotLineStyle(i%5);
@@ -367,16 +783,20 @@ void	CDataSetImpl<PlotImplT>::SetPlotLineStyles()
 template<class PlotImplT>
 void	CDataSetImpl<PlotImplT>::SetPlotLineSizes()
 {
-	for( int i = 0; i < GetPlotDataCount(); i++ )
+	PlotImplT* pT = static_cast<PlotImplT*>(this);
+
+	for( int i = 0; i < GetPlotDataCount(); ++i )
 	{
-		GetAbsPlotData(i)->SetPlotLineSize(CPlot::ChooseLineWidth(GetAbsPlotData(i)->GetDataLineSize(), GetAbsPlotData(i)->IsLighted(), GetAbsPlotData(i)->IsSelected()));
+		GetAbsPlotData(i)->SetPlotLineSize(CPlot::ChooseLineWidth(GetAbsPlotData(i)->GetDataLineSize(), GetAbsPlotData(i)->IsLighted(), GetAbsPlotData(i)->IsSelected(), (static_cast<PlotImplT*>(this))->IsLSLineExpand()));
 	}
 }
 
 template<class PlotImplT>
-void	CDataSetImpl<PlotImplT>::DrawDataSet(HDC hDC, double *xRange, double *yRange)
+void	CDataSetImpl<PlotImplT>::DrawDataSet(HDC hDC, const double **ppfRange)
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
+
+	CGlobal::MyLock();
 
 	RECT plotRect = pT->GetLastPlotRect();
 
@@ -392,49 +812,64 @@ void	CDataSetImpl<PlotImplT>::DrawDataSet(HDC hDC, double *xRange, double *yRang
 		hRgn=CreateRectRgn( plotRect.left, plotRect.top, plotRect.right, plotRect.bottom );
 	else
 		hRgn = CreateEllipticRgn(plotRect.left, plotRect.top, plotRect.right, plotRect.bottom);
-	SelectObject(hDC,hRgn);
+	SelectClipRgn(hDC, hRgn);
 	
 	DPtoLP( hDC,(LPPOINT) &plotRect, 2);
 	// Begin draw
-/*	int i;
-	for(i=0; i<GetPlotDataCount(); i++)
-	{
-		//m_vpPlotData[i]->DrawPlotData(hDC, plotRect, xRange, yRange);
-		DrawSinglePlotData(i, hDC, xRange, yRange);
-	}
-*/
-	DrawPlotDataEach(hDC, xRange, yRange);
-	if(m_bInterConnect)DrawInterConnection(hDC, plotRect, xRange, yRange);
-	
+	DrawPlotDataEach(hDC, ppfRange);
+	if(this->m_bInterConnect)DrawInterConnection(hDC, plotRect, ppfRange);
+	if(this->m_bSequencyConnect)DrawSequency(hDC, plotRect, ppfRange);
+
+	SelectClipRgn(hDC, NULL);
 	RestoreDC(hDC, saveDC );
 	
 	DeleteObject(hRgn);
+
+	CGlobal::MyUnlock();
 }
 
 template<class PlotImplT>
-void	CDataSetImpl<PlotImplT>::DrawPlotDataEach(HDC hDC, double *xRange, double *yRange)
+void	CDataSetImpl<PlotImplT>::DrawPlotDataEach(HDC hDC, const double **ppfRange)
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
-	
-	// Begin draw
-	int i;
-	for(i=0; i<GetPlotDataCount(); i++)
+
+	if(!IsOptimizeDataDraw())
 	{
-		//m_vpPlotData[i]->DrawPlotData(hDC, plotRect, xRange, yRange);
-		DrawSinglePlotData(i, hDC, xRange, yRange);
+		for(int i=0; i<GetPlotDataCount(); ++i)
+		{
+			DrawSinglePlotData(i, hDC, ppfRange);
+		}
+	}
+	else
+	{
+		for(int i=0; i<GetPlotDataCount(); ++i)
+		{
+			if(IsCaredDataDrawing())
+			{
+				if(GetAbsPlotData(i)->IsOptimizeUpdate())DrawSinglePlotData(i, hDC, ppfRange);
+			}
+			else
+			{
+				if(!GetAbsPlotData(i)->IsOptimizeUpdate())DrawSinglePlotData(i, hDC, ppfRange);
+			}
+		}
 	}
 }
 
 template<class PlotImplT>
-void	CDataSetImpl<PlotImplT>::DrawSinglePlotData(int which, HDC hDC, double *xRange, double *yRange)
+void	CDataSetImpl<PlotImplT>::DrawSinglePlotData(int which, HDC hDC, const double **ppfRange)
 {
-	if(which<0 || which>=GetPlotDataCount())return;
+	if(which<0 || which>=GetPlotDataCount())
+	{
+		CGlobal::SetLastError(_TEXT("The data index is invalid."));
+		return;
+	}
 
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 	
 	RECT plotRect = pT->GetLastPlotRect();
 
-	m_vpPlotData[which]->DrawPlotData(hDC, plotRect, xRange, yRange);
+	this->m_vpPlotData[which]->DrawPlotData(hDC, plotRect, ppfRange);
 }
 
 template<class PlotImplT>
@@ -443,15 +878,19 @@ void	CDataSetImpl<PlotImplT>::SetDataDragMode( int dataID, bool bDrag, POINT poi
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 
 	int index = GetIndex(dataID);
-	if(index < 0)return;
+	if(index < 0)
+	{
+		CGlobal::SetLastError(_TEXT("The dataID is invalid."));
+		return;
+	}
 	
-	m_vpPlotData[index]->bDragMode = bDrag;
+	this->m_vpPlotData[index]->m_bDragMode = bDrag;
 	
 	pT->m_ptOrigin = pointStart;
 	pT->m_ptCurr = pointStart;
 	
-	pT->m_fOffsetXOrigin = m_vpPlotData[index]->fOffsetX;
-	pT->m_fOffsetYOrigin = m_vpPlotData[index]->fOffsetY;
+	pT->m_fOffsetXOrigin = this->m_vpPlotData[index]->m_fOffsetX;
+	pT->m_fOffsetYOrigin = this->m_vpPlotData[index]->m_fOffsetY;
 }
 
 template<class PlotImplT>
@@ -460,174 +899,104 @@ void	CDataSetImpl<PlotImplT>::SetDataDragMode( int dataID, bool bDrag )
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 	
 	int index = GetIndex(dataID);
-	if(index < 0)return;
+	if(index < 0)
+	{
+		CGlobal::SetLastError(_TEXT("The dataID is invalid."));
+		return;
+	}
 	
-	m_vpPlotData[index]->bDragMode = bDrag;
+	this->m_vpPlotData[index]->m_bDragMode = bDrag;
 }
 
 template<class PlotImplT>
-int	CDataSetImpl<PlotImplT>::AddData( MyVData2D vData )
+void	CDataSetImpl<PlotImplT>::ResizePlotDatas(int nCount)
 {
-	PlotImplT* pT = static_cast<PlotImplT*>(this);
-
-	CPlotDataImpl<DataPoint2D> *plotData = new CPlotDataImpl<DataPoint2D>(pT);
-	if(pT->GetReservedDataLength()>0)
+	if(nCount<0)return;
+	int nCnt0 = GetPlotDataCount();
+	if(nCount<nCnt0)
 	{
-		plotData->GetData().reserve(pT->GetReservedDataLength());
+		while(nCnt0>nCount)
+		{
+			DeleteData(GetDataID(nCnt0-1));
+			nCnt0 = GetPlotDataCount();
+		}
 	}
-	int returnVal = plotData->SetData( vData );
-	if( returnVal == false ) return -1;
-	
-	if(!pT->IsKeepFormer())DeleteAllData();
-
-	MyLock();
-	
-	// Now add this to our typed pointer array
-	plotData->SetDataID(m_nCurDataID);
-	((CPlotData<DataPoint2D>*)plotData)->SetDefaults(  );
-
-	plotData->SetDataSet(this);
-	
-	m_vpPlotData.push_back(plotData);
-	//GetDataRanges();
-	plotData->GetDataRange();
-	
-	pT->SetNewDataComming(true);
-	plotData->SetSorted(false);
-	
-	//Rename the data name seqencely
-	tostringstream ostr;
-	ostr.fill('0');
-	ostr.width(3);
-	ostr<<GetIndex( m_nCurDataID  );
-	SetDataTitle(m_nCurDataID, GetDataTitle(m_nCurDataID)+ostr.str());
-	
-	m_nCurDataID++;
-	
-	MyUnlock();
-	
-	// Post action
-	//	if(m_fcnPostAddData)
-	//	{
-	//		int dataID = m_nCurDataID - 1;
-	//		(*m_fcnPostAddData)((CXYPlotImpl *)this, &dataID);
-	//	}
-	
-	return (m_nCurDataID -1);
-}
-
-template<class PlotImplT>
-int	CDataSetImpl<PlotImplT>::SetData( int dataID, MyVData2D vData )
-{
-	PlotImplT* pT = static_cast<PlotImplT*>(this);
-
-	int index = GetIndex( dataID );
-	if( index >= GetPlotDataCount() || index < 0 ) return -1;
-	
-	if(pT->GetReservedDataLength()>0)
+	else if(nCount>nCnt0)
 	{
-		m_vpPlotData[index]->GetData().reserve(pT->GetReservedDataLength());
+		for(int i=nCnt0; i<nCount; ++i)
+		{
+			AddEmpty();
+		}
 	}
-	
-	MyLock();
-	if( m_vpPlotData[index]->SetData( vData ) )
-	{
-		m_vpPlotData[index]->SetDataRangeSet(false);
-		m_vpPlotData[index]->GetDataRange();
-		pT->SetNewDataComming(true);
-		m_vpPlotData[index]->SetSorted(false);
-		m_vpPlotData[index]->bForceUpdate = true;
-		//m_bRangeChanged = true;
-	}
-	else
-	{
-		dataID = -1;
-	}
-	MyUnlock();
-	return dataID;
-}
-
-template<class PlotImplT>
-int	CDataSetImpl<PlotImplT>::SetData( int dataID, MyVData2D *pvData )
-{
-	PlotImplT* pT = static_cast<PlotImplT*>(this);
-	
-	int index = GetIndex( dataID );
-	if( index >= GetPlotDataCount() || index < 0 ) return -1;
-	
-	if(pT->GetReservedDataLength()>0)
-	{
-		m_vpPlotData[index]->GetData().reserve(pT->GetReservedDataLength());
-	}
-	
-	MyLock();
-	if( m_vpPlotData[index]->SetData( pvData ) )
-	{
-		m_vpPlotData[index]->SetDataRangeSet(false);
-		m_vpPlotData[index]->GetDataRange();
-		pT->SetNewDataComming(true);
-		m_vpPlotData[index]->bForceUpdate = true;
-		//m_bRangeChanged = true;
-	}
-	else
-	{
-		dataID = -1;
-	}
-	MyUnlock();
-	return dataID;
-}
-
-template<class PlotImplT>
-int		CDataSetImpl<PlotImplT>::AddPlotData(MyVData2D vData, int plottype)
-{
-	int dataID = AddData(vData);
-	if(dataID>=0)
-	{
-		m_vpPlotData[GetIndex(dataID)]->SetPlotType(plottype);
-		return dataID;
-	}
-	return -1;
 }
 
 template<class PlotImplT>
 int		CDataSetImpl<PlotImplT>::AddEmpty()
 {
 	MyVData2D vd;
-	vd.clear();
 	return AddData(vd);
 }
 
 template<class PlotImplT>
-int		CDataSetImpl<PlotImplT>::AddCurve(MyVData2D vData, int plottype)
+int		CDataSetImpl<PlotImplT>::AddCurve(MyVData2D &vData)
 {
-	return AddPlotData(vData, plottype);
+	CGlobal::MyLock();
+	int dataID = AddData(vData);
+	if(dataID<0)
+	{
+		CGlobal::MyUnlock();
+		return -1;
+	}
+
+	// [FIX TW2] defensive guard: never dereference a NULL plot-data pointer
+	CPlotDataImpl<DataPoint2D> *pData = GetPlotData(dataID);
+	if(pData)pData->SetPlotType(kXYPlotConnect);
+	CGlobal::MyUnlock();
+	return dataID;
 }
 
 template<class PlotImplT>
 int		CDataSetImpl<PlotImplT>::AddCurve(double *pX, double (*func)(double x), int nLen)
 {
-	if(!pX || !func || nLen<=0)return -1;
+	if(!pX || !func || nLen<=0)
+	{
+		CGlobal::SetLastError(_TEXT("The data length is zero."));
+		return -1;
+	}
 	
+	CGlobal::MyLock();
 	double *pY = new double[nLen];
-	int i;
-	for(i=0; i<nLen; i++)
+#if defined(_MSC_VER) && (_MSC_VER>=1400) && defined(_OPENMP)
+#	pragma omp parallel for
+#endif
+	for(int i=0; i<nLen; ++i)
 	{
 		pY[i] = func(pX[i]);
 	}
 	int dataID = AddCurve(pX, pY, nLen);
-
+	
 	delete []pY;
+
+	CGlobal::MyUnlock();
 	return dataID;
 }
 
 template<class PlotImplT>
 int		CDataSetImpl<PlotImplT>::AddCurve(double *pV, double (*funcx)(double v), double (*funcy)(double v),int nLen)
 {
-	if(!pV || !funcx || !funcy || nLen<=0)return -1;
+	if(!pV || !funcx || !funcy || nLen<=0)
+	{
+		CGlobal::SetLastError(_TEXT("The input data index is invalid."));
+		return -1;
+	}
+	CGlobal::MyLock();
+
 	double *pX = new double[nLen];
 	double *pY = new double[nLen];
-	int i;
-	for(i=0; i<nLen; i++)
+#if defined(_MSC_VER) && (_MSC_VER>=1400) && defined(_OPENMP)
+#	pragma omp parallel for
+#endif
+	for(int i=0; i<nLen; ++i)
 	{
 		pX[i] = funcx(pV[i]);
 		pY[i] = funcy(pV[i]);
@@ -637,177 +1006,111 @@ int		CDataSetImpl<PlotImplT>::AddCurve(double *pV, double (*funcx)(double v), do
 	delete []pX;
 	delete []pY;
 
+	CGlobal::MyUnlock();
 	return dataID;
 }
 
 template<class PlotImplT>
-int		CDataSetImpl<PlotImplT>::AddCurveByStrTime(tstring *pStrTime, tstring fmt, double *pY, int nLen)
+int		CDataSetImpl<PlotImplT>::AddCurveByStrTime(tstring *pStrTime, const tstring &fmt, double *pY, int nLen)
 {
-	if(!pStrTime || !pY || nLen<=0)return -1;
-	int dataID;
-	
-	double *pTime = new double[nLen];
-	for(int i=0; i<nLen; i++)
+	if(!pStrTime || !pY || nLen<=0)
 	{
-		if(!MyStr2Time(pStrTime[i], fmt, pTime[i]))
+		CGlobal::SetLastError(_TEXT("The input data length is zero."));
+		return -1;
+	}
+	CGlobal::MyLock();
+	int dataID;
+
+	time_t tTime;
+	double *pTime = new double[nLen];
+	for(int i=0; i<nLen; ++i)
+	{
+		if(!MyStr2Time(pStrTime[i], fmt, tTime))
 		{
 			delete []pTime;
+			CGlobal::MyUnlock();
 			return -1;
 		}
+		pTime[i] = tTime;
 	}
 	
 	dataID = AddCurve(pTime, pY, nLen);
 	
 	delete []pTime;
+	CGlobal::MyUnlock();
 	return dataID;
 }
 
 template<class PlotImplT>
 int		CDataSetImpl<PlotImplT>::AddCurve( double *pY, int nLen )
 {
-	if(!pY || nLen<=0)return -1;
-	double *pX = new double[nLen];
-	for(int i=0; i<nLen; i++)
+	if(!pY || nLen<=0)
 	{
-		pX[i] = i + 1.0;
+		CGlobal::SetLastError(_TEXT("The input data length is zero."));
+		return -1;
 	}
-	int dataID = AddCurve(pX, pY, nLen);
-	delete []pX;
+	CGlobal::MyLock();
+	vector<double> vY;
+	vY.resize(nLen);
+	copy(pY, pY+nLen, vY.begin());
+	int dataID = AddCurve(vY);
+	CGlobal::MyUnlock();
 	return dataID;
 }
 
 template<class PlotImplT>
-int		CDataSetImpl<PlotImplT>::AddPointFinal(DataPoint2D dp2d, int nWhich)
+int		CDataSetImpl<PlotImplT>::AddCurve(vector<double> &vY)
 {
-	PlotImplT* pT = static_cast<PlotImplT*>(this);
-
-	if(nWhich < 0 || nWhich > GetPlotDataCount())return -1;
-	
-	if( nWhich == GetPlotDataCount() )
+	CGlobal::MyLock();
+	if(vY.size()==0)
 	{
-		double pX[1], pY[1];
-		pX[0] = dp2d.val[0];
-		pY[0] = dp2d.val[1];
-		return AddCurve(pX, pY, 1);
+		CGlobal::MyUnlock();
+		return AddEmpty();
 	}
-	
-	MyLock();
-	if(m_nMaxPoints>0)
+	MyVData2D vData;
+	vData.resize(vY.size());
+#if defined(_MSC_VER) && (_MSC_VER>=1400) && defined(_OPENMP)
+#	pragma omp parallel for
+#endif
+	for(int i=0; i<(int)vData.size(); ++i)
 	{
-		if(m_bMaxPointsReset)
-		{
-			if((int)GetAbsData(nWhich).size()>=m_nMaxPoints)
-			{
-				GetAbsPlotData(nWhich)->GetData().clear();
-			}
-		}
-		else
-		{
-			while((int)GetAbsData(nWhich).size()>=m_nMaxPoints)
-			{
-				GetAbsPlotData(nWhich)->GetData().erase(GetAbsPlotData(nWhich)->GetData().begin());
-			}
-		}
+		vData[i].def.x = this->m_fcnXDealer?this->m_fcnXDealer((int)i, this->m_pParaXDealer):(i+1.0);
+		vData[i].def.y = vY[i];
 	}
-	GetAbsPlotData(nWhich)->GetData().push_back(dp2d);
-	UpdateDataRanges(dp2d, nWhich);
-	pT->SetNewDataComming( true );
-	GetAbsPlotData(nWhich)->SetSorted(false);
-	GetAbsPlotData(nWhich)->bForceUpdate = true;
-	pT->SetXRangeSet(false);
-	pT->SetYRangeSet(false);
-	
-	MyUnlock();
-	
-	return GetDataID(nWhich);
+	int dataID = AddData(vData);
+	CGlobal::MyUnlock();
+	return dataID;
 }
 
+
 template<class PlotImplT>
-int		CDataSetImpl<PlotImplT>::AddPointByStrTime( tstring strTime, tstring fmt, double y, int nWhich )
+int		CDataSetImpl<PlotImplT>::AddPointByStrTime( const tstring &strTime, const tstring &fmt, double y, int nWhich )
 {
-	double tTime;
+	time_t tTime;
 	if(!MyStr2Time(strTime, fmt, tTime))
+	{
+		CGlobal::SetLastError(_TEXT("Convert string to time failed."));
 		return -1;
+	}
 	
 	return AddPoint(tTime, y, nWhich);
 }
 
 template<class PlotImplT>
-int		CDataSetImpl<PlotImplT>::AddPointByStrTime( tstring strTime, tstring fmt, double y )
-{	
-	return AddPointByStrTime(strTime, fmt, y, 0);
-}
-
-
-
-template<class PlotImplT>
 int		CDataSetImpl<PlotImplT>::InsertPoint( double x, double y, int nPos, int nWhich )
 {
-	if(nWhich < 0 || nWhich >= GetPlotDataCount())return -1;
+	if(nWhich < 0 || nWhich >= GetPlotDataCount())
+	{
+		CGlobal::SetLastError(_TEXT("The data index is invalid."));
+		return -1;
+	}
 	if(nPos<0 || nPos>=(int)GetAbsData(nWhich).size())return -1;
-	
+	CGlobal::MyLock();
 	DataPoint2D dp2d;
 	dp2d.val[0] = x;
 	dp2d.val[1] = y;
-	return InsertPointFinal(dp2d, nPos, nWhich);
-}
-
-template<class PlotImplT>
-int		CDataSetImpl<PlotImplT>::InsertPointFinal( DataPoint2D dp2d, int nPos, int nWhich )
-{
-	PlotImplT* pT = static_cast<PlotImplT*>(this);
-
-	if(nWhich < 0 || nWhich > GetPlotDataCount())return -1;
-	if(nPos<0 || nPos>(int)GetAbsData(nWhich).size())return -1;
-	
-	MyLock();
-	
-	if(m_nMaxPoints>0)
-	{
-		if(m_bMaxPointsReset)
-		{
-			if((int)GetAbsData(nWhich).size()>=m_nMaxPoints)
-			{
-				GetAbsPlotData(nWhich)->GetData().clear();
-			}
-		}
-		else
-		{
-			while((int)GetAbsData(nWhich).size()>=m_nMaxPoints)
-			{
-				GetAbsPlotData(nWhich)->GetData().erase(GetAbsPlotData(nWhich)->GetData().begin());
-			}
-		}
-	}
-	GetAbsPlotData(nWhich)->GetData().insert( GetAbsPlotData(nWhich)->GetData().begin()+nPos, dp2d );
-	UpdateDataRanges(dp2d, nWhich);
-	pT->SetNewDataComming(true);
-	GetAbsPlotData(nWhich)->bForceUpdate = true;
-	
-	MyUnlock();
-	
-	return GetDataID(nWhich);
-}
-
-template<class PlotImplT>
-int		CDataSetImpl<PlotImplT>::RemovePoint( int dataID, int nPointIndex )
-{
-	PlotImplT* pT = static_cast<PlotImplT*>(this);
-
-	int nIndex = GetIndex(dataID);
-	if(nIndex < 0)return -1;
-	
-	if(nPointIndex<0 || nPointIndex>= (int)GetAbsData(nIndex).size())return -1;
-	
-	MyLock();
-	GetAbsPlotData(nIndex)->GetData().erase(GetAbsPlotData(nIndex)->GetData().begin()+nPointIndex);
-	MyUnlock();
-	
-	GetAbsPlotData(nIndex)->SetDataRangeSet(false);
-	GetDataRange(dataID);
-	pT->SetNewDataComming(true);
-	GetAbsPlotData(nIndex)->bForceUpdate = true;
-	
+	int dataID = InsertPointFinal(dp2d, nPos, nWhich);
+	CGlobal::MyUnlock();
 	return dataID;
 }
 
@@ -832,22 +1135,31 @@ int		CDataSetImpl<PlotImplT>::RemovePointAndShift( int dataID, int nPointIndex )
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 
 	int nIndex = GetIndex(dataID);
-	if(nIndex < 0)return -1;
-	
-	if(nPointIndex<0 || nPointIndex>= (int)GetAbsData(nIndex).size())return -1;
-	
-	MyLock();
-	for(int i=nPointIndex; i<(int)GetAbsPlotData(nIndex)->GetData().size()-1; i++)
+	if(nIndex < 0)
 	{
-		GetAbsPlotData(nIndex)->GetData()[i] = GetAbsPlotData(nIndex)->GetData()[i+1];
+		CGlobal::SetLastError(_TEXT("The data index is invalid."));
+		return -1;
+	}
+	
+	if(nPointIndex<0 || nPointIndex>= (int)GetAbsData(nIndex).size())
+	{
+		CGlobal::SetLastError(_TEXT("The point index is invalid."));
+		return -1;
+	}
+	
+	CGlobal::MyLock();
+	for(size_t i=nPointIndex; i<GetAbsPlotData(nIndex)->GetData().size()-1; ++i)
+	{
+		GetAbsPlotData(nIndex)->GetData()[i].def.y = GetAbsPlotData(nIndex)->GetData()[i+1].def.y;
 	}
 	GetAbsPlotData(nIndex)->GetData().pop_back();
-	MyUnlock();
-	
+
 	GetAbsPlotData(nIndex)->SetDataRangeSet(false);
 	GetDataRange(dataID);
 	pT->SetNewDataComming(true);
-	GetAbsPlotData(nIndex)->bForceUpdate = true;
+	GetAbsPlotData(nIndex)->m_bForceUpdate = true;
+	
+	CGlobal::MyUnlock();
 	
 	return dataID;
 }
@@ -890,10 +1202,16 @@ template<class PlotImplT>
 int		CDataSetImpl<PlotImplT>::ReplacePointOnly(DataPoint2D dp2d, int nPointIndex, int dataID)
 {
 	int nIndex = GetIndex(dataID);
-	if(nIndex<0)return -1;
-	MyLock();
-	m_vpPlotData[nIndex]->ReplacePoint(dp2d, nPointIndex);
-	MyUnlock();
+	if(nIndex<0)
+	{
+		CGlobal::SetLastError(_TEXT("The dataID is invalid."));
+		return -1;
+	}
+	CGlobal::MyLock();
+	if(nPointIndex>=0 && nPointIndex < (int)this->m_vpPlotData[nIndex]->GetDataCount())
+		this->m_vpPlotData[nIndex]->ReplacePoint(dp2d, nPointIndex);
+	else { CGlobal::SetLastError(_TEXT("The point index is out of range.")); return -1; } // [FIX GH4]
+	CGlobal::MyUnlock();
 	return nIndex;
 }
 
@@ -932,11 +1250,15 @@ int		CDataSetImpl<PlotImplT>::SlipXValue(int step, int dataID)
 	if(step == 0)return -1;
 	
 	if((int)GetAbsData(nIndex).size()<=abs(step))return -1;
-	
+
+	CGlobal::MyLock();
 	int id1, id2, nP;
 	nP = (int)GetAbsPlotData(nIndex)->GetData().size();
-	MyLock();
-	for(int i=0; i<nP-abs(step); i++)
+	
+//#if defined(_MSC_VER) && (_MSC_VER>=1400) && defined(_OPENMP)
+//#	pragma omp parallel for private(id1, id2)
+//#endif
+	for(int i=0; i<nP-abs(step); ++i)
 	{
 		id1 = i;
 		id2 = i+step;
@@ -944,7 +1266,7 @@ int		CDataSetImpl<PlotImplT>::SlipXValue(int step, int dataID)
 		while(id2 >= nP)id2 -= nP;
 		swap(GetAbsPlotData(nIndex)->GetData()[id1].val[0], GetAbsPlotData(nIndex)->GetData()[id2].val[0]);
 	}
-	MyUnlock();
+	CGlobal::MyUnlock();
 	return dataID;
 }
 
@@ -952,16 +1274,32 @@ template<class PlotImplT>
 int		CDataSetImpl<PlotImplT>::SlipYValue(int step, int dataID)
 {
 	int nIndex = GetIndex(dataID);
-	if(nIndex < 0)return -1;
+	if(nIndex < 0)
+	{
+		CGlobal::SetLastError(_TEXT("The dataID is invalid."));
+		return -1;
+	}
 	
-	if(step == 0)return -1;
+	if(step == 0)
+	{
+		CGlobal::SetLastError(_TEXT("The slip step is zero."));
+		return -1;
+	}
 	
-	if((int)GetAbsData(nIndex).size()<=abs(step))return -1;
-	
+	if((int)GetAbsData(nIndex).size()<=abs(step))
+	{
+		CGlobal::SetLastError(_TEXT("The slip step is larger than data length."));
+		return -1;
+	}
+
+	CGlobal::MyLock();
 	int id1, id2, nP;
 	nP = (int)GetAbsPlotData(nIndex)->GetData().size();
-	MyLock();
-	for(int i=0; i<nP-abs(step); i++)
+	
+//#if defined(_MSC_VER) && (_MSC_VER>=1400) && defined(_OPENMP)
+//#	pragma omp parallel for private(id1, id2)
+//#endif
+	for(int i=0; i<nP-abs(step); ++i)
 	{
 		id1 = i;
 		id2 = i-step;
@@ -969,7 +1307,7 @@ int		CDataSetImpl<PlotImplT>::SlipYValue(int step, int dataID)
 		while(id2 >= nP)id2 -= nP;
 		swap(GetAbsPlotData(nIndex)->GetData()[id1].val[1], GetAbsPlotData(nIndex)->GetData()[id2].val[1]);
 	}
-	MyUnlock();
+	CGlobal::MyUnlock();
 	return dataID;
 }
 
@@ -980,13 +1318,13 @@ int		CDataSetImpl<PlotImplT>::AddPointByID( double x, double y, int dataID )
 }
 
 template<class PlotImplT>
-int		CDataSetImpl<PlotImplT>::AddPointByID( tstring strTime, tstring fmt, double y, int dataID )
+int		CDataSetImpl<PlotImplT>::AddPointByID( const tstring &strTime, const tstring &fmt, double y, int dataID )
 {
 	return AddPoint(strTime, fmt, y, GetIndex(dataID));
 }
 
 template<class PlotImplT>
-int		CDataSetImpl<PlotImplT>::AddPointFinalByID( DataPoint2D dp2d, int dataID )
+int		CDataSetImpl<PlotImplT>::AddPointByID( DataPoint2D dp2d, int dataID )
 {
 	return AddPointFinal(dp2d, GetIndex(dataID));
 }
@@ -997,39 +1335,422 @@ void		CDataSetImpl<PlotImplT>::SwapXY(int dataID)
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 
 	int nIndex = GetIndex(dataID);
-	if(nIndex<0)return;
-	
-	MyLock();
-	for(int i=0; i<(int)GetAbsData(nIndex).size(); i++)
+	if(nIndex<0)
 	{
-		swap(GetAbsPlotData(nIndex)->GetData()[i].val[0], GetAbsPlotData(nIndex)->GetData()[i].val[1]);
+		CGlobal::SetLastError(_TEXT("The dataID is invalid."));
+		return;
 	}
-	MyUnlock();
-	m_vpPlotData[nIndex]->SetDataRangeSet(false);
+	
+	CGlobal::MyLock();
+	GetAbsPlotData(nIndex)->SwapXY();
+	
+	this->m_vpPlotData[nIndex]->SetDataRangeSet(false);
 	GetDataRange(dataID);
 	pT->SetNewDataComming(true);
+	
+	CGlobal::MyUnlock();
 }
 
 template<class PlotImplT>
 void		CDataSetImpl<PlotImplT>::SortData(int dataID, int nSortType)
 {
 	int nIndex = GetIndex(dataID);
-	if(nIndex<0)return;
+	if(nIndex<0)
+	{
+		CGlobal::SetLastError(_TEXT("The dataID is invalid."));
+		return;
+	}
 	
+	CGlobal::MyLock();
 	GetAbsPlotData(nIndex)->SetSortType(nSortType);
-	MyLock();
 	GetAbsPlotData(nIndex)->SortData();
-	MyUnlock();
-	
-	m_vpPlotData[nIndex]->bForceUpdate = true;
+	this->m_vpPlotData[nIndex]->m_bForceUpdate = true;
+	CGlobal::MyUnlock();
 }
 
 template<class PlotImplT>
-bool		CDataSetImpl<PlotImplT>::WriteToFile( tstring pathName )
+void		CDataSetImpl<PlotImplT>::SwapAllPointors()
+{
+	CGlobal::MyLock();
+	for(int i=0; i<GetPlotDataCount(); ++i)
+	{
+		GetAbsPlotData(i)->SwapDataPointor();
+	}
+	CGlobal::MyUnlock();
+}
+
+template<class PlotImplT>
+int		CDataSetImpl<PlotImplT>::AddPointFinal(DataPoint2D &dp2d, int nWhich)
+{
+	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	
+	if(nWhich < 0 || nWhich > GetPlotDataCount())
+	{
+		CGlobal::SetLastError(_TEXT("The data index is invalid."));
+		return -1;
+	}
+	
+	if( nWhich == GetPlotDataCount() )
+	{
+		MyVData2D vData;
+		vData.push_back(dp2d);
+		return AddData(vData);
+	}
+	
+	CGlobal::MyLock();
+
+	if(!GetAbsPlotData(nWhich)->IsVirtual())
+	{
+		GetAbsPlotData(nWhich)->GetData().push_back(dp2d);
+	}
+	else
+	{
+		GetAbsPlotData(nWhich)->AddPointToDB(dp2d);
+		GetAbsPlotData(nWhich)->SetChanged(true);
+	}
+
+	GetAbsPlotData(nWhich)->ConfineCount();
+
+	UpdateDataRanges(dp2d, nWhich);
+	pT->SetNewDataComming( true );
+	GetAbsPlotData(nWhich)->SetSorted(false);
+	GetAbsPlotData(nWhich)->m_bForceUpdate = true;
+	pT->SetXRangeSet(false);
+	pT->SetYRangeSet(false);
+	
+	CGlobal::MyUnlock();
+	
+	return GetDataID(nWhich);
+}
+
+template<class PlotImplT>
+int		CDataSetImpl<PlotImplT>::AddPointsFinal(MyVData2D &vData, int nWhich)
+{
+	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	
+	if(nWhich < 0 || nWhich > GetPlotDataCount())
+	{
+		CGlobal::SetLastError(_TEXT("The data index is invalid."));
+		return -1;
+	}
+	if(vData.size() <= 0)
+	{
+		CGlobal::SetLastError(_TEXT("The input vector length is zero."));
+		return -1;
+	}
+
+	CGlobal::MyLock();	
+	if( nWhich == GetPlotDataCount() )
+	{
+		int dataID = AddData(vData);
+		CGlobal::MyUnlock();
+		return dataID;
+	}
+
+	if(!GetAbsPlotData(nWhich)->IsVirtual())
+	{
+// 		for(size_t i=0; i<vData.size(); ++i)
+// 		{
+// 			GetAbsPlotData(nWhich)->GetData().push_back(vData[i]);
+// 			UpdateDataRanges(vData[i], nWhich);
+// 		}
+		GetAbsPlotData(nWhich)->GetData().insert(GetAbsPlotData(nWhich)->GetData().end(), vData.begin(), vData.end());
+		UpdateDataRanges(vData, nWhich);
+	}
+	else
+	{
+		GetAbsPlotData(nWhich)->PushToDB(vData);
+		GetAbsPlotData(nWhich)->GetRangeDB();
+		GetAbsPlotData(nWhich)->SetChanged(true);
+	}
+
+	GetAbsPlotData(nWhich)->ConfineCount();
+	
+	pT->SetNewDataComming( true );
+	GetAbsPlotData(nWhich)->SetSorted(false);
+	GetAbsPlotData(nWhich)->m_bForceUpdate = true;
+	pT->SetXRangeSet(false);
+	pT->SetYRangeSet(false);
+	
+	CGlobal::MyUnlock();
+	
+	return GetDataID(nWhich);
+}
+
+template<class PlotImplT>
+int		CDataSetImpl<PlotImplT>::InsertPointFinal( DataPoint2D &dp2d, int nPos, int nWhich )
+{
+	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	
+	if(nWhich < 0 || nWhich > GetPlotDataCount())
+	{
+		CGlobal::SetLastError(_TEXT("The data index is invalid."));
+		return -1;
+	}
+	if(nPos<0 || nPos>(int)GetAbsData(nWhich).size())
+	{
+		CGlobal::SetLastError(_TEXT("The data insert position is invalid."));
+		return -1;
+	}
+	
+	CGlobal::MyLock();
+	
+	GetAbsPlotData(nWhich)->ConfineCount();
+
+	if(GetAbsPlotData(nWhich)->IsVirtual())
+	{
+		GetAbsPlotData(nWhich)->SwapDbData();
+	}
+	GetAbsPlotData(nWhich)->GetData().insert( GetAbsPlotData(nWhich)->GetData().begin()+nPos, dp2d );
+	if(GetAbsPlotData(nWhich)->IsVirtual())
+	{
+		GetAbsPlotData(nWhich)->SwapDbData();
+		GetAbsPlotData(nWhich)->SetChanged(true);
+	}
+	UpdateDataRanges(dp2d, nWhich);
+	pT->SetNewDataComming(true);
+	GetAbsPlotData(nWhich)->m_bForceUpdate = true;
+	
+	CGlobal::MyUnlock();
+	
+	return GetDataID(nWhich);
+}
+
+template<class PlotImplT>
+int		CDataSetImpl<PlotImplT>::RemovePointFinal( int nPointIndex, int nWhich )
+{
+	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	
+	int nIndex = nWhich;//GetIndex(dataID);
+	if(nIndex < 0)
+	{
+		CGlobal::SetLastError(_TEXT("The data index is invalid."));
+		return -1;
+	}
+	
+	if(nPointIndex<0 || nPointIndex>= (int)GetAbsData(nIndex).size())
+	{
+		CGlobal::SetLastError(_TEXT("The point index is invalid."));
+		return -1;
+	}
+
+	CGlobal::MyLock();
+	DataPoint2D dt = GetAbsPlotData(nIndex)->GetData()[nPointIndex];
+
+	if(GetAbsPlotData(nWhich)->IsVirtual())
+	{
+		GetAbsPlotData(nWhich)->SwapDbData();
+	}
+	GetAbsPlotData(nIndex)->GetData().erase(GetAbsPlotData(nIndex)->GetData().begin()+nPointIndex);
+	if(GetAbsPlotData(nWhich)->IsVirtual())
+	{
+		GetAbsPlotData(nWhich)->SwapDbData();
+		GetAbsPlotData(nWhich)->SetChanged(true);
+	}
+	
+	GetAbsPlotData(nIndex)->SetDataRangeSet(false);
+	//GetDataRange(dataID);
+	UpdateDataRangesByRemove(dt, nIndex);
+	pT->SetNewDataComming(true);
+	GetAbsPlotData(nIndex)->m_bForceUpdate = true;
+	
+	CGlobal::MyUnlock();
+	
+	return GetDataID(nIndex);
+}
+
+template<class PlotImplT>
+bool	CDataSetImpl<PlotImplT>::RefreshDbData()
+{
+	PlotImplT *pT = static_cast<PlotImplT *>(this);
+	CGlobal::MyLock();
+	for(int i=0; i<pT->GetPlotDataCount(); ++i)
+	{
+		if(GetAbsPlotData(i)->IsVirtual())
+		{
+			double rng0[2][2];
+			pT->GetXRange(rng0[0]);
+			pT->GetYRange(rng0[1]);
+			double *myRng[2];
+			myRng[0] = rng0[0];
+			myRng[1] = rng0[1];
+			if(!GetAbsPlotData(i)->PopFromDBInRange(GetAbsPlotData(i)->GetData(), (const double **)myRng))
+			{
+				CGlobal::MyUnlock();
+				return false;
+			}
+		}
+	}
+	CGlobal::MyUnlock();
+	return true;
+}
+
+template<class PlotImplT>
+int	CDataSetImpl<PlotImplT>::AddData( MyVData2D &vData, int nMaxLen)
+{
+	if(vData.size()<=nMaxLen || nMaxLen<=0)
+	{
+		return AddData(vData);
+	}
+	else
+	{
+		MyVData2D vD;
+		vD.resize(nMaxLen);
+		copy(vData.begin(), vData.begin()+nMaxLen, vD.begin());
+		return AddData(vD);
+	}
+}
+
+template<class PlotImplT>
+int	CDataSetImpl<PlotImplT>::AddData( MyVData2D &vData )
+{
+	PlotImplT* pT = static_cast<PlotImplT*>(this);
+
+	CGlobal::MyLock();
+	CPlotDataImpl<DataPoint2D> *plotData = new CPlotDataImpl<DataPoint2D>(pT);
+
+	if(pT->GetReservedDataLength()>0)
+	{
+		plotData->GetData().reserve(pT->GetReservedDataLength());
+	}
+
+//	int returnVal = plotData->SetData( vData );
+	if( !plotData->SetData( vData ) )
+	{
+		CGlobal::MyUnlock();
+		return -1;
+	}
+	
+	if(!pT->IsKeepFormer())DeleteAllData();
+
+	// Now add this to our typed pointer array
+	// [FIX TW2] SetDefaults() resets m_nDataID to 0; it must run BEFORE
+	// SetDataID(), otherwise AddCurve() -> GetPlotData(dataID) is NULL
+	// (0xC0000005 at DataSetImpl.h:951). See _verify/fix_tw2.py.
+	((CPlotData<DataPoint2D>*)plotData)->SetDefaults(  );
+	plotData->SetDataID(this->m_nCurDataID);
+
+	plotData->SetDataSet(this);
+	
+	this->m_vpPlotData.push_back(plotData);
+	//GetDataRanges();
+	plotData->GetDataRange();
+	
+	pT->SetNewDataComming(true);
+	plotData->SetSorted(false);
+	
+	//Rename the data name seqencely
+	tostringstream ostr;
+	ostr.fill('0');
+	ostr.width(3);
+	ostr<<GetIndex( this->m_nCurDataID  );
+	SetDataTitle(this->m_nCurDataID, GetDataTitle(this->m_nCurDataID)+ostr.str());
+	
+	this->m_nCurDataID++;
+	
+	CGlobal::MyUnlock();
+	
+	// Post action
+	//	if(m_fcnPostAddData)
+	//	{
+	//		int dataID = m_nCurDataID - 1;
+	//		(*m_fcnPostAddData)((CXYPlotImpl *)this, &dataID);
+	//	}
+
+#ifdef _DEBUG
+	_TRACE(_T("A dataset is added.\n"));
+	TCHAR str[64];
+#	if	defined(_MSC_VER) && (_MSC_VER>=1300)
+	_stprintf_s(str, 64, _T("Now there is/are %d datasets in this plot.\n"), GetPlotDataCount());
+#	else
+	_stprintf(str, _T("Now there is/are %d datasets in this plot.\n"), GetPlotDataCount());
+#	endif
+	_TRACE(str);
+#endif
+	
+	return this->m_nCurDataID-1;
+}
+
+template<class PlotImplT>
+int	CDataSetImpl<PlotImplT>::SetData( int dataID, MyVData2D &vData )
+{
+	PlotImplT* pT = static_cast<PlotImplT*>(this);
+
+	int index = GetIndex( dataID );
+	if( index >= GetPlotDataCount() || index < 0 )
+	{
+		CGlobal::SetLastError(_TEXT("The dataID is invalid."));
+		return -1;
+	}
+	
+	CGlobal::MyLock();
+
+	if(pT->GetReservedDataLength()>0)
+	{
+		if(!this->m_vpPlotData[index]->IsVirtual())this->m_vpPlotData[index]->GetData().reserve(pT->GetReservedDataLength());
+	}
+
+	if( this->m_vpPlotData[index]->SetData( vData ) )
+	{
+		this->m_vpPlotData[index]->SetDataRangeSet(false);
+		this->m_vpPlotData[index]->GetDataRange();
+		pT->SetNewDataComming(true);
+		this->m_vpPlotData[index]->SetSorted(false);
+		this->m_vpPlotData[index]->m_bForceUpdate = true;
+		//m_bRangeChanged = true;
+	}
+	else
+	{
+		dataID = -1;
+	}
+	CGlobal::MyUnlock();
+	return dataID;
+}
+
+template<class PlotImplT>
+int	CDataSetImpl<PlotImplT>::SetData( int dataID, MyVData2D *pvData )
+{
+	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	
+	int index = GetIndex( dataID );
+	if( index >= GetPlotDataCount() || index < 0 )
+	{
+		CGlobal::SetLastError(_TEXT("The dataID is invalid."));
+		return -1;
+	}
+	
+	CGlobal::MyLock();
+	if(pT->GetReservedDataLength()>0)
+	{
+		if(!this->m_vpPlotData[index]->IsVirtual())this->m_vpPlotData[index]->GetData().reserve(pT->GetReservedDataLength());
+	}
+
+	if( this->m_vpPlotData[index]->SetData( pvData ) )
+	{
+		this->m_vpPlotData[index]->SetDataRangeSet(false);
+		this->m_vpPlotData[index]->GetDataRange();
+		pT->SetNewDataComming(true);
+		this->m_vpPlotData[index]->m_bForceUpdate = true;
+		//m_bRangeChanged = true;
+	}
+	else
+	{
+		dataID = -1;
+	}
+	CGlobal::MyUnlock();
+	return dataID;
+}
+
+template<class PlotImplT>
+bool		CDataSetImpl<PlotImplT>::WriteToFile( const tstring &pathName )
 {
 	tofstream			ofs;
 	
-	if( GetPlotDataCount() <= 0 ) return false;
+	if( GetPlotDataCount() <= 0 )
+	{
+		CGlobal::SetLastError(_TEXT("The dataset count is zero."));
+		return false;
+	}
 
 	tstring buff;
 	if(!WriteToBuff(buff))return false;
@@ -1050,13 +1771,21 @@ bool		CDataSetImpl<PlotImplT>::WriteToFile( tstring pathName )
 }
 
 template<class PlotImplT>
-bool		CDataSetImpl<PlotImplT>::WriteToFile( int which, tstring pathName )
+bool		CDataSetImpl<PlotImplT>::WriteToFile( int which, const tstring &pathName )
 {
-	if( which < 0 || which >= GetPlotDataCount() ) return false;
+	if( which < 0 || which >= GetPlotDataCount() )
+	{
+		CGlobal::SetLastError(_TEXT("The data index is invalid."));
+		return false;
+	}
 	
-	CPlotData<DataPoint2D>		*dataSet = GetAbsPlotData(which);
+	CPlotDataImpl<DataPoint2D>		*dataSet = GetAbsPlotData(which);
 	
-	if( dataSet == NULL ) return false;
+	if( dataSet == NULL )
+	{
+		CGlobal::SetLastError(_TEXT("The data pointor is invalid."));
+		return false;
+	}
 	
 	if(!dataSet->WriteToFile(pathName))return false;
 	
@@ -1067,13 +1796,17 @@ template<class PlotImplT>
 bool		CDataSetImpl<PlotImplT>::WriteToBuff( tstring &buff )
 {
 	int					whichDataSet;
-	CPlotData<DataPoint2D>		*dataSet;
+	CPlotDataImpl<DataPoint2D>		*dataSet;
 	
-	if( GetPlotDataCount() <= 0 ) return false;
+	if( GetPlotDataCount() <= 0 )
+	{
+		CGlobal::SetLastError(_TEXT("The dataset count is zero."));
+		return false;
+	}
 	int nCount = GetPlotDataCount();
 	
 	buff = _TEXT("");
-	if(m_bSequence)
+	if(this->m_bSequence)
 	{
 		for( whichDataSet = 0; whichDataSet < nCount; whichDataSet++ )
 		{
@@ -1087,7 +1820,7 @@ bool		CDataSetImpl<PlotImplT>::WriteToBuff( tstring &buff )
 			if( whichDataSet != nCount - 1 )
 			{
 				buff += _TEXT("\r\n");
-				buff += m_strFileSeparator;
+				buff += this->m_strFileSeparator;
 				buff += _TEXT("\r\n");
 			}
 		}
@@ -1125,19 +1858,19 @@ bool		CDataSetImpl<PlotImplT>::WriteToBuff( tstring &buff )
 		tstring line, lbuf;
 		double x, y;
 		int i, j;
-		for( i=0; i<maxlines; i++)
+		for( i=0; i<maxlines; ++i)
 		{
 			line = _TEXT("");
 			
-			for(j=0; j<nCount; j++)
+			for(j=0; j<nCount; ++j)
 			{
 				lbuf = readline(buffs[j], pPos[j]);
-				if(!m_bShareX)
+				if(!this->m_bShareX)
 				{
 					if(lbuf.empty())
 					{
 						ostr.str(_TEXT(""));
-						ostr<<0<<m_strDataSeparator.c_str()<<0<<_TEXT("\n");
+						ostr<<0<<this->m_strDataSeparator.c_str()<<0<<_TEXT("\n");
 						lbuf = ostr.str();
 					}
 					
@@ -1145,7 +1878,7 @@ bool		CDataSetImpl<PlotImplT>::WriteToBuff( tstring &buff )
 					
 					if(j > 0)
 					{
-						lbuf = m_strDataSeparator + lbuf;
+						lbuf = this->m_strDataSeparator + lbuf;
 					}
 				}
 				else
@@ -1164,11 +1897,11 @@ bool		CDataSetImpl<PlotImplT>::WriteToBuff( tstring &buff )
 					ostr.str(_TEXT(""));
 					if(j == 0)
 					{
-						ostr << x << m_strDataSeparator.c_str() << y;
+						ostr << x << this->m_strDataSeparator.c_str() << y;
 					}
 					else
 					{
-						ostr << m_strDataSeparator.c_str() << y;
+						ostr << this->m_strDataSeparator.c_str() << y;
 					}
 					lbuf = ostr.str();
 				}
@@ -1187,17 +1920,25 @@ bool		CDataSetImpl<PlotImplT>::WriteToBuff( tstring &buff )
 }
 
 template<class PlotImplT>
-bool		CDataSetImpl<PlotImplT>::ReadFromFile( tstring pathName )
+bool		CDataSetImpl<PlotImplT>::ReadFromFile( const tstring &pathName )
 {
 	tifstream			ifs;
 #if defined(_UNICODE) || defined(UNICODE)
 	string name;
-	if(!mywcs2mbs(pathName, name))return false;
+	if(!mywcs2mbs(pathName, name))
+	{
+		CGlobal::SetLastError(_TEXT("The file name is invalid."));
+		return false;
+	}
 	ifs.open(name.c_str());
 #else
 	ifs.open(pathName.c_str());
 #endif
-	if(!ifs.is_open())return false;
+	if(!ifs.is_open())
+	{
+		CGlobal::SetLastError(_TEXT("open data file failed."));
+		return false;
+	}
 	
 	tstring content;
 	int filesize=get_file_size(pathName.c_str());
@@ -1212,12 +1953,20 @@ bool		CDataSetImpl<PlotImplT>::ReadFromFile( tstring pathName )
 }
 
 template<class PlotImplT>
-bool		CDataSetImpl<PlotImplT>::ReadFromFile( int which, tstring pathName )
+bool		CDataSetImpl<PlotImplT>::ReadFromFile( int which, const tstring &pathName )
 {
-	if( which < 0 || which >= GetPlotDataCount() ) return false;
+	if( which < 0 || which >= GetPlotDataCount() )
+	{
+		CGlobal::SetLastError(_TEXT("The data index is invalid."));
+		return false;
+	}
 	
-	CPlotData<DataPoint2D>	*dataSet = GetAbsPlotData(which);
-	if( dataSet == NULL ) return false;
+	CPlotDataImpl<DataPoint2D>	*dataSet = GetAbsPlotData(which);
+	if( dataSet == NULL )
+	{
+		CGlobal::SetLastError(_TEXT("The data pointor is invalid."));
+		return false;
+	}
 	
 	if( !dataSet->ReadFromFile( pathName ) )return false;
 	SetDataModified( GetDataID( which ) );
@@ -1264,10 +2013,12 @@ int		CDataSetImpl<PlotImplT>::GetNumsInStr(tstring buff)
 template<class PlotImplT>
 bool		CDataSetImpl<PlotImplT>::ReadFromBuff( tstring buff )
 {
-	tstring strSep = m_strFileSeparator;
+	PlotImplT* pT = static_cast<PlotImplT*>(this);
+
+	tstring strSep = this->m_strFileSeparator;
 	tstring::size_type pos;
 	
-	if(m_bSequence)
+	if(this->m_bSequence)
 	{
 		trimspace(strSep);
 		
@@ -1283,10 +2034,10 @@ bool		CDataSetImpl<PlotImplT>::ReadFromBuff( tstring buff )
 		else
 		{
 			buffUsed = buff.substr(0, pos);
-			buffLeft = buff.substr(pos + m_strFileSeparator.length());
+			buffLeft = buff.substr(pos + this->m_strFileSeparator.length());
 		}
 		
-		CPlotData<DataPoint2D> dataSet;
+		CPlotDataImpl<DataPoint2D> dataSet(pT);
 		int count = 0;
 		while(buffUsed != _TEXT(""))
 		{
@@ -1361,7 +2112,7 @@ bool		CDataSetImpl<PlotImplT>::ReadFromBuff( tstring buff )
 						return false;
 					}
 
-					if(m_bShareX)
+					if(this->m_bShareX)
 					{
 						nCurves = cols-1;
 					}
@@ -1371,7 +2122,7 @@ bool		CDataSetImpl<PlotImplT>::ReadFromBuff( tstring buff )
 					}
 
 					pIndex = new int[nCurves];
-					for(i=0; i<nCurves; i++)
+					for(i=0; i<nCurves; ++i)
 					{
 						dataID = AddEmpty();
 						pIndex[i] = GetIndex(dataID);
@@ -1380,7 +2131,7 @@ bool		CDataSetImpl<PlotImplT>::ReadFromBuff( tstring buff )
 				}
 				if(cols != fstCols)break;
 
-				for(i=0; i<cols; i++)
+				for(i=0; i<cols; ++i)
 				{
 					rstnum = numReg.Match(aline1.c_str());
 					matchnum = rstnum.IsMatched();
@@ -1394,7 +2145,7 @@ bool		CDataSetImpl<PlotImplT>::ReadFromBuff( tstring buff )
 						tistringstream istr(subline);
 						istr>>val;
 					}
-					if(m_bShareX)
+					if(this->m_bShareX)
 					{
 						if(i == 0)
 						{
@@ -1427,21 +2178,39 @@ bool		CDataSetImpl<PlotImplT>::ReadFromBuff( tstring buff )
 	}
 }
 
+void		MyShowDataInGrid(HWND hWndParent, vector<CPlotDataImpl<DataPoint2D>*> vpPlotData, tstring title, int maxpoints);
+
 template<class PlotImplT>
 void		CDataSetImpl<PlotImplT>::ShowDataInGrid(HWND hWndParent)
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 
-	if(IsEmpty())return;
 	
-	POINT lt={0, 0};
+	if(IsEmpty())
+	{
+		CGlobal::SetLastError(_TEXT("The data to show is empty."));
+		return;
+	}
+	int maxpoints = GetMaxPlotDataLength();
+	vector<CPlotDataImpl<DataPoint2D>*> vpPlotData;
+	for(int i=0; i<GetPlotDataCount(); ++i)
+	{
+		vpPlotData.push_back(GetAbsPlotData(i));
+	}
+	MyShowDataInGrid(hWndParent, vpPlotData, pT->GetTitle(), maxpoints);
+	
+/*	POINT lt={0, 0};
 	if(IsWindow(hWndParent))
 	{
 		ClientToScreen(hWndParent, &lt);
 	}
 	
 	HWND	hWndGrid = CreateGrid(hWndParent, CGlobal::MyGetModuleHandle(), WS_OVERLAPPEDWINDOW, lt.x, lt.y, CW_USEDEFAULT, 500);
-	if(!IsWindow(hWndGrid))return;
+	if(!IsWindow(hWndGrid))
+	{
+		CGlobal::SetLastError(_TEXT("Invalid hwnd."));
+		return;
+	}
 	
 	SetWindowText(hWndGrid, pT->GetTitle().c_str());
 	
@@ -1458,10 +2227,10 @@ void		CDataSetImpl<PlotImplT>::ShowDataInGrid(HWND hWndParent)
 	pGrid->SetCols(2*datasetcount+1);
 	//	pGrid->SetFixRowCount(2);
 	
-	for(i=0; i<datasetcount; i++)
+	for(i=0; i<datasetcount; ++i)
 	{
 		npoints = GetAbsPlotData(i)->GetDataCount();
-		for(j=0; j<npoints; j++)
+		for(j=0; j<npoints; ++j)
 		{
 			cid.x = 2*i+1;
 			cid.y = j+1;
@@ -1473,28 +2242,45 @@ void		CDataSetImpl<PlotImplT>::ShowDataInGrid(HWND hWndParent)
 	}
 	
 	SendMessage(hWndGrid, WM_SETICON, ICON_BIG, (WPARAM)LoadIcon(CGlobal::MyGetModuleHandle(), LPCTSTR(IDI_ICON_GRID_LIB)));
-	ShowWindow(hWndGrid, SW_SHOW);
+	ShowWindow(hWndGrid, SW_SHOW);*/
 }
+
+void		MyShowDataInGrid2(HWND hWndParent, CPlotDataImpl<DataPoint2D> *plotdata, tstring title);
 
 template<class PlotImplT>
 void		CDataSetImpl<PlotImplT>::ShowDataInGrid(int nWhich, HWND hWndParent)
 {
-	if(nWhich<0 || nWhich>=GetPlotDataCount())return;
-	if(GetAbsData(nWhich).size()<=0)return;
+	PlotImplT* pT = static_cast<PlotImplT*>(this);
 	
-	POINT lt={0, 0};
+	if(nWhich<0 || nWhich>=GetPlotDataCount())
+	{
+		CGlobal::SetLastError(_TEXT("The data index is invalid."));
+		return;
+	}
+	if(GetAbsData(nWhich).size()<=0)
+	{
+		CGlobal::SetLastError(_TEXT("The data length is zero."));
+		return;
+	}
+
+	MyShowDataInGrid2(hWndParent, GetAbsPlotData(nWhich), GetDataTitle(GetDataID(nWhich)));
+/*	POINT lt={0, 0};
 	if(IsWindow(hWndParent))
 	{
 		ClientToScreen(hWndParent, &lt);
 	}
 	HWND	hWndGrid = CreateGrid(hWndParent, CGlobal::MyGetModuleHandle(), WS_OVERLAPPEDWINDOW, lt.x, lt.y, CW_USEDEFAULT, 500);
-	if(!IsWindow(hWndGrid))return;
+	if(!IsWindow(hWndGrid))
+	{
+		CGlobal::SetLastError(_TEXT("invalid hwnd."));
+		return;
+	}
 	
 	SetWindowText(hWndGrid, GetDataTitle(GetDataID(nWhich)).c_str());
 	
 	CGrid *pGrid = GetGrid(hWndGrid);
 	
-	int datasetcount = GetPlotDataCount();
+//	int datasetcount = GetPlotDataCount();
 	int npoints;
 	
 	int j;
@@ -1502,10 +2288,13 @@ void		CDataSetImpl<PlotImplT>::ShowDataInGrid(int nWhich, HWND hWndParent)
 	
 	npoints = (int)GetAbsData(nWhich).size();
 	pGrid->SetRows(npoints+1);
-	pGrid->SetCols(3);
+	if(GetAbsPlotData(nWhich)->IsPointCommentExist())
+		pGrid->SetCols(4);
+	else
+		pGrid->SetCols(3);
 	//	pGrid->SetFixRowCount(2);
 	
-	for(j=0; j<npoints; j++)
+	for(j=0; j<npoints; ++j)
 	{
 		cid.x = 1;
 		cid.y = j+1;
@@ -1514,9 +2303,22 @@ void		CDataSetImpl<PlotImplT>::ShowDataInGrid(int nWhich, HWND hWndParent)
 		cid.y = j+1;
 		pGrid->SetCellDouble(cid, GetAbsData(nWhich)[j].val[1]);
 	}
+	if(GetAbsPlotData(nWhich)->IsPointCommentExist())
+	{
+		for(j=0; j<(int)GetAbsPlotData(nWhich)->GetPointComments().size(); ++j)
+		{
+			int np = GetAbsPlotData(nWhich)->GetPointComments()[j].nIndex;
+			if(np>=0 && np<(int)GetAbsData(nWhich).size())
+			{
+				cid.x = 3;
+				cid.y = np+1;
+				pGrid->SetCellText(cid, (TCHAR *)GetAbsPlotData(nWhich)->GetPointComments()[j].strComment.c_str());
+			}
+		}
+	}
 	
 	SendMessage(hWndGrid, WM_SETICON, ICON_BIG, (WPARAM)LoadIcon(CGlobal::MyGetModuleHandle(), LPCTSTR(IDI_ICON_GRID_LIB)));
-	ShowWindow(hWndGrid, SW_SHOW);
+	ShowWindow(hWndGrid, SW_SHOW);*/
 }
 
 Declare_Namespace_End

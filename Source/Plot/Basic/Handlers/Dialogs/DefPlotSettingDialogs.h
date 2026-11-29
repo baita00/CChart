@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -22,10 +22,9 @@
 //bool	DefPlotSettings( CXYPlotImplI *plot, HDC hDC );
 
 #include "../../../Resources/PlotResources.h"
-//#include "../../XYPlotImpl.h"
-
 
 #include "../../Global.h"
+#include "../../MyDeclares.h"
 
 #include "DefPlotSettingDialogs/TitleDlg.h"
 #include "DefPlotSettingDialogs/LegendDlg.h"
@@ -76,11 +75,11 @@ void	InitPageParaTitle(PlotImplT *pPlot, vPagePara &vPP)
 	{
 	case kLangEnglish:
 		pp.ID = IDD_XYSETTINGS_TITLE;
-		pp.title = _TEXT("Title");
+		tstrset(pp.title, _TEXT("Title"));
 		break;
 	case kLangChinese:
 		pp.ID = IDD_XYSETTINGS_TITLE_C;
-		pp.title = _TEXT("标题");
+		tstrset(pp.title, _TEXT("标题"));
 		break;
 	}
 	pp.DlgProc = ClassForPlotTitleDlg<PlotImplT>::PlotTitleDlgFunc;
@@ -96,11 +95,11 @@ void	InitPageParaLegend(PlotImplT *pPlot, vPagePara &vPP)
 	{
 	case kLangEnglish:
 		pp.ID = IDD_XYSETTINGS_LEGEND;
-		pp.title = _TEXT("Legend");
+		tstrset(pp.title, _TEXT("Legend"));
 		break;
 	case kLangChinese:
 		pp.ID = IDD_XYSETTINGS_LEGEND_C;
-		pp.title = _TEXT("图例");
+		tstrset(pp.title, _TEXT("图例"));
 		break;
 	}
 	pp.DlgProc = ClassForPlotLegendDlg<PlotImplT>::PlotLegendDlgFunc;
@@ -116,11 +115,11 @@ void	InitPageParaRanges(PlotImplT *pPlot, vPagePara &vPP)
 	{
 	case kLangEnglish:
 		pp.ID = IDD_XYSETTINGS_PLOTRANGES;
-		pp.title = _TEXT("Ranges");
+		tstrset(pp.title, _TEXT("Ranges"));
 		break;
 	case kLangChinese:
 		pp.ID = IDD_XYSETTINGS_PLOTRANGES_C;
-		pp.title = _TEXT("数据范围");
+		tstrset(pp.title, _TEXT("数据范围"));
 		break;
 	}
 	pp.DlgProc = ClassForPlotRangesDlg<PlotImplT>::PlotRangesDlgFunc;
@@ -136,11 +135,11 @@ void	InitPageParaBkgnd(PlotImplT *pPlot, vPagePara &vPP)
 	{
 	case kLangEnglish:
 		pp.ID = IDD_XYSETTINGS_BACKGROUND;
-		pp.title = _TEXT("Background");
+		tstrset(pp.title, _TEXT("Background"));
 		break;
 	case kLangChinese:
 		pp.ID = IDD_XYSETTINGS_BACKGROUND_C;
-		pp.title = _TEXT("背景");
+		tstrset(pp.title, _TEXT("背景"));
 		break;
 	}
 	pp.DlgProc = ClassForPlotBkgndDlg<PlotImplT>::PlotBkgndDlgFunc;
@@ -156,11 +155,11 @@ void	InitPageParaMajorGrids(PlotImplT *pPlot, vPagePara &vPP)
 	{
 	case kLangEnglish:
 		pp.ID = IDD_XYSETTINGS_MAJORGRIDS;
-		pp.title = _TEXT("Major Grids");
+		tstrset(pp.title, _TEXT("Major Grids"));
 		break;
 	case kLangChinese:
 		pp.ID = IDD_XYSETTINGS_MAJORGRIDS_C;
-		pp.title = _TEXT("主网格");
+		tstrset(pp.title, _TEXT("主网格"));
 		break;
 	}
 	pp.DlgProc = ClassForPlotMajorGridsDlg<PlotImplT>::PlotMajorGridsDlgFunc;	
@@ -176,11 +175,11 @@ void	InitPageParaMinorGrids(PlotImplT *pPlot, vPagePara &vPP)
 	{
 	case kLangEnglish:
 		pp.ID = IDD_XYSETTINGS_MINORGRIDS;
-		pp.title = _TEXT("Minor Grids");
+		tstrset(pp.title, _TEXT("Minor Grids"));
 		break;
 	case kLangChinese:
 		pp.ID = IDD_XYSETTINGS_MINORGRIDS_C;
-		pp.title = _TEXT("副网格");
+		tstrset(pp.title, _TEXT("副网格"));
 		break;
 	}
 	pp.DlgProc = ClassForPlotMinorGridsDlg<PlotImplT>::PlotMinorGridsDlgFunc;
@@ -196,11 +195,11 @@ void	InitPageParaAutoSetting(PlotImplT *pPlot, vPagePara &vPP)
 	{
 	case kLangEnglish:
 		pp.ID = IDD_XYSETTINGS_AUTOSETTINGS;
-		pp.title = _TEXT("Plot Stauts");
+		tstrset(pp.title, _TEXT("Plot Stauts"));
 		break;
 	case kLangChinese:
 		pp.ID = IDD_XYSETTINGS_AUTOSETTINGS_C;
-		pp.title = _TEXT("绘图状态");
+		tstrset(pp.title, _TEXT("绘图状态"));
 		break;
 	}
 	pp.DlgProc = ClassForPlotAutoSettingDlg<PlotImplT>::PlotAutoSettingDlgFunc;
@@ -216,11 +215,11 @@ void	InitPageParaCopyRight(PlotImplT *pPlot, vPagePara &vPP)
 	{
 	case kLangEnglish:
 		pp.ID = IDD_XYSETTINGS_COPYRIGHT;
-		pp.title = _TEXT("Copyright(C)");
+		tstrset(pp.title, _TEXT("Copyright(C)"));
 		break;
 	case kLangChinese:
 		pp.ID = IDD_XYSETTINGS_COPYRIGHT_C;
-		pp.title = _TEXT("版权声明(C)");
+		tstrset(pp.title, _TEXT("版权声明(C)"));
 		break;
 	}
 	pp.DlgProc = ClassForPlotCopyrightDlg<PlotImplT>::PlotCopyrightDlgFunc;
@@ -236,11 +235,11 @@ void	InitPageParaExtraFunction(PlotImplT *pPlot, vPagePara &vPP)
 	{
 	case kLangEnglish:
 		pp.ID = IDD_XYSETTINGS_EXTRAFUNCTION;
-		pp.title = _TEXT("Extra Functions");
+		tstrset(pp.title, _TEXT("Extra Functions"));
 		break;
 	case kLangChinese:
 		pp.ID = IDD_XYSETTINGS_EXTRAFUNCTION_C;
-		pp.title = _TEXT("特别功能");
+		tstrset(pp.title, _TEXT("特别功能"));
 		break;
 	}
 	pp.DlgProc = ClassForPlotExtraFunctionDlg<PlotImplT>::PlotExtraFunctionDlgFunc;
@@ -256,11 +255,11 @@ void	InitPageParaCursors(PlotImplT *pPlot, vPagePara &vPP)
 	{
 	case kLangEnglish:
 		pp.ID = IDD_XYSETTINGS_CURSORS;
-		pp.title = _TEXT("Cursors");
+		tstrset(pp.title, _TEXT("Cursors"));
 		break;
 	case kLangChinese:
 		pp.ID = IDD_XYSETTINGS_CURSORS_C;
-		pp.title = _TEXT("光标");
+		tstrset(pp.title, _TEXT("光标"));
 		break;
 	}
 	pp.DlgProc = ClassForPlotCursorsDlg<PlotImplT>::PlotCursorsDlgFunc;
@@ -276,11 +275,11 @@ void	InitPageParaSelZone(PlotImplT *pPlot, vPagePara &vPP)
 	{
 	case kLangEnglish:
 		pp.ID = IDD_XYSETTINGS_SELZONE;		
-		pp.title = _TEXT("Zones");
+		tstrset(pp.title, _TEXT("Zones"));
 		break;
 	case kLangChinese:
 		pp.ID = IDD_XYSETTINGS_SELZONE_C;		
-		pp.title = _TEXT("数据选择范围");
+		tstrset(pp.title, _TEXT("数据选择范围"));
 		break;
 	}
 	pp.DlgProc = ClassForPlotSelZoneDlg<PlotImplT>::PlotSelZoneDlgFunc;

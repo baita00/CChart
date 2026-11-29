@@ -2,6 +2,8 @@
 #include "variant.h"
 #include <memory.h>
 
+namespace NsMyGrid{
+
 CMyVariant::CMyVariant()
 {
 	type = MYVT_NONE;
@@ -850,4 +852,6 @@ VT_TYPE CMyVariant::GetType(TCHAR* psz)
 	}
 
 	return MYVT_NONE;
+}
+
 }

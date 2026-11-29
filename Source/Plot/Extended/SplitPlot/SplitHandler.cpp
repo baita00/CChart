@@ -10,6 +10,7 @@ class CSplitPlotImplI;
 class CXYPlotImpl;
 class CXYPlotImplI;
 class CShareXPlotImplI;
+class CKCandlePlotImplI;
 
 HMENU	CreateContextMenu(CMultiPlotImplI *plot)
 {
@@ -100,6 +101,24 @@ bool DefAxisSettings( CSplitPlotImplI<CShareXPlotImplI> *plot, HDC hDC, int loca
 	return false;
 }
 bool DefDataSettings( CSplitPlotImplI<CShareXPlotImplI> *plot, HDC hDC, int whichDataSet )
+{
+	return false;
+}
+
+
+HMENU	CreateContextMenu(CSplitPlotImplI<CKCandlePlotImplI> *plot)
+{
+	return 0;
+}
+bool DefPlotSettings( CSplitPlotImplI<CKCandlePlotImplI> *plot, HDC hDC )
+{
+	return false;
+}
+bool DefAxisSettings( CSplitPlotImplI<CKCandlePlotImplI> *plot, HDC hDC, int location )
+{
+	return false;
+}
+bool DefDataSettings( CSplitPlotImplI<CKCandlePlotImplI> *plot, HDC hDC, int whichDataSet )
 {
 	return false;
 }

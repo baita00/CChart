@@ -1,4 +1,8 @@
 #include "grid.h"
+#include "../../Basic/Renderring/RenderActions.h"	/* [DX-P6B-include] */
+using NsCChart::LineToGuarded;	/* [DX-P6B-include] */
+using NsCChart::PolylineGuarded;	/* [DX-P6B-include] */
+using NsCChart::PieGuarded;	/* [DX-P6B-include] */
 #include <string>
 #include <sstream>
 #include <iomanip>
@@ -9,6 +13,8 @@ using namespace std;
 
 #define					SELECT_TIMER_ID				1
 #define					SELECT_TIMER_INTERVAL		50
+
+namespace NsMyGrid{
 
 typedef basic_string<TCHAR, char_traits<TCHAR>, allocator<TCHAR> > tstring;
 typedef basic_ostringstream<TCHAR> tostringstream;
@@ -337,14 +343,14 @@ void CGrid::DrawTopHeaderCells(HDC hDC, POINT ptOrigin, RECT* pCells,
 	{
 		n += GetRowHeight(j);
 		MoveToEx(hDC, pPos->left, n, NULL);
-		LineTo(hDC, pPos->right, n);
+		if(!LineToGuarded(hDC, pPos->right, n)) LineTo(hDC, pPos->right, n) /* [DX-P6B-line] */;
 	}
 	n = pPos->left;
 	for (i = pCells->left; i < pCells->right; ++ i)
 	{
 		n += GetColWidth(i);
 		MoveToEx(hDC, n, pPos->top, NULL);
-		LineTo(hDC, n, pPos->bottom);
+		if(!LineToGuarded(hDC, n, pPos->bottom)) LineTo(hDC, n, pPos->bottom) /* [DX-P6B-line] */;
 	}
 
 	// cells
@@ -407,14 +413,14 @@ void CGrid::DrawLeftHeaderCells(HDC hDC, POINT ptOrigin, RECT* pCells,
 	{
 		n += GetRowHeight(j);
 		MoveToEx(hDC, pPos->left, n, NULL);
-		LineTo(hDC, pPos->right, n);
+		if(!LineToGuarded(hDC, pPos->right, n)) LineTo(hDC, pPos->right, n) /* [DX-P6B-line] */;
 	}
 	n = pPos->left;
 	for (i = pCells->left; i < pCells->right; ++ i)
 	{
 		n += GetColWidth(i);
 		MoveToEx(hDC, n, pPos->top, NULL);
-		LineTo(hDC, n, pPos->bottom);
+		if(!LineToGuarded(hDC, n, pPos->bottom)) LineTo(hDC, n, pPos->bottom) /* [DX-P6B-line] */;
 	}
 
 	// cells
@@ -477,14 +483,14 @@ void CGrid::DrawTopLeftHeaderCells(HDC hDC, POINT ptOrigin, RECT* pCells,
 	{
 		n += GetRowHeight(j);
 		MoveToEx(hDC, pPos->left, n, NULL);
-		LineTo(hDC, pPos->right, n);
+		if(!LineToGuarded(hDC, pPos->right, n)) LineTo(hDC, pPos->right, n) /* [DX-P6B-line] */;
 	}
 	n = pPos->left;
 	for (i = pCells->left; i < pCells->right; ++ i)
 	{
 		n += GetColWidth(i);
 		MoveToEx(hDC, n, pPos->top, NULL);
-		LineTo(hDC, n, pPos->bottom);
+		if(!LineToGuarded(hDC, n, pPos->bottom)) LineTo(hDC, n, pPos->bottom) /* [DX-P6B-line] */;
 	}
 
 	// cells
@@ -547,14 +553,14 @@ void CGrid::DrawBodyCells(HDC hDC, POINT ptOrigin, RECT* pCells, RECT* pPos,
 	{
 		n += GetRowHeight(j);
 		MoveToEx(hDC, pPos->left, n, NULL);
-		LineTo(hDC, pPos->right, n);
+		if(!LineToGuarded(hDC, pPos->right, n)) LineTo(hDC, pPos->right, n) /* [DX-P6B-line] */;
 	}
 	n = pPos->left;
 	for (i = pCells->left; i <= pCells->right; ++ i)
 	{
 		n += GetColWidth(i);
 		MoveToEx(hDC, n, pPos->top, NULL);
-		LineTo(hDC, n, pPos->bottom);
+		if(!LineToGuarded(hDC, n, pPos->bottom)) LineTo(hDC, n, pPos->bottom) /* [DX-P6B-line] */;
 	}
 
 	// cells
@@ -803,7 +809,7 @@ void CGrid::DrawSelectedBorder(HDC hdc, RECT& rc, int x, int y,
 		if (x == m_selectRgn.GetSubRect(0)->Left())
 		{
 			MoveToEx(hdc, rc.left, rc.top, NULL);
-			LineTo(hdc, rc.left, rc.bottom);
+			if(!LineToGuarded(hdc, rc.left, rc.bottom)) LineTo(hdc, rc.left, rc.bottom) /* [DX-P6B-line] */;
 		}
 
 		if (pMerge)
@@ -813,7 +819,7 @@ void CGrid::DrawSelectedBorder(HDC hdc, RECT& rc, int x, int y,
 				m_selectRgn.GetSubRect(0)->Right())
 			{
 				MoveToEx(hdc, rc.right, rc.top, NULL);
-				LineTo(hdc, rc.right, rc.bottom);
+				if(!LineToGuarded(hdc, rc.right, rc.bottom)) LineTo(hdc, rc.right, rc.bottom) /* [DX-P6B-line] */;
 			}
 		}
 		else
@@ -821,20 +827,20 @@ void CGrid::DrawSelectedBorder(HDC hdc, RECT& rc, int x, int y,
 			if (x == m_selectRgn.GetSubRect(0)->Right() - 1)
 			{
 				MoveToEx(hdc, rc.right, rc.top, NULL);
-				LineTo(hdc, rc.right, rc.bottom);
+				if(!LineToGuarded(hdc, rc.right, rc.bottom)) LineTo(hdc, rc.right, rc.bottom) /* [DX-P6B-line] */;
 			}
 		}
 
 		if (y == m_selectRgn.GetSubRect(0)->Top())
 		{
 			MoveToEx(hdc, rc.left, rc.top, NULL);
-			LineTo(hdc, rc.right, rc.top);
+			if(!LineToGuarded(hdc, rc.right, rc.top)) LineTo(hdc, rc.right, rc.top) /* [DX-P6B-line] */;
 		}
 
 		if (y == m_selectRgn.GetSubRect(0)->Bottom() - 1)
 		{
 			MoveToEx(hdc, rc.left, rc.bottom, NULL);
-			LineTo(hdc, rc.right, rc.bottom);
+			if(!LineToGuarded(hdc, rc.right, rc.bottom)) LineTo(hdc, rc.right, rc.bottom) /* [DX-P6B-line] */;
 		}
 
 		SelectObject(hdc, hOldPen);
@@ -865,10 +871,10 @@ void CGrid::DrawCell(HDC hdc, RECT& rc, int x, int y, DWORD dwTick)
 		HPEN hOldPen = (HPEN) SelectObject(hdc, m_hFocusInSideBorder);
 
 		MoveToEx(hdc, rcTmp.left, rcTmp.top, NULL);
-		LineTo(hdc, rcTmp.right, rcTmp.top);
-		LineTo(hdc, rcTmp.right, rcTmp.bottom);
-		LineTo(hdc, rcTmp.left, rcTmp.bottom);
-		LineTo(hdc, rcTmp.left, rcTmp.top);
+		if(!LineToGuarded(hdc, rcTmp.right, rcTmp.top)) LineTo(hdc, rcTmp.right, rcTmp.top) /* [DX-P6B-line] */;
+		if(!LineToGuarded(hdc, rcTmp.right, rcTmp.bottom)) LineTo(hdc, rcTmp.right, rcTmp.bottom) /* [DX-P6B-line] */;
+		if(!LineToGuarded(hdc, rcTmp.left, rcTmp.bottom)) LineTo(hdc, rcTmp.left, rcTmp.bottom) /* [DX-P6B-line] */;
+		if(!LineToGuarded(hdc, rcTmp.left, rcTmp.top)) LineTo(hdc, rcTmp.left, rcTmp.top) /* [DX-P6B-line] */;
 		SelectObject(hdc, hOldPen);
 
 //		POINT pt=GetOriginPos();
@@ -1011,12 +1017,12 @@ void CGrid::DrawFixCell(HDC hdc, RECT& rc, int x, int y, DWORD dwTick)
 	if (x < m_nFixColCount)
 	{
 		MoveToEx(hdc, rc.left + 1, rc.top + 1, NULL);
-		LineTo(hdc, rc.right - 1, rc.top + 1);
+		if(!LineToGuarded(hdc, rc.right - 1, rc.top + 1)) LineTo(hdc, rc.right - 1, rc.top + 1) /* [DX-P6B-line] */;
 	}
 	if (y < m_nFixRowCount)
 	{
 		MoveToEx(hdc, rc.left + 1, rc.top + 1, NULL);
-		LineTo(hdc, rc.left + 1, rc.bottom - 1);
+		if(!LineToGuarded(hdc, rc.left + 1, rc.bottom - 1)) LineTo(hdc, rc.left + 1, rc.bottom - 1) /* [DX-P6B-line] */;
 	}
 
 	DrawCell(hdc, rc, x, y, dwTick);
@@ -1034,7 +1040,7 @@ void CGrid::DrawSheetBorder(HDC hdc, RECT& rc)
 
 		SelectObject(hdc, m_hSheetBorder);
 		MoveToEx(hdc, 0, m_nLastRowPos + 1, NULL);
-		LineTo(hdc, rc.right, m_nLastRowPos + 1);
+		if(!LineToGuarded(hdc, rc.right, m_nLastRowPos + 1)) LineTo(hdc, rc.right, m_nLastRowPos + 1) /* [DX-P6B-line] */;
 	}
 	else if (m_nLastRowPos == -1 && m_nLastColPos != -1)
 	{
@@ -1043,7 +1049,7 @@ void CGrid::DrawSheetBorder(HDC hdc, RECT& rc)
 
 		SelectObject(hdc, m_hSheetBorder);
 		MoveToEx(hdc, m_nLastColPos + 1, 0, NULL);
-		LineTo(hdc, m_nLastColPos + 1, rc.bottom);
+		if(!LineToGuarded(hdc, m_nLastColPos + 1, rc.bottom)) LineTo(hdc, m_nLastColPos + 1, rc.bottom) /* [DX-P6B-line] */;
 	}
 	else if (m_nLastRowPos != -1 && m_nLastColPos != -1)
 	{
@@ -1057,10 +1063,10 @@ void CGrid::DrawSheetBorder(HDC hdc, RECT& rc)
 		SelectObject(hdc, m_hSheetBorder);
 
 		MoveToEx(hdc, 0, m_nLastRowPos + 1, NULL);
-		LineTo(hdc, m_nLastColPos, m_nLastRowPos + 1);
+		if(!LineToGuarded(hdc, m_nLastColPos, m_nLastRowPos + 1)) LineTo(hdc, m_nLastColPos, m_nLastRowPos + 1) /* [DX-P6B-line] */;
 
 		MoveToEx(hdc, m_nLastColPos + 1, 0, NULL);
-		LineTo(hdc, m_nLastColPos + 1, m_nLastRowPos);
+		if(!LineToGuarded(hdc, m_nLastColPos + 1, m_nLastRowPos)) LineTo(hdc, m_nLastColPos + 1, m_nLastRowPos) /* [DX-P6B-line] */;
 	}
 }
 
@@ -1262,7 +1268,7 @@ void CGrid::DrawResizeLine(HDC hdc, int x1, int y1, int x2, int y2)
 	HPEN hOldPen = (HPEN) SelectObject(hdc, m_hResizePen);
 
 	MoveToEx(hdc, x1, y1, NULL);
-	LineTo(hdc, x2, y2);
+	if(!LineToGuarded(hdc, x2, y2)) LineTo(hdc, x2, y2) /* [DX-P6B-line] */;
 
 	SelectObject(hdc, hOldPen);
 	SetROP2(hdc, nOldRop);
@@ -4002,4 +4008,6 @@ LRESULT CALLBACK GridWindowProc(HWND hWnd, UINT msg, WPARAM wParam,
 		}
 	}
 	return ::DefWindowProc(hWnd, msg, wParam, lParam);
+}
+
 }

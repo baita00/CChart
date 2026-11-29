@@ -8,6 +8,7 @@
 #include "variant.h"
 #include "g_checkbox.h"
 
+namespace NsMyGrid{
 
 class CGridCell : public CMyVariant
 {
@@ -18,5 +19,7 @@ public:
 protected:
 	void					DrawVariant(HDC hdc, RECT &rc);
 };
+
+}
 
 #endif

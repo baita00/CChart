@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -40,6 +40,21 @@ public:
 public:
 	double				GetMajorTickPosValue( int whichDim, int whichTick );//{return m_X1(GetMajorTickPosValue, whichTick);}
 	bool				GetMinorTickPosValue( int whichDim, int whichMajor, double *fPos );//{return m_X2(GetMinorTickPosValue, whichMajor, fPos);}
+
+public:
+	bool				IsZRangeSet(){return GetClsRange(2)->IsRangeSet();}
+	void				SetZRangeSet(bool bSet){GetClsRange(2)->SetRangeSet(bSet);}
+	void				GetZRange(double *range){GetClsRange(2)->GetRange(range);}
+	double				*GetZRange(){return GetClsRange(2)->GetRange();}
+	void				SetZRange(double *range){GetClsRange(2)->SetRange(range);}
+	void				SetZRange(double low, double high){GetClsRange(2)->SetRange(low, high);}
+
+	void				GetLastZPlotRange(double *range){GetClsRange(2)->GetLastPlotRange(range);}
+	void				SetLastZPlotRange(double *range){GetClsRange(2)->SetLastPlotRange(range);}
+	void				SetLastZPlotRange(double low, double high){double range[2]; range[0]=low; range[1]=high; SetLastZPlotRange(range);}
+
+	void				GetLastPlotRange(double *xRange, double *yRange, double *zRange){GetLastXPlotRange(xRange); GetLastYPlotRange(yRange); GetLastZPlotRange(zRange);}
+	void				SetLastPlotRange(double *xRange, double *yRange, double *zRange){SetLastXPlotRange(xRange); SetLastYPlotRange(yRange); SetLastZPlotRange(zRange);}
 };
 
 template <class PlotImplT>
@@ -61,7 +76,7 @@ void	CRanges3DImpl<PlotImplT>::GetPlotRange( double *xRange, double *yRange, dou
 	
 	// new conditions
 	double *pRange;
-	for(int i=0; i<3; i++)
+	for(int i=0; i<3; ++i)
 	{
 		if(i==0)pRange = xRange;
 		else if(i==1)pRange = yRange;
@@ -176,16 +191,22 @@ bool		CRanges3DImpl<PlotImplT>::GetMinorTickPosValue( int whichDim, int whichMaj
 	int i;
 	if(!GetClsRange(whichDim)->IsLogarithm())
 	{
-		for(i=0; i<=GetClsRange(whichDim)->GetMinorTickCount(); i++)
+		for(i=0; i<=GetClsRange(whichDim)->GetMinorTickCount(); ++i)
 		{
 			fPos[i] = pos1 + i * (pos2 - pos1)/GetClsRange(whichDim)->GetMinorTickCount();
 		}
 	}
 	else
 	{
-		for(i=0; i<=GetClsRange(whichDim)->GetMinorTickCount(); i++)
+		// [FIX CM5] Same stable difference-domain identity as
+		// RangesImpl.h; no pow(10,pos2) overflow -> no INF-INF NaN.
+		double dd = pos2 - pos1;
+		double m = (dd > 0.0 ? dd : 0.0);
+		double nn = (double)GetClsRange(whichDim)->GetMinorTickCount();
+		for(i=0; i<=GetClsRange(whichDim)->GetMinorTickCount(); ++i)
 		{
-			fPos[i] = log10( pow(10, pos1) + i * ( pow(10, pos2)-pow(10, pos1) )/GetClsRange(whichDim)->GetMinorTickCount() );
+			double t = (double)i / nn;
+			fPos[i] = (i==0) ? pos1 : (pos1 + m + log10(t*pow(10.0, dd-m) + (1.0-t)*pow(10.0, -m)));
 		}
 	}
 	

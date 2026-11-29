@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -24,6 +24,7 @@
 #include "../../../CChartNameSpace.h"
 
 Declare_Namespace_CChart
+template<class PlotImplT> struct DataSettingParam;
 
 template<class PlotImplT>
 void SetupDataForChartType(HWND hWnd, PlotImplT *plot, int whichDataSet)
@@ -44,13 +45,13 @@ void SetupDataForChartType(HWND hWnd, PlotImplT *plot, int whichDataSet)
 		SendDlgItemMessage(hWnd, IDC_DS_CHART_TYPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("Bezier"));
 		break;
 	case kLangChinese:
-		SendDlgItemMessage(hWnd, IDC_DS_CHART_TYPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("散点图"));
 		SendDlgItemMessage(hWnd, IDC_DS_CHART_TYPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("连线图"));
-		SendDlgItemMessage(hWnd, IDC_DS_CHART_TYPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("台阶图H-V"));
-		SendDlgItemMessage(hWnd, IDC_DS_CHART_TYPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("台阶图V-H"));
-		SendDlgItemMessage(hWnd, IDC_DS_CHART_TYPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("台阶图H-V-H"));
-		SendDlgItemMessage(hWnd, IDC_DS_CHART_TYPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("台阶图V-H-V"));
-		SendDlgItemMessage(hWnd, IDC_DS_CHART_TYPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("贝塞尔曲线"));
+		SendDlgItemMessage(hWnd, IDC_DS_CHART_TYPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("图"));
+		SendDlgItemMessage(hWnd, IDC_DS_CHART_TYPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("台图H-V"));
+		SendDlgItemMessage(hWnd, IDC_DS_CHART_TYPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("台图V-H"));
+		SendDlgItemMessage(hWnd, IDC_DS_CHART_TYPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("台图H-V-H"));
+		SendDlgItemMessage(hWnd, IDC_DS_CHART_TYPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("台图V-H-V"));
+		SendDlgItemMessage(hWnd, IDC_DS_CHART_TYPE, CB_ADDSTRING, 0, (LPARAM)_TEXT(""));
 		break;
 	}
 	SendDlgItemMessage(hWnd, IDC_DS_CHART_TYPE, CB_SETCURSEL, (WPARAM)plot->GetPlotType(plot->GetDataID(whichDataSet)), 0);

@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -24,7 +24,7 @@ using namespace NsCChart;
 
 CPlotLayerBasicImpl::CPlotLayerBasicImpl()
 {
-	DeleteAllAxes();
+	DeleteAxes();
 //	AddAxis(kLocationLeft);
 
 	SetEraseBkgnd(false);
@@ -69,8 +69,14 @@ SIZE	CPlotLayerBasicImpl::GetAxisSize( HDC hDC, int location )
 	return size;
 }
 
-void	CPlotLayerBasicImpl::FinalDraw( HDC hDC, RECT destRect )
+void	CPlotLayerBasicImpl::FinalDraw( HDC hDC, const RECT &destRect )
 {
+	if(!hDC)
+	{
+		CGlobal::SetLastError(_TEXT("Drawing HDC is null."));
+		return;
+	}
+
 	if(GetPlotDataCount()<=0)
 	{
 //		EraseBkgnd( hDC, destRect );
@@ -82,11 +88,17 @@ void	CPlotLayerBasicImpl::FinalDraw( HDC hDC, RECT destRect )
 	SetPlotLineStyles();
 	SetPlotLineSizes();
 	
-	double	xRange[] = {fMaxVal, -fMaxVal}, yRange[]={fMaxVal,-fMaxVal};
-	GetPlotRange( xRange, yRange );
-	SetLastPlotRange(xRange, yRange);
+	//double	xRange[] = {fMaxVal, -fMaxVal}, yRange[]={fMaxVal,-fMaxVal};
+	//GetPlotRange( xRange, yRange );
+	//SetLastPlotRange(xRange, yRange);
+	double ppfRange[2][2] = { {fMaxVal, -fMaxVal}, {fMaxVal, -fMaxVal} };
+	GetPlotRange(ppfRange[0], ppfRange[1]);
+	SetLastPlotRange(ppfRange[0], ppfRange[1]);
 	
-	DrawDataSet( hDC, xRange, yRange );
+	double *myRng[2];
+	myRng[0] = ppfRange[0];
+	myRng[1] = ppfRange[1];
+	DrawDataSet( hDC, (const double **)myRng );
 	
 	SetLastClientRect(destRect);
 //	m_LastPlotRect = destRect;

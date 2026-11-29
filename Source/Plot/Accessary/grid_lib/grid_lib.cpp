@@ -1,5 +1,7 @@
 #include "grid_lib.h"
 
+namespace NsMyGrid{
+
 bool InitGrid(HINSTANCE hInstance)
 {
 	WNDCLASS wc;
@@ -72,4 +74,6 @@ CGrid* GetGrid(HWND hWnd)
 		return pRet;
 	else
 		return NULL;
+}
+
 }

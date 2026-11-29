@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -23,6 +23,7 @@
 #include "../ColorControl.h"
 
 Declare_Namespace_CChart
+template<class PlotImplT> struct AxisSettingParam;
 
 template<class PlotImplT>
 void SetupDataForTickLabel(HWND hWnd, PlotImplT *plot, int location, LOGFONT &lfLabelFont)
@@ -57,7 +58,7 @@ void SaveDataForTickLabel(HWND hWnd, PlotImplT *plot, int location, LOGFONT lfLa
 	check = SendDlgItemMessage(hWnd, IDC_AS_LABEL_SHOW, BM_GETCHECK, 0, 0);
 	axis->SetTickLabelShow(check==BST_CHECKED);
 	check = SendDlgItemMessage(hWnd, IDC_AS_LABEL_XTWOSTOREY, BM_GETCHECK, 0, 0);
-	axis->SetTwoStroeyX(check==BST_CHECKED);
+	axis->SetTwoStoreyX(check==BST_CHECKED);
 }
 
 template<class PlotImplT>

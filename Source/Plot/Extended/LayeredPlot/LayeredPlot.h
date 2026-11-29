@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,14 +12,15 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
 #pragma once
 
 #include "../../Basic/CChartNameSpace.h"
+#include "../../Basic/MyArchive.h"
 
 #include <vector>
 
@@ -34,10 +35,9 @@ public:
 	virtual ~CLayeredPlot();
 
 	void		SetDefaults();
-//	void		CopySettings(const CLayeredPlot *plot);
+	DECLARE_SETTING_FUNCS(CLayeredPlot<PlotLayerImplIT>);
+	DECLARE_MYSERIAL(CLayeredPlot<PlotLayerImplIT>);
 	
-	//CShareXLayerImplI*		GetLayer(int nIndex);
-	//CShareXLayerImplI*		GetSubPlot(int nIndex){return GetLayer(nIndex);}
 	PlotLayerImplIT*		GetLayer(int nIndex);
 	PlotLayerImplIT*		GetSubPlot(int nIndex){return GetLayer(nIndex);}
 
@@ -47,7 +47,7 @@ public:
 	void		ClearLayers(int nIndex);
 	void		ClearLayers();
 
-	int			GetLayerCount(){return (int)m_vpLayers.size();}
+	int			GetLayerCount(){return (int)this->m_vpLayers.size();}
 	int			GetPlotCount(){return GetLayerCount();}
 	int			GetSubPlotCount(){return GetLayerCount();}
 	virtual	int	SetLayerCount( int num ) = 0;
@@ -55,21 +55,11 @@ public:
 	void		DeleteAllData( void ){ClearLayers();}
 
 protected:
-	//vector<CShareXLayerImplI*>	m_vpLayers;
 	std::vector<PlotLayerImplIT*>	m_vpLayers;
 
-protected:
-	bool		m_bShowParentTitle;
-	bool		m_bUniteLayerColor;
-	int			m_nGridBindLayer;
-
-public:
-	inline	bool	IsShowParentTitle() {return m_bShowParentTitle;}
-	inline	void	SetShowParentTitle(bool show) {m_bShowParentTitle = show;}
-	inline	bool	IsUniteLayerColor(){return m_bUniteLayerColor;}
-	inline	void	SetUniteLayerColor(bool unite){m_bUniteLayerColor = unite;}
-	inline	int		GetGridBindLayer(){return m_nGridBindLayer;}
-	inline	void	SetGridBindLayer(int layer){m_nGridBindLayer = layer;}
+	DECLARE_FIELD_BOOL_V(bool, ShowParentTitle, b);
+	DECLARE_FIELD_BOOL_V(bool, UniteLayerColor, b);
+	DECLARE_FIELD_GENE(int, GridBindLayer, n);
 };
 
 template<class PlotLayerImplIT>
@@ -81,39 +71,86 @@ CLayeredPlot<PlotLayerImplIT>::CLayeredPlot()
 template<class PlotLayerImplIT>
 CLayeredPlot<PlotLayerImplIT>::~CLayeredPlot()
 {
-	
+
 }
 
 template<class PlotLayerImplIT>
 void	CLayeredPlot<PlotLayerImplIT>::SetDefaults()
 {
-	m_bShowParentTitle = true;
-	m_bUniteLayerColor = true;
-	m_nGridBindLayer = 0;
+	this->m_bShowParentTitle = true;
+	this->m_bUniteLayerColor = true;
+	this->m_nGridBindLayer = 0;
+}
+
+template<class PlotLayerImplIT>
+void	CLayeredPlot<PlotLayerImplIT>::CopySettings(const CLayeredPlot<PlotLayerImplIT> *src)
+{
+	DECLARE_MEMBER_SET(ShowParentTitle, b);
+	DECLARE_MEMBER_SET(UniteLayerColor, b);
+	DECLARE_MEMBER_SET(GridBindLayer, n);
+	ResizePlots(((CLayeredPlot<PlotLayerImplIT>*)src)->GetLayerCount());
+}
+
+template<class PlotLayerImplIT>
+void	CLayeredPlot<PlotLayerImplIT>::CopyAll(const CLayeredPlot<PlotLayerImplIT> *src)
+{
+	DECLARE_MEMBER_SET(ShowParentTitle, b);
+	DECLARE_MEMBER_SET(UniteLayerColor, b);
+	DECLARE_MEMBER_SET(GridBindLayer, n);
+	ResizePlots(((CLayeredPlot<PlotLayerImplIT>*)src)->GetLayerCount());
+	for(int i=0; i<GetLayerCount(); ++i)
+	{
+		if(GetLayer(i) && ((CLayeredPlot<PlotLayerImplIT>*)src)->GetLayer(i)) //[FIX Y3] skip unset layers
+			GetLayer(i)->CopyAll(((CLayeredPlot<PlotLayerImplIT>*)src)->GetLayer(i));
+	}
+}
+
+template<class PlotLayerImplIT>
+void	CLayeredPlot<PlotLayerImplIT>::Serialize(CMyArchive &ar)
+{
+	DECLARE_SERIAL_HEADER(ForLayeredPlot);
+
+	DECLARE_SERIAL_MEMBER(ShowParentTitle, b);
+	DECLARE_SERIAL_MEMBER(UniteLayerColor, b);
+	DECLARE_SERIAL_MEMBER(GridBindLayer, n);
+
+	int m_nCount = GetPlotCount();
+	DECLARE_SERIAL_MEMBER(Count, n);
+	if(m_nCount<=0)return;
+
+	if(!ar.IsStoreing())
+	{
+		ResizePlots(m_nCount);
+	}
+
+	for(int i=0; i<m_nCount; ++i)
+	{
+		GetSubPlot(i)->Serialize(ar);
+	}
 }
 
 template<class PlotLayerImplIT>
 PlotLayerImplIT*		CLayeredPlot<PlotLayerImplIT>::GetLayer(int nIndex)
 {
-	if(nIndex<0 || nIndex>=(int)m_vpLayers.size())return NULL;
-	return m_vpLayers[nIndex];
+	if(nIndex<0 || nIndex>=(int)this->m_vpLayers.size())return NULL;
+	return this->m_vpLayers[nIndex];
 }
 
 template<class PlotLayerImplIT>
 void	CLayeredPlot<PlotLayerImplIT>::ClearLayers(int nIndex)
 {
 	if(nIndex < 0 || nIndex >= GetLayerCount() )return;
-	if(m_vpLayers[nIndex])delete m_vpLayers[nIndex];
-	m_vpLayers.erase(m_vpLayers.begin()+nIndex);
+	if(this->m_vpLayers[nIndex])delete this->m_vpLayers[nIndex];
+	this->m_vpLayers.erase(this->m_vpLayers.begin()+nIndex);
 }
 
 template<class PlotLayerImplIT>
 void	CLayeredPlot<PlotLayerImplIT>::ClearLayers()
 {
-	for(int i=(int)m_vpLayers.size()-1; i>=0; i--)
+	for(int i=(int)this->m_vpLayers.size()-1; i>=0; i--)
 	{
-		if(m_vpLayers[i])delete m_vpLayers[i];
-		m_vpLayers.pop_back();
+		if(this->m_vpLayers[i])delete this->m_vpLayers[i];
+		this->m_vpLayers.pop_back();
 	}
 }
 
@@ -122,20 +159,20 @@ int		CLayeredPlot<PlotLayerImplIT>::ResizePlots(int nLayers)
 {
 	if(nLayers<=0)
 		return -1;
-	int i, nL = (int)m_vpLayers.size();
+	int i, nL = (int)this->m_vpLayers.size();
 	if(nLayers > nL)
 	{
-		for(i=nL; i<nLayers; i++)
+		for(i=nL; i<nLayers; ++i)
 		{
 			AddLayer();
 		}
 	}
 	else if(nLayers < nL)
 	{
-		for(i=nLayers-1; i>=nL; i--)
+		for(i=nL-1; i>=nLayers; --i) //[FIX Y3] was for(i=nLayers-1; i>=nL; --i): never ran, shrinking was a no-op
 		{
-			delete m_vpLayers[i];
-			m_vpLayers.pop_back();
+			delete this->m_vpLayers[i];
+			this->m_vpLayers.pop_back();
 		}
 	}
 	return nLayers;

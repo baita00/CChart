@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -65,7 +65,7 @@ void	AddAxisPopup( PlotImplT *plot, HMENU menu, int which, int startVal )
 
 		if(!plot->CPlotImpl::GetAxis(which)->IsXAxis())
 		{
-			flag = GetPopupCheckedFlag( plot->CPlotImpl::GetAxis(which)->IsYTitleVerticle() );
+			flag = GetPopupCheckedFlag( plot->CPlotImpl::GetAxis(which)->IsYTitleVertical() );
 			AppendMenu(subMenu, MF_STRING | flag, startVal+kMenuAxisTitleYVerticle, _TEXT("&Verticle") );
 		}
 		
@@ -79,7 +79,7 @@ void	AddAxisPopup( PlotImplT *plot, HMENU menu, int which, int startVal )
 		
 		if(!plot->CPlotImpl::GetAxis(which)->IsXAxis())
 		{
-			flag = GetPopupCheckedFlag( plot->CPlotImpl::GetAxis(which)->IsYTitleVerticle() );
+			flag = GetPopupCheckedFlag( plot->CPlotImpl::GetAxis(which)->IsYTitleVertical() );
 			AppendMenu(subMenu, MF_STRING | flag, startVal+kMenuAxisTitleYVerticle, _TEXT("标题竖排(&V)") );
 		}
 		
@@ -127,12 +127,12 @@ void	AddAxisPopup( PlotImplT *plot, HMENU menu, int which, int startVal )
 	switch(CGlobal::m_nLangurage)
 	{
 	case kLangEnglish:
-		AddNumberOfTicksPopup( subMenu, _TEXT("&Number"), (bX?plot->GetXTickCount():plot->GetYTickCount())+1, startVal + kMenuAxisMajorTickCount, bX?plot->IsAutoMajorTickX():plot->IsAutoMajorTickY() );
+		AddNumberOfTicksPopup( subMenu, _TEXT("&Number"), (bX?plot->GetXTickCount():plot->GetYTickCount())+1, startVal + kMenuAxisMajorTickCount, bX?plot->IsXAutoMajorTick():plot->IsYAutoMajorTick() );
 		AddAxisTickPositionPopup( subMenu, _TEXT("&Position"), plot->CPlotImpl::GetAxis(which)->GetTickPosition(), startVal + kMenuAxisMajorTickPos);
 		AppendMenu(axisMenu, MF_POPUP, (UINT)subMenu, _TEXT("&Major ticks"));
 		break;
 	case kLangChinese:
-		AddNumberOfTicksPopup( subMenu, _TEXT("数量(&N)"), (bX?plot->GetXTickCount():plot->GetYTickCount())+1, startVal + kMenuAxisMajorTickCount, bX?plot->IsAutoMajorTickX():plot->IsAutoMajorTickY() );
+		AddNumberOfTicksPopup( subMenu, _TEXT("(&N)"), (bX?plot->GetXTickCount():plot->GetYTickCount())+1, startVal + kMenuAxisMajorTickCount, bX?plot->IsXAutoMajorTick():plot->IsYAutoMajorTick() );
 		AddAxisTickPositionPopup( subMenu, _TEXT("位置(&P)"), plot->CPlotImpl::GetAxis(which)->GetTickPosition(), startVal + kMenuAxisMajorTickPos);
 		AppendMenu(axisMenu, MF_POPUP, (UINT)subMenu, _TEXT("主刻度线(&M)"));
 		break;
@@ -143,12 +143,12 @@ void	AddAxisPopup( PlotImplT *plot, HMENU menu, int which, int startVal )
 	switch(CGlobal::m_nLangurage)
 	{
 	case kLangEnglish:
-		AddNumberOfTicksPopup( subMenu, _TEXT("&Number"), bX?plot->GetXMinorTickCount():plot->GetYMinorTickCount(), startVal + kMenuAxisMinorTickCount, bX?plot->IsAutoMinorTickX():plot->IsAutoMinorTickY() );
+		AddNumberOfTicksPopup( subMenu, _TEXT("&Number"), bX?plot->GetXMinorTickCount():plot->GetYMinorTickCount(), startVal + kMenuAxisMinorTickCount, bX?plot->IsXAutoMinorTick():plot->IsYAutoMinorTick() );
 		AddAxisTickPositionPopup( subMenu, _TEXT("&Position"), plot->CPlotImpl::GetAxis(which)->GetMinorTickPosition(), startVal + kMenuAxisMinorTickPos);
 		AppendMenu(axisMenu, MF_POPUP, (UINT)subMenu, _TEXT("M&inor ticks"));
 		break;
 	case kLangChinese:
-		AddNumberOfTicksPopup( subMenu, _TEXT("数量(&N)"), bX?plot->GetXMinorTickCount():plot->GetYMinorTickCount(), startVal + kMenuAxisMinorTickCount, bX?plot->IsAutoMinorTickX():plot->IsAutoMinorTickY() );
+		AddNumberOfTicksPopup( subMenu, _TEXT("(&N)"), bX?plot->GetXMinorTickCount():plot->GetYMinorTickCount(), startVal + kMenuAxisMinorTickCount, bX?plot->IsXAutoMinorTick():plot->IsYAutoMinorTick() );
 		AddAxisTickPositionPopup( subMenu, _TEXT("位置(&P)"), plot->CPlotImpl::GetAxis(which)->GetMinorTickPosition(), startVal + kMenuAxisMinorTickPos);
 		AppendMenu(axisMenu, MF_POPUP, (UINT)subMenu, _TEXT("副刻度线(&M)"));
 		break;
@@ -398,7 +398,7 @@ int		InterpretSingleAxisPopupItem( PlotImplT *plot, HWND hWnd, int which, int wh
 		}
 		else if( whichResult == kMenuAxisTitleYVerticle )
 		{
-			plot->CPlotImpl::GetAxis(which)->SetYTitleVerticle(!plot->CPlotImpl::GetAxis(which)->IsYTitleVerticle());
+			plot->CPlotImpl::GetAxis(which)->SetYTitleVertical(!plot->CPlotImpl::GetAxis(which)->IsYTitleVertical());
 		}
 		else if(whichResult == kMenuAxisLabelShow)
 		{
@@ -406,7 +406,7 @@ int		InterpretSingleAxisPopupItem( PlotImplT *plot, HWND hWnd, int which, int wh
 		}
 		else if(whichResult == kMenuAxisLabelShow+1)
 		{
-			plot->CPlotImpl::GetAxis(which)->SetTwoStroeyX(!plot->CPlotImpl::GetAxis(which)->IsTwoStoreyX());
+			plot->CPlotImpl::GetAxis(which)->SetTwoStoreyX(!plot->CPlotImpl::GetAxis(which)->IsTwoStoreyX());
 		}
 		else // label font
 		{
@@ -424,8 +424,8 @@ int		InterpretSingleAxisPopupItem( PlotImplT *plot, HWND hWnd, int which, int wh
 		{
 			//m_bAutoMajorTick	 = true;
 			//m_nTickCount = abs(m_nTickCount);
-			if(bX)plot->SetAutoMajorTickX(true);
-			else plot->SetAutoMajorTickY(true);
+			if(bX)plot->SetXAutoMajorTick(true);
+			else plot->SetYAutoMajorTick(true);
 			//plot->CPlotImpl::GetAxis(which)->SetTickCount(-abs(plot->CPlotImpl::GetAxis(which)->GetTickCount()));
 			if(bX)plot->SetXRangeSet(false);
 			else plot->SetYRangeSet(false);
@@ -434,8 +434,8 @@ int		InterpretSingleAxisPopupItem( PlotImplT *plot, HWND hWnd, int which, int wh
 		{
 			//m_bAutoMajorTick  = FALSE;
 			//m_nTickCount = tickSizes[whichResult-kMenuAxisMajorTickCount-1] - 1;
-			if(bX)plot->SetAutoMajorTickX(false);
-			else plot->SetAutoMajorTickY(false);
+			if(bX)plot->SetXAutoMajorTick(false);
+			else plot->SetYAutoMajorTick(false);
 
 			if(bX)plot->SetXTickCount(tickSizes[whichResult-kMenuAxisMajorTickCount-1] - 1);
 			else plot->SetYTickCount(tickSizes[whichResult-kMenuAxisMajorTickCount-1] - 1);
@@ -454,8 +454,8 @@ int		InterpretSingleAxisPopupItem( PlotImplT *plot, HWND hWnd, int which, int wh
 		{
 			//m_bAutoMinorTick  = true;
 			//m_nMinorTickCount = abs(m_nTickCount);
-			if(bX)plot->SetAutoMinorTickX(true);
-			else plot->SetAutoMinorTickY(true);
+			if(bX)plot->SetXAutoMinorTick(true);
+			else plot->SetYAutoMinorTick(true);
 			//plot->CPlotImpl::GetAxis(which)->SetMinorTickCount(abs(plot->CPlotImpl::GetAxis(which)->GetMinorTickCount()));
 			if(bX)plot->SetXRangeSet(false);
 			else plot->SetYRangeSet(false);
@@ -464,8 +464,8 @@ int		InterpretSingleAxisPopupItem( PlotImplT *plot, HWND hWnd, int which, int wh
 		{
 			//m_bAutoMinorTick  = false;
 			//m_nMinorTickCount = tickSizes[(whichResult-kMenuAxisMinorTickCount-1)];
-			if(bX)plot->SetAutoMinorTickX(false);
-			else plot->SetAutoMinorTickY(false);
+			if(bX)plot->SetXAutoMinorTick(false);
+			else plot->SetYAutoMinorTick(false);
 
 			if(bX)plot->SetXMinorTickCount(tickSizes[(whichResult-kMenuAxisMinorTickCount-1)]);
 			else plot->SetYMinorTickCount(tickSizes[(whichResult-kMenuAxisMinorTickCount-1)]);

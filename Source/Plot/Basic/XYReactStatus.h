@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -166,7 +166,7 @@ void	CXYReactStatus<PlotImplT>::SwitchSelAxes()
 			axis = pT->GetAxis(i);
 			while(!axis->IsVisible())
 			{
-				i++;
+				++i;
 				axis = pT->GetAxis(i);
 				if(i>=pT->GetAxesCount())break;
 			}
@@ -240,7 +240,7 @@ void	CXYReactStatus<PlotImplT>::SwitchSelPlotData()
 			i=(index<0)?idx1:(index+1);
 			while(!pT->GetAbsPlotData(i)->IsVisible())
 			{
-				i++;
+				++i;
 				if(i>=pT->GetPlotDataCount())break;
 			}
 			

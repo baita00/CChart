@@ -40,6 +40,7 @@ bool	CLayeredDataHandler<HandlerT>::LButtonDown( HDC hDC, POINT point, UINT ctrl
 	HandlerT* pT = static_cast<HandlerT*>(this);
 
 	if(pT->IsMsgHandled())return false;
+	if(!pT->GetPlot()->IsReactData())return false;
 	bool needUpdate = false;
 
 	int curve_id, idxOfLayer, idxInLayer;
@@ -85,13 +86,17 @@ template<class HandlerT>
 bool	CLayeredDataHandler<HandlerT>::LButtonDblClk( HDC hDC, POINT point, UINT ctrlKey )
 {
 	HandlerT* pT = static_cast<HandlerT*>(this);
+
+	if(pT->IsMsgHandled())return false;
+	if(!pT->GetPlot()->IsReactData())return false;
+
 	bool needUpdate = false;
 	
 	int curve_id, which, idxOfLayer, idxInLayer;
 	int region = pT->GetPlot()->RegionIdentify(hDC, point);
 	if(region == kXYRegionData)
 	{
-		curve_id=pT->GetPlot()->GetNeareastPlotData(hDC,point,idxOfLayer,idxInLayer);
+		curve_id=pT->GetPlot()->GetNearestPlotData(hDC,point,idxOfLayer,idxInLayer);
 		
 		if(idxOfLayer>=0)pT->GetPlot()->SetTop(idxOfLayer);
 		if(curve_id>=0)
@@ -113,6 +118,7 @@ bool	CLayeredDataHandler<HandlerT>::MouseMove( HDC hDC, POINT point, UINT ctrlKe
 	HandlerT* pT = static_cast<HandlerT*>(this);
 
 	if(pT->IsMsgHandled())return false;
+	if(!pT->GetPlot()->IsReactData())return false;
 	
 	bool needUpdate = false;
 	static int curve_id0 = -1, idxOfLayer0 = -1, idxInLayer0 = -1;

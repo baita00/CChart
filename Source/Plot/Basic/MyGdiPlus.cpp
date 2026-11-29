@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -35,7 +35,7 @@ bool GetEncoderClassID(const TCHAR *format, CLSID *pClsid)
 	GetImageEncodersSize(&n, &size);
 	codecInfos = (ImageCodecInfo *)malloc(size);
 	GetImageEncoders(n, size, codecInfos);
-	for (UINT i = 0; i < n; i++)
+	for (UINT i = 0; i < n; ++i)
 	{
 		int result;
 #if defined(_UNICODE) || defined(UNICODE)
@@ -81,7 +81,7 @@ CInitGDIPlus::~CInitGDIPlus()
 	// elsewhere in the process has already taken care of starting GDI+.
 void CInitGDIPlus::Initialize()
 {
-	if (!m_bInited)
+	if (!m_bInited || m_initcount<=0)
 	{
 		TCHAR buffer[128];
 #if defined(_MSC_VER) && (_MSC_VER>=1300)
@@ -103,30 +103,53 @@ void CInitGDIPlus::Initialize()
 			{
 				// Yes, we have a winner
 				m_bInited = true;
-				Gdiplus::GdiplusStartup(&m_gdiplusToken,
-					&m_gdiplusStartupInput, NULL);
-				//TRACE("Inited GDIPlus\n");
+				Gdiplus::GdiplusStartup(&m_gdiplusToken, &m_gdiplusStartupInput, NULL);
+				_TRACE(__TEXT("GDIPlus Initialized\n"));
 			}
 		}
 	}
-	m_initcount++;
+	InterlockedIncrement(&m_initcount);
+#ifdef _DEBUG
+	TCHAR str[64];
+#	if defined(_MSC_VER) && (_MSC_VER<1300)
+	_stprintf(str, _TEXT("Now the gdi+ intialized count is %d\n"), m_initcount);
+#	else
+	_stprintf_s(str, 64, _TEXT("Now the gdi+ intialized count is %d\n"), m_initcount);
+#	endif
+	_TRACE(str);
+#endif
 }
 	
 	// No tricks to this function.  If this was the class that originally started GDI+,
 	// and its initialization count has reached zero, it shuts down GDI+.
 void CInitGDIPlus::Deinitialize()
 {
-	m_initcount--;
+	InterlockedDecrement(&m_initcount); 
 	if (m_bInited && m_initcount == 0)
 	{
 		//TRACE("GDIPlus shutdown\n");
 		Gdiplus::GdiplusShutdown(m_gdiplusToken);
 		CloseHandle(m_hMap);
 		m_bInited = false;
+		_TRACE(__TEXT("GDIPlus Deinitialized\n"));
 	}
+#ifdef _DEBUG
+	TCHAR str[64];
+#if defined(_MSC_VER) && (_MSC_VER<1300)
+	_stprintf(str, _TEXT("Now the gdi+ intialized count is %d\n"), m_initcount);
+#	else
+	_stprintf_s(str, 64, _TEXT("Now the gdi+ intialized count is %d\n"), m_initcount);
+#	endif
+	_TRACE(str);
+#endif
 }
 
 bool CInitGDIPlus::IsInitialized()
 {
 	return m_bInited && m_initcount > 0;
+}
+
+long	CInitGDIPlus::GetInitCount()
+{
+	return m_initcount;
 }

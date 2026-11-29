@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -25,6 +25,8 @@ CMultiPlotImpl::CMultiPlotImpl()
 {
 	m_bDragRowSpliter = false;
 	m_bDragColSpliter = false;
+	SetMargin(0, 0, 0, 0);
+	SetMinMargin(2);
 }
 
 CMultiPlotImpl::~CMultiPlotImpl()
@@ -32,48 +34,43 @@ CMultiPlotImpl::~CMultiPlotImpl()
 
 }
 
-void	CMultiPlotImpl::FinalDraw(HDC hDC, RECT destRect)
+void	CMultiPlotImpl::CopySettings(const CMultiPlotImpl *src)
 {
-	if(m_bSingleMode && m_nTopIndex>=0 && m_nTopIndex<GetPlotCount())
+	CMultiPlot::CopySettings(src);
+	CPlotImpl::CopySettings(src);
+}
+
+void	CMultiPlotImpl::CopyAll(const CMultiPlotImpl *src)
+{
+	CMultiPlot::CopyAll(src);
+	CPlotImpl::CopyAll(src);
+}
+
+void	CMultiPlotImpl::Serialize(CMyArchive &ar)
+{
+	CMultiPlot::Serialize(ar);
+	CPlotImpl::Serialize(ar);
+}
+
+void	CMultiPlotImpl::FinalDraw( HDC hDC, const RECT &destRect )
+{
+	if(!hDC)
 	{
-		bool db = GetSubPlot(m_nTopIndex)->IsDoubleBuffer();
-		GetSubPlot(m_nTopIndex)->SetDoubleBuffer(true);
-		GetSubPlot(m_nTopIndex)->FinalDraw(hDC, destRect);
-		GetSubPlot(m_nTopIndex)->SetDoubleBuffer(db);
-		
-		GetSubPlot(m_nTopIndex)->SetLastClientRect(destRect);
-		SetLastClientRect(destRect);
-		
+		CGlobal::SetLastError(_TEXT("Drawing HDC is null."));
 		return;
 	}
 
-	RECT plotRect = GetPlotRect(hDC, destRect);
-	
-	SetLastClientRect(destRect);
-	SetLastPlotRect(plotRect);
-	
-	InitSpliters(plotRect);
-	UseColOffsets();
-	UseRowOffsets();
-	
-	HDC hdc;
-	CMyMemDC memdc;
-	if(!m_bDoubleBuffer)
+	Declare_MemDC(hDC, hdc);
+
+	if(IsEmpty())
 	{
-		hdc = hDC;
-	}
-	else
-	{
-		memdc->CreateMemDC(hDC, NULL, &destRect);
-		hdc = memdc;
+		DrawDefScreen(hdc, destRect);
+		CGlobal::SetLastError(_TEXT("There is nothing for drawing."));
+		return;
 	}
 
-	EraseRect(hdc, destRect, m_crBkgndColor);
-	
-	if(m_bTitleShow)
-	{
-		DrawTitle( hdc );
-	}
+	RECT plotRect = GetPlotRectCache(hDC, destRect);
+	if(!DrawSplitBasic(hdc, destRect, plotRect))return;
 	
 	int i, count = GetPlotCount(m_nSplitMode, m_nRows, m_nCols);
 	for(i=0; i<count; i++)
@@ -85,133 +82,83 @@ void	CMultiPlotImpl::FinalDraw(HDC hDC, RECT destRect)
 		}
 		else
 		{
-			HBRUSH hBrush, hOldBrush;
-			hBrush = CreateSolidBrush(GetBkgndColor());
-			hOldBrush = (HBRUSH)SelectObject(hDC, hBrush);
-			FillRect(hDC, &plotRect, hBrush);
-			SelectObject(hdc, hOldBrush);
-			DeleteObject(hBrush);
+			//[FIX S3] fill with the same DC used for drawing; the old code selected the
+			//[FIX S3] brush into hDC but restored it from hdc, so with double buffering on
+			//[FIX S3] DeleteObject failed while selected -> one brush leaked per empty slot per frame
+			FillRct(hdc, plotRect, GetBkgndColor());
 		}
 	}
 }
 
-RECT	CMultiPlotImpl::GetSubPlotRect(RECT clientRect,int nIndex)
+bool	CMultiPlotImpl::DrawSplitBasic(HDC hDC, RECT destRect, RECT plotRect)
 {
-	int iRow,iCol;
-	RECT rect={0,0,0,0};
-
-	switch( m_nSplitMode )
+	if(GetPlotCount()<=0)
 	{
-	case kSplitNot:
-		rect = clientRect;
-		break;
-	case kSplitNM:
-		iRow = nIndex / m_nCols;
-		iCol = nIndex % m_nCols;
-
-		rect.top = m_vnRowSpliter[iRow];
-		rect.bottom = m_vnRowSpliter[iRow+1];
-		rect.left = m_vnColSpliter[iCol];
-		rect.right = m_vnColSpliter[iCol+1];
-
-		break;
-	case kSplit3L2R1:
-		switch(nIndex)
-		{
-		case 0:
-			{
-				RECT rt={m_vnColSpliter[0],m_vnRowSpliter[0],m_vnColSpliter[1],m_vnRowSpliter[1]};
-				rect = rt;
-			}
-			break;
-		case 1:
-			{
-				RECT rt={m_vnColSpliter[0],m_vnRowSpliter[1],m_vnColSpliter[1],m_vnRowSpliter[2]};
-				rect = rt;
-			}
-			break;
-		default:
-			{
-				RECT rt={m_vnColSpliter[1],m_vnRowSpliter[0],m_vnColSpliter[2],m_vnRowSpliter[2]};
-				rect = rt;
-			}
-			break;
-		}
-		break;
-	case kSplit3L1R2:
-		switch(nIndex)
-		{
-		case 0:
-			{
-				RECT rt={m_vnColSpliter[0],m_vnRowSpliter[0],m_vnColSpliter[1],m_vnRowSpliter[2]};
-				rect = rt;
-			}
-			break;
-		case 1:
-			{
-				RECT rt={m_vnColSpliter[1],m_vnRowSpliter[0],m_vnColSpliter[2],m_vnRowSpliter[1]};
-				rect = rt;
-			}
-			break;
-		default:
-			{
-				RECT rt={m_vnColSpliter[1],m_vnRowSpliter[1],m_vnColSpliter[2],m_vnRowSpliter[2]};
-				rect = rt;
-			}
-			break;
-		}
-		break;
-	case kSplit3T2B1:
-		switch(nIndex)
-		{
-		case 0:
-			{
-				RECT rt={m_vnColSpliter[0],m_vnRowSpliter[0],m_vnColSpliter[1],m_vnRowSpliter[1]};
-				rect = rt;
-			}
-			break;
-		case 1:
-			{
-				RECT rt={m_vnColSpliter[1],m_vnRowSpliter[0],m_vnColSpliter[2],m_vnRowSpliter[1]};
-				rect = rt;
-			}
-			break;
-		default:
-			{
-				RECT rt={m_vnColSpliter[0],m_vnRowSpliter[1],m_vnColSpliter[2],m_vnRowSpliter[2]};
-				rect = rt;
-			}
-			break;
-		}
-		break;
-	case kSplit3T1B2:
-		switch(nIndex)
-		{
-		case 0:
-			{
-				RECT rt={m_vnColSpliter[0],m_vnRowSpliter[0],m_vnColSpliter[2],m_vnRowSpliter[1]};
-				rect = rt;
-			}
-			break;
-		case 1:
-			{
-				RECT rt={m_vnColSpliter[0],m_vnRowSpliter[1],m_vnColSpliter[1],m_vnRowSpliter[2]};
-				rect = rt;
-			}
-			break;
-		default:
-			{
-				RECT rt={m_vnColSpliter[1],m_vnRowSpliter[1],m_vnColSpliter[2],m_vnRowSpliter[2]};
-				rect = rt;
-			}
-			break;
-		}
-		break;
-	default:
-		rect = clientRect;
-		break;
+		DrawDefScreen(hDC, destRect);
+		CGlobal::SetLastError(_TEXT("There is no sub-plots for drawing."));
+		return false;
 	}
-	return rect;
+	
+	// Single Mode implementation
+	if(m_bSingleMode && m_nTopIndex>=0 && m_nTopIndex<GetPlotCount())
+	{
+		GetSubPlot(m_nTopIndex)->FinalDraw(hDC, destRect);
+		
+		GetSubPlot(m_nTopIndex)->SetLastClientRect(destRect);
+		SetLastClientRect(destRect);
+		
+		return false; //[FIX S2] single mode handled here; returning true let FinalDraw fall
+		//[FIX S2] through to the grid loop and overdraw the single view
+	}
+		
+	SetLastClientRect(destRect);
+	SetLastPlotRect(plotRect);
+	
+	InitSpliters(plotRect);
+	UseColOffsets();
+	UseRowOffsets();
+	
+	FillRct(hDC, destRect, m_crBkgndColor);
+	
+	if(m_bTitleShow)
+	{
+		DrawTitle( hDC );
+	}
+
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////
+
+CMultiPlotImplI::CMultiPlotImplI()
+{
+
+}
+
+CMultiPlotImplI::~CMultiPlotImplI()
+{
+
+}
+
+void	CMultiPlotImplI::CopySettings(const CMultiPlotImplI *src)
+{
+	CMultiPlotImpl::CopySettings(src);
+	CSplitHandler<CMultiPlotImplI>::CopySettings(src);
+	CDragStatus<CMultiPlotImplI>::CopySettings(src);
+}
+
+void	CMultiPlotImplI::CopyAll(const CMultiPlotImplI *src)
+{
+	CMultiPlotImpl::CopyAll(src);
+	CSplitHandler<CMultiPlotImplI>::CopyAll(src);
+	CDragStatus<CMultiPlotImplI>::CopyAll(src);
+}
+
+void	CMultiPlotImplI::Serialize(CMyArchive &ar)
+{
+	CMultiPlotImpl::Serialize(ar);
+	CDragStatus<CMultiPlotImplI>::Serialize(ar);
 }
 
 tstring	CMultiPlotImplI::GetDescriptionByMousePos(HDC hDC, POINT point)
@@ -240,7 +187,7 @@ tstring	CMultiPlotImplI::GetDescriptionByMousePos(HDC hDC, POINT point)
 			return GetSubPlot(idx)->GetDescriptionByMousePos(hDC, point);
 		}
 	}*/
-	return _TEXT("");
+	return CGlobal::m_strNull.c_str();
 }
 
 /*

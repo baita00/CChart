@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -47,8 +47,36 @@ CFixAxisPlotImpl::~CFixAxisPlotImpl()
 
 }
 
-void	CFixAxisPlotImpl::FinalDraw(HDC hDC, RECT destRect)
+void	CFixAxisPlotImpl::CopySettings(const CFixAxisPlotImpl *src)
 {
+	CFixAxisPlot::CopySettings(src);
+	CXYPlotImpl::CopySettings(src);
+	COscilloScopeImpl<CFixAxisPlotImpl>::CopySettings(src);
+}
+
+void	CFixAxisPlotImpl::CopyAll(const CFixAxisPlotImpl *src)
+{
+	CFixAxisPlot::CopyAll(src);
+	CXYPlotImpl::CopyAll(src);
+	COscilloScopeImpl<CFixAxisPlotImpl>::CopyAll(src);
+}
+
+void	CFixAxisPlotImpl::Serialize(CMyArchive &ar)
+{
+	DECLARE_SERIAL_HEADER(ForFixAxisPlotImpl);
+
+	CFixAxisPlot::Serialize(ar);
+	CXYPlotImpl::Serialize(ar);
+	COscilloScopeImpl<CFixAxisPlotImpl>::Serialize(ar);
+}
+
+void	CFixAxisPlotImpl::FinalDraw( HDC hDC, const RECT &destRect )
+{
+	if(!hDC)
+	{
+		CGlobal::SetLastError(_TEXT("Drawing HDC is null."));
+		return;
+	}
 	//InitAxes();
 	//if there is no data, doing nothing
 
@@ -57,11 +85,13 @@ void	CFixAxisPlotImpl::FinalDraw(HDC hDC, RECT destRect)
 	{
 		//DrawBkgnd( hDC );
 		DrawDefScreen(hDC, destRect);
+		CGlobal::SetLastError(_TEXT("There is nothing for drawing."));
 		return;
 	}
 	if(GetMaxPlotDataLength()<=0)
 	{
 		DrawBkgnd( hDC );
+		CGlobal::SetLastError(_TEXT("The data length is zero for drawing."));
 		return;
 	}
 	
@@ -71,52 +101,43 @@ void	CFixAxisPlotImpl::FinalDraw(HDC hDC, RECT destRect)
 		if(!CheckLogSafety())
 		{
 			DrawBkgnd( hDC );
+			CGlobal::SetLastError(_TEXT("The data is negative for logarithm axis."));
 			return;
 		}
 	}
 	
+	CGlobal::MyLock();
 	int nOldMapmode = SetMapMode(hDC, MM_TEXT);
 	
 	//////////////////////////////////////////////////////////////////
-	double	xRange[2], yRange[2];
+	//double	xRange[2], yRange[2];
+	double ppfRange[2][2];
 	
 	// Make sure our ranges are set
 	// Get ranges for plotting
 	if(IsRangeUpdateNeeded())
 	{
-		GetPlotRange( xRange, yRange );
-		SetLastPlotRange(xRange, yRange);
+		GetPlotRange( ppfRange[0], ppfRange[1] );
+		SetLastPlotRange(ppfRange[0], ppfRange[1]);
 	}
 	else
 	{
-		GetLastPlotRange(xRange, yRange);
+		GetLastPlotRange(ppfRange[0], ppfRange[1]);
 	}
 	
 	
 	// Get the size of our plotting rectangle
-	RECT	plotRect = GetPlotRect( hDC, destRect );
+	RECT	plotRect = GetPlotRectCache( hDC, destRect );
 
-	HDC hdc;
-	CMyMemDC memdc;
-	if(!m_bDoubleBuffer)
-	{
-		hdc = hDC;
-	}
-	else
-	{
-		memdc->CreateMemDC(hDC, NULL, &destRect);
-		hdc = memdc;
-	}
+	Declare_MemDC(hDC, hdc);
 	
 	// Erase background
-	if(!m_bNothingElse)DrawBkgnd(hdc);
+	//if(!m_bNothingElse)DrawBkgnd(hdc);
 	
 	// Set line colors,line styles, line sizes
 	SetPlotColors();
 	SetPlotLineStyles();
 	SetPlotLineSizes();
-
-//	EnterCriticalSection(&m_csPlot);
 	
 	// Draw basics
 	CPlotImpl::FinalDraw(hdc,destRect);
@@ -150,25 +171,34 @@ void	CFixAxisPlotImpl::FinalDraw(HDC hDC, RECT destRect)
 	
 	// Set Clip
 	// Draw each data set
-	DrawDataSet( hdc, xRange, yRange );
+	double *myRng[2];
+	myRng[0] = ppfRange[0];
+	myRng[1] = ppfRange[1];
+	DrawDataSet( hdc, (const double **)myRng );
 	// clear clip
 	
 	if(m_bLegendShow)
 	{
 		DrawLegend(hdc);
 	}
-
-//	LeaveCriticalSection(&m_csPlot);
 	
 	SetMapMode(hDC, nOldMapmode);
+
+	CGlobal::MyUnlock();
 }
 
 void	CFixAxisPlotImpl::GetPlotRange( double *xRange, double *yRange )
 {
-	for(int i=0; i<GetPlotDataCount(); i++)
+	for(int i=0; i<GetPlotDataCount(); ++i)
 	{
 		GetPlotRange(xRange, yRange, GetDataID(i));
 	}
+}
+
+CFixAxisProp	*CFixAxisPlotImpl::GetAbsFixAxisProp(int which)
+{
+	if(which<0 || which>=GetPlotDataCount())return 0;
+	return (CFixAxisProp*)GetAbsPlotData(which)->GetExtProp();
 }
 
 void	CFixAxisPlotImpl::GetPlotRange( double *xRange, double *yRange, int dataID )
@@ -182,7 +212,7 @@ void	CFixAxisPlotImpl::GetPlotRange( double *xRange, double *yRange, int dataID 
 	CPlotDataImpl<DataPoint2D> *dataInfo = GetAbsPlotData(i);
 	if(!dataInfo->GetExtProp())return;
 	
-	if(!((FixAxisProp *)dataInfo->GetExtProp())->bFixAxisXRangeSet)
+	if(!((FixAxisProp *)dataInfo->GetExtProp())->m_bFixAxisXRangeSet)
 	{
 		xRange[0] = dataInfo->GetXDataRange()[0];
 		xRange[1] = dataInfo->GetXDataRange()[1];
@@ -191,29 +221,29 @@ void	CFixAxisPlotImpl::GetPlotRange( double *xRange, double *yRange, int dataID 
 			maxval = max(fabs(xRange[0]), fabs(xRange[1]));
 			GetMyCeil(maxval, optRange);
 			if(fabs(optRange) < fMinVal) optRange = 1.0;
-			((FixAxisProp *)dataInfo->GetExtProp())->fRangeXL = -optRange;
-			((FixAxisProp *)dataInfo->GetExtProp())->fRangeXH = optRange;
+			((FixAxisProp *)dataInfo->GetExtProp())->m_fRangeXL = -optRange;
+			((FixAxisProp *)dataInfo->GetExtProp())->m_fRangeXH = optRange;
 		}
 		else
 		{
 		/*	GetMyCeil(fabs(xRange[1] - xRange[0]), optRange);
 			GetMyFloor(xRange[0], optStart);
-			dataInfo->fRangeXL = optStart;
-			dataInfo->fRangeXH = optStart + optRange;*/
+			dataInfo->m_fRangeXL = optStart;
+			dataInfo->m_fRangeXH = optStart + optRange;*/
 			double oRg[2];
-			GetOptimalRange(xRange, oRg, false, IsOptimalExactXRange(), IsOptimalXZeroRepair(), IsOptimalXSymetryRepair(), IsOptimalXlExtend(), IsOptimalXuExtend());
-			((FixAxisProp *)dataInfo->GetExtProp())->fRangeXL = oRg[0];
-			((FixAxisProp *)dataInfo->GetExtProp())->fRangeXH = oRg[1];
+			GetOptimalRange(xRange, oRg, false, IsXOptimalExactRange(), IsXOptimalZeroRepair(), IsXOptimalSymetryRepair(), IsXOptimalLExtend(), IsXOptimalUExtend());
+			((FixAxisProp *)dataInfo->GetExtProp())->m_fRangeXL = oRg[0];
+			((FixAxisProp *)dataInfo->GetExtProp())->m_fRangeXH = oRg[1];
 		}
-		((FixAxisProp *)dataInfo->GetExtProp())->bFixAxisXRangeSet = true;
+		((FixAxisProp *)dataInfo->GetExtProp())->m_bFixAxisXRangeSet = true;
 	}
 	else
 	{
-		xRange[0] = ((FixAxisProp *)dataInfo->GetExtProp())->fRangeXL;
-		xRange[1] = ((FixAxisProp *)dataInfo->GetExtProp())->fRangeXH;
+		xRange[0] = ((FixAxisProp *)dataInfo->GetExtProp())->m_fRangeXL;
+		xRange[1] = ((FixAxisProp *)dataInfo->GetExtProp())->m_fRangeXH;
 	}
 	
-	if(!((FixAxisProp *)dataInfo->GetExtProp())->bFixAxisYRangeSet)
+	if(!((FixAxisProp *)dataInfo->GetExtProp())->m_bFixAxisYRangeSet)
 	{
 		yRange[0] = dataInfo->GetYDataRange()[0];
 		yRange[1] = dataInfo->GetYDataRange()[1];
@@ -222,44 +252,57 @@ void	CFixAxisPlotImpl::GetPlotRange( double *xRange, double *yRange, int dataID 
 			maxval = max(fabs(yRange[0]), fabs(yRange[1]));
 			GetMyCeil(maxval, optRange);
 			if(fabs(optRange) < fMinVal) optRange = 1.0;
-			((FixAxisProp *)dataInfo->GetExtProp())->fRangeYL = -optRange;
-			((FixAxisProp *)dataInfo->GetExtProp())->fRangeYH = optRange;
+			((FixAxisProp *)dataInfo->GetExtProp())->m_fRangeYL = -optRange;
+			((FixAxisProp *)dataInfo->GetExtProp())->m_fRangeYH = optRange;
 		}
 		else
 		{
 			/*
 			GetMyCeil(fabs(yRange[1] - yRange[0]), optRange);
 			GetMyFloor(yRange[0], optStart);
-			dataInfo->fRangeYL = optStart;
-			dataInfo->fRangeYH = optStart + optRange;
+			dataInfo->m_fRangeYL = optStart;
+			dataInfo->m_fRangeYH = optStart + optRange;
 			*/
 			double oRg[2];
-			GetOptimalRange(yRange, oRg, false, IsOptimalExactYRange(), IsOptimalYZeroRepair(), IsOptimalYSymetryRepair(), IsOptimalYlExtend(), IsOptimalYuExtend());
-			((FixAxisProp *)dataInfo->GetExtProp())->fRangeYL = oRg[0];
-			((FixAxisProp *)dataInfo->GetExtProp())->fRangeYH = oRg[1];
+			GetOptimalRange(yRange, oRg, false, IsYOptimalExactRange(), IsYOptimalZeroRepair(), IsYOptimalSymetryRepair(), IsYOptimalLExtend(), IsYOptimalUExtend());
+			((FixAxisProp *)dataInfo->GetExtProp())->m_fRangeYL = oRg[0];
+			((FixAxisProp *)dataInfo->GetExtProp())->m_fRangeYH = oRg[1];
 		}
-		((FixAxisProp *)dataInfo->GetExtProp())->bFixAxisYRangeSet = true;
+		((FixAxisProp *)dataInfo->GetExtProp())->m_bFixAxisYRangeSet = true;
 	}
 	else
 	{
-		yRange[0] = ((FixAxisProp *)dataInfo->GetExtProp())->fRangeYL;
-		yRange[1] = ((FixAxisProp *)dataInfo->GetExtProp())->fRangeYH;
+		yRange[0] = ((FixAxisProp *)dataInfo->GetExtProp())->m_fRangeYL;
+		yRange[1] = ((FixAxisProp *)dataInfo->GetExtProp())->m_fRangeYH;
 	}
 }
 
-void	CFixAxisPlotImpl::DrawPlotDataEach( HDC hDC, double *xRange, double *yRange )
+void	CFixAxisPlotImpl::DrawPlotDataEach( HDC hDC, const double **ppfRange )
 {	
 	//GetPlotRange(xRange, yRange);
+	double rg[2][2];
+	double *prg[2];
+	prg[0] = rg[0];
+	prg[1] = rg[1];
 	// Begin draw
-	for( int i = 0; i < GetPlotDataCount(); i++ )
+	for( int i = 0; i < GetPlotDataCount(); ++i )
 	{
 		CPlotDataImpl<DataPoint2D> *dataInfo = GetAbsPlotData(i);
-		xRange[0] = ((FixAxisProp *)dataInfo->GetExtProp())->fRangeXL;
-		xRange[1] = ((FixAxisProp *)dataInfo->GetExtProp())->fRangeXH;
-		yRange[0] = ((FixAxisProp *)dataInfo->GetExtProp())->fRangeYL;
-		yRange[1] = ((FixAxisProp *)dataInfo->GetExtProp())->fRangeYH;
-		DrawSinglePlotData(i, hDC, xRange, yRange);
+		prg[0][0] = ((FixAxisProp *)dataInfo->GetExtProp())->m_fRangeXL;
+		prg[0][1] = ((FixAxisProp *)dataInfo->GetExtProp())->m_fRangeXH;
+		prg[1][0] = ((FixAxisProp *)dataInfo->GetExtProp())->m_fRangeYL;
+		prg[1][1] = ((FixAxisProp *)dataInfo->GetExtProp())->m_fRangeYH;
+		DrawSinglePlotData(i, hDC, (const double **)prg);
 	}
+// 	for( int i = 0; i < GetPlotDataCount(); ++i )
+// 	{
+// 		CPlotDataImpl<DataPoint2D> *dataInfo = GetAbsPlotData(i);
+// 		ppfRange[0][0] = ((FixAxisProp *)dataInfo->GetExtProp())->m_fRangeXL;
+// 		ppfRange[0][1] = ((FixAxisProp *)dataInfo->GetExtProp())->m_fRangeXH;
+// 		ppfRange[1][0] = ((FixAxisProp *)dataInfo->GetExtProp())->m_fRangeYL;
+// 		ppfRange[1][1] = ((FixAxisProp *)dataInfo->GetExtProp())->m_fRangeYH;
+// 		DrawSinglePlotData(i, hDC, ppfRange);
+// 	}
 }
 
 // The default functions do nothing to the passed things
@@ -274,10 +317,10 @@ void	CFixAxisPlotImpl::DataToLP( double *data, LPPOINT point, int nWhich )
 	
 	plotRect = GetLastPlotRect( );
 	
-	xRange[0] = ((FixAxisProp *)GetAbsPlotData(nWhich)->GetExtProp())->fRangeXL;
-	xRange[1] = ((FixAxisProp *)GetAbsPlotData(nWhich)->GetExtProp())->fRangeXH;
-	yRange[0] = ((FixAxisProp *)GetAbsPlotData(nWhich)->GetExtProp())->fRangeYL;
-	yRange[1] = ((FixAxisProp *)GetAbsPlotData(nWhich)->GetExtProp())->fRangeYH;
+	xRange[0] = ((FixAxisProp *)GetAbsPlotData(nWhich)->GetExtProp())->m_fRangeXL;
+	xRange[1] = ((FixAxisProp *)GetAbsPlotData(nWhich)->GetExtProp())->m_fRangeXH;
+	yRange[0] = ((FixAxisProp *)GetAbsPlotData(nWhich)->GetExtProp())->m_fRangeYL;
+	yRange[1] = ((FixAxisProp *)GetAbsPlotData(nWhich)->GetExtProp())->m_fRangeYH;
 	
 	scaleX = (xRange[1] - xRange[0] ) / abs(plotRect.right - plotRect.left);
 	scaleY = (yRange[1] - yRange[0] ) / abs(plotRect.bottom - plotRect.top);
@@ -304,10 +347,10 @@ void	CFixAxisPlotImpl::LPToData( LPPOINT point, double *data, int nWhich )
 	
 	plotRect = GetLastPlotRect( );
 	
-	xRange[0] = ((FixAxisProp *)GetAbsPlotData(nWhich)->GetExtProp())->fRangeXL;
-	xRange[1] = ((FixAxisProp *)GetAbsPlotData(nWhich)->GetExtProp())->fRangeXH;
-	yRange[0] = ((FixAxisProp *)GetAbsPlotData(nWhich)->GetExtProp())->fRangeYL;
-	yRange[1] = ((FixAxisProp *)GetAbsPlotData(nWhich)->GetExtProp())->fRangeYH;
+	xRange[0] = ((FixAxisProp *)GetAbsPlotData(nWhich)->GetExtProp())->m_fRangeXL;
+	xRange[1] = ((FixAxisProp *)GetAbsPlotData(nWhich)->GetExtProp())->m_fRangeXH;
+	yRange[0] = ((FixAxisProp *)GetAbsPlotData(nWhich)->GetExtProp())->m_fRangeYL;
+	yRange[1] = ((FixAxisProp *)GetAbsPlotData(nWhich)->GetExtProp())->m_fRangeYH;
 	
 	scaleX = (xRange[1] - xRange[0] ) / abs(plotRect.right - plotRect.left);
 	scaleY = (yRange[1] - yRange[0] ) / abs(plotRect.bottom - plotRect.top);
@@ -323,7 +366,7 @@ void	CFixAxisPlotImpl::LPToData( LPPOINT point, double *data )
 	LPToData( point, data, m_nIndexToHoldCursor);
 }
 
-int		CFixAxisPlotImpl::GetNeareastPlotData( HDC hDC, POINT point )
+int		CFixAxisPlotImpl::GetNearestPlotData( HDC hDC, POINT point )
 {
 	if(GetPlotDataCount()<=0)return -1;
 
@@ -344,22 +387,22 @@ int		CFixAxisPlotImpl::GetNeareastPlotData( HDC hDC, POINT point )
 	double xm,x1;
 
 	nIdx=-1;
-	for(i=0;i<GetPlotDataCount();i++)
+	for(i=0;i<GetPlotDataCount();++i)
 	{
-		dlM=(((FixAxisProp *)GetAbsPlotData(i)->GetExtProp())->fRangeYH - ((FixAxisProp *)GetAbsPlotData(i)->GetExtProp())->fRangeYL)/m_fHitPrecision;
+		dlM=(((FixAxisProp *)GetAbsPlotData(i)->GetExtProp())->m_fRangeYH - ((FixAxisProp *)GetAbsPlotData(i)->GetExtProp())->m_fRangeYL)/m_fHitPrecision;
 
 		dataSet = GetPlotData( GetDataID( i ) );
 
 		if( dataSet->GetDataCount()<=1 ) continue;
 
-		switch(GetAbsPlotData(i)->nSLMode)
+		switch(GetAbsPlotData(i)->m_nSLMode)
 		{
 		case kSLByFillArea:
 			//if(PtInRegion())
 			POINT *myPoints;
 			int nPts4Fill;
-			myPoints = GetAbsPlotData(i)->pPointsGdi;
-			nPts4Fill = GetAbsPlotData(i)->nPts4Fill;
+			myPoints = GetAbsPlotData(i)->m_lnSeg.m_pPoints;
+			nPts4Fill = GetAbsPlotData(i)->m_lnSeg.m_nPts4Fill;
 			
 			BeginPath(hDC);
 			Polyline(hDC, myPoints, nPts4Fill);
@@ -403,7 +446,7 @@ int		CFixAxisPlotImpl::GetNeareastPlotData( HDC hDC, POINT point )
 			}
 			else
 			{
-				for(j=1;j<dataSet->GetDataCount();j++)
+				for(j=1;j<dataSet->GetDataCount();++j)
 				{
 					if(IsXLogarithm())
 					{
@@ -462,7 +505,7 @@ int		CFixAxisPlotImpl::GetNeareastDataPoint( int dataID, HDC hDC, POINT point, d
 	double y1, dist = 1.0e90;
 	double xlo, xup, ylo, yup;
 
-	for(int i=1; i<pDataSet->GetDataCount(); i++)
+	for(int i=1; i<pDataSet->GetDataCount(); ++i)
 	{		
 		if(IsXLogarithm())
 		{
@@ -519,9 +562,9 @@ int		CFixAxisPlotImpl::GetNeareastDataPoint( int dataID, HDC hDC, POINT point, d
 	else return -1;
 }
 
-tstring	CFixAxisPlotImpl::GetAbsDataTitle( int which )
+const	tstring	&CFixAxisPlotImpl::GetAbsDataTitle( int which )
 {
-	if(which < 0 || which >= GetPlotDataCount())return _TEXT("");
+	if(which < 0 || which >= GetPlotDataCount())return CGlobal::m_strNull;
 
 	tstring title;// = CXYPlotImpl::GetAbsoluteDataTitle(which);
 
@@ -533,8 +576,8 @@ tstring	CFixAxisPlotImpl::GetAbsDataTitle( int which )
 
 	if(!m_bShowYScaleOnly)
 	{
-		low = ((FixAxisProp *)GetAbsPlotData(which)->GetExtProp())->fRangeXL;
-		high = ((FixAxisProp *)GetAbsPlotData(which)->GetExtProp())->fRangeXH;
+		low = ((FixAxisProp *)GetAbsPlotData(which)->GetExtProp())->m_fRangeXL;
+		high = ((FixAxisProp *)GetAbsPlotData(which)->GetExtProp())->m_fRangeXH;
 		ostr.str(_TEXT(""));
 		ostr<<_TEXT("X ")<<(high - low)/(m_nMajorDivsX + 1) << GetAbsPlotData(which)->GetXUnit() <<_TEXT("/div");
 		title += ostr.str();
@@ -542,21 +585,25 @@ tstring	CFixAxisPlotImpl::GetAbsDataTitle( int which )
 		title += _TEXT("--");
 	}
 
-	low = ((FixAxisProp *)GetAbsPlotData(which)->GetExtProp())->fRangeYL;
-	high = ((FixAxisProp *)GetAbsPlotData(which)->GetExtProp())->fRangeYH;
+	low = ((FixAxisProp *)GetAbsPlotData(which)->GetExtProp())->m_fRangeYL;
+	high = ((FixAxisProp *)GetAbsPlotData(which)->GetExtProp())->m_fRangeYH;
 	ostr.str(_TEXT(""));
-	ostr<<_TEXT("Y ")<<(high - low)/(m_nMajorDivsX + 1) << GetAbsPlotData(which)->GetYUnit() <<_TEXT("/div");
+	ostr<<_TEXT("Y ")<<(high - low)/(m_nMajorDivsY + 1) << GetAbsPlotData(which)->GetYUnit() <<_TEXT("/div");
 	title += ostr.str();
 
-	return title;
+	CGlobal::m_strAny = title;
+
+	return CGlobal::m_strAny;
 }
 
-tstring	CFixAxisPlotImpl::GetAbsDataAppendix( int which )
+const	tstring	&CFixAxisPlotImpl::GetAbsDataAppendix( int which )
 {
-	if(which < 0 || which >= GetPlotDataCount())return _TEXT("");
+	if(which < 0 || which >= GetPlotDataCount())return CGlobal::m_strNull;
 
 	tstring appendix = _TEXT( " (" ) + CXYPlotImpl::GetAbsDataTitle(which) + _TEXT( ")" );
-	return  appendix;
+	CGlobal::m_strAny = appendix;
+
+	return CGlobal::m_strAny;
 }
 
 void	CFixAxisPlotImpl::GetMyCeil(double val, double &ceilVal)
@@ -604,7 +651,7 @@ void	CFixAxisPlotImpl::InitAxes()
 //	int TickL, minorTickL;
 //	CAxis *axis;
 	
-	DeleteAllAxes();
+	DeleteAxes();
 
 	AddLRAxis();
 	AddTBAxis();
@@ -631,7 +678,7 @@ void	CFixAxisPlotImpl::InitAxes()
 	vector<CAxisImpl *> vAxis;
 	
 	vAxis = GetXAxes();
-	for(i=0; i<(int)vAxis.size(); i++)
+	for(i=0; i<(int)vAxis.size(); ++i)
 	{
 		vAxis[i]->SetTickLabelShow(false);
 //		vAxis[i]->SetIndependent(true);
@@ -645,7 +692,7 @@ void	CFixAxisPlotImpl::InitAxes()
 		}
 	}
 	vAxis = GetYAxes();
-	for(i=0; i<(int)vAxis.size(); i++)
+	for(i=0; i<(int)vAxis.size(); ++i)
 	{
 		vAxis[i]->SetTickLabelShow(false);
 //		vAxis[i]->SetIndependent(true);
@@ -684,7 +731,7 @@ void	CFixAxisPlotImpl::GetLastYRange(double yRange[2])
 	GetPlotRange(range, yRange, GetDataID(m_nIndexToHoldCursor));
 }
 
-int		CFixAxisPlotImpl::AddData( MyVData2D vData )
+int		CFixAxisPlotImpl::AddData( MyVData2D &vData )
 {
 	int dataID = CXYPlotImpl::AddData(vData);
 	if(dataID>=0)
@@ -693,6 +740,7 @@ int		CFixAxisPlotImpl::AddData( MyVData2D vData )
 		if(!plot)return -1;
 		CFixAxisProp *pFP = new CFixAxisProp;
 		plot->SetExtProp(pFP);
+		plot->m_fcnExtPropCopier = CExtPropCopier<CFixAxisProp>::FcnCopier;
 	}
 	return dataID;
 }
@@ -706,6 +754,32 @@ CFixAxisPlotImplI::CFixAxisPlotImplI()
 CFixAxisPlotImplI::~CFixAxisPlotImplI()
 {
 	
+}
+
+void	CFixAxisPlotImplI::CopySettings(const CFixAxisPlotImplI *src)
+{
+	CFixAxisPlotImpl::CopySettings(src);
+	CTooltipImpl<CFixAxisPlotImplI>::CopySettings(src);
+	CXYHandler<CFixAxisPlotImplI>::CopySettings(src);
+	CRangeManageImpl<CFixAxisPlotImplI>::CopySettings(src);
+}
+
+void	CFixAxisPlotImplI::CopyAll(const CFixAxisPlotImplI *src)
+{
+	CFixAxisPlotImpl::CopyAll(src);
+	CTooltipImpl<CFixAxisPlotImplI>::CopyAll(src);
+	CXYHandler<CFixAxisPlotImplI>::CopyAll(src);
+	CRangeManageImpl<CFixAxisPlotImplI>::CopyAll(src);
+}
+
+void	CFixAxisPlotImplI::Serialize(CMyArchive &ar)
+{
+	DECLARE_SERIAL_HEADER(ForFixAxisPlotImplI);
+
+	CFixAxisPlotImpl::Serialize(ar);
+	CTooltipImpl<CFixAxisPlotImplI>::Serialize(ar);
+	///CXYHandler<CFixAxisPlotImplI>::CopyAll(src);
+	CRangeManageImpl<CFixAxisPlotImplI>::Serialize(ar);
 }
 
 tstring	CFixAxisPlotImplI::GetDescriptionByMousePos(HDC hDC, POINT point)
@@ -766,12 +840,12 @@ tstring	CFixAxisPlotImplI::GetDescriptionByMousePos(HDC hDC, POINT point)
 			str = ostr.str();
 			break;
 		}
-		for(i=0; i<GetPlotDataCount(); i++)
+		for(i=0; i<GetPlotDataCount(); ++i)
 		{
 			if(GetAbsData(i).size()==0)continue;
 			LPToData(&point, data, i);
 			ostr.str(_TEXT(""));
-			ostr<<fixed<<setprecision(2)<<data[0]-GetAbsPlotData(i)->fOffsetX;
+			ostr<<fixed<<setprecision(2)<<data[0]-GetAbsPlotData(i)->m_fOffsetX;
 			str += ostr.str();
 			if(i!=GetPlotDataCount()-1)
 			{
@@ -793,11 +867,11 @@ tstring	CFixAxisPlotImplI::GetDescriptionByMousePos(HDC hDC, POINT point)
 			str += ostr.str();
 			break;
 		}
-		for(i=0; i<GetPlotDataCount(); i++)
+		for(i=0; i<GetPlotDataCount(); ++i)
 		{
 			if(GetAbsData(i).size()==0)continue;
 			ostr.str(_TEXT(""));
-			ostr<<fixed<<setprecision(2)<<GetValueFromX(data[0], i)-GetAbsPlotData(i)->fOffsetY;
+			ostr<<fixed<<setprecision(2)<<GetValueFromX(data[0], i)-GetAbsPlotData(i)->m_fOffsetY;
 			str += ostr.str();
 			if(i!=GetPlotDataCount()-1)
 			{

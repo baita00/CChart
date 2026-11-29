@@ -5,6 +5,8 @@
 #ifndef _CGRIDCHECKBOX_H
 #define _CGRIDCHECKBOX_H
 
+namespace NsMyGrid{
+
 class CGridCheckBox
 {
 public:
@@ -21,5 +23,7 @@ protected:
 	static HPEN		m_hBorder;
 	static HPEN		m_hValue;
 };
+
+}
 
 #endif

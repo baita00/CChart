@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,15 +12,18 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
 //#include "StdAfx.h"
+#include "../../Basic/Renderring/RenderActions.h"	/* [DX-P6D-include] */
+using NsCChart::DrawRectFullGuarded;	/* [DX-P6D-include] */
 #include "StemPlotImpl.h"
 #include "../../Basic/PlotUtility.h"
 #include "../../Basic/MyConst.h"
+#include "../../Basic/MyMemDC.h"
 
 using namespace NsCChart;
 
@@ -30,63 +33,118 @@ CStemPlotImpl::CStemPlotImpl()
 	
 	SetLegendShow(false);
 	SetLegendColorRect(true);
+
+	SetDrawBasicFirst(false);
+	SetYOptimalUExtend(true);
 }
 
 CStemPlotImpl::~CStemPlotImpl()
 {
 }
 
-int	CStemPlotImpl::AddData(vector<double> vData, int nStemBase)
+void	CStemPlotImpl::CopySettings(const CStemPlotImpl *src)
 {
-	if((int)vData.size() <= 0)
-		return -1;
-	if(GetPlotDataCount() >= m_nMaxDataSets)
-		return -1;
-
-	if(!m_bKeepFormer)DeleteAllData();
-
-	if((int)vData.size() > m_nMaxDataSetLen)
-		vData.resize(m_nMaxDataSetLen);
-
-	MyVData2D data;
-	DataPoint2D dp;
-	for(int i=0; i<(int)vData.size(); i++)
-	{
-		if(nStemBase == kStemBaseBottom || nStemBase == kStemBaseTop)
-		{
-			dp.val[0] = i+1;
-			dp.val[1] = vData[i];
-		}
-		else
-		{
-			dp.val[0] = vData[i];
-			dp.val[1] = i+1;
-		}
-		data.push_back(dp);
-	}
-	m_nStemBase = nStemBase;
-	return CXYPlotImpl::AddCurve(data);
+	CStemPlot::CopySettings(src);
+	CXYPlotImpl::CopySettings(src);
+	m_nMaxSize = src->m_nMaxSize;
 }
 
-int		CStemPlotImpl::AddData(double *pData, int nLen, int nStemBase)
+void	CStemPlotImpl::CopyAll(const CStemPlotImpl *src)
+{
+	CStemPlot::CopyAll(src);
+	CXYPlotImpl::CopyAll(src);
+	m_nMaxSize = src->m_nMaxSize;
+}
+
+void	CStemPlotImpl::Serialize(CMyArchive &ar)
+{
+	CStemPlot::Serialize(ar);
+	CXYPlotImpl::Serialize(ar);
+	DECLARE_SERIAL_MEMBER(MaxSize, n);
+}
+
+int	CStemPlotImpl::AddStems(vector<double> &vData)
+{
+	if((int)vData.size() <= 0)return -1;
+	if(GetPlotDataCount() >= m_nMaxSeries)return -1;
+	
+	CGlobal::MyLock();
+	if(!m_bKeepFormer)DeleteAllData();
+	
+	int dataID;// = AddCurve(vData, m_nMaxSeriesLen);
+	if((int)vData.size()<=m_nMaxSeriesLen)
+	{
+		dataID = CXYPlotImpl::AddCurve(vData);
+	}
+	else
+	{
+		vector<double> vD;
+		vD.resize(m_nMaxSeriesLen);
+		copy(vData.begin(), vData.begin()+m_nMaxSeriesLen, vD.begin());
+		// [NOTE] 仅采纳前 m_nMaxSeriesLen 个点，超出部分被静默截断
+		dataID = CXYPlotImpl::AddCurve(vD);
+	}
+
+	if(dataID<0)
+	{
+		CGlobal::MyUnlock();
+		return -1;
+	}
+
+	CStemProp *pPP = new CStemProp;
+	GetPlotData(dataID)->SetExtProp(pPP);
+	GetPlotData(dataID)->m_fcnExtPropCopier = CExtPropCopier<CStemProp>::FcnCopier;
+
+	m_bNewDataComming = true;
+	
+	CGlobal::MyUnlock();
+	return dataID;
+}
+
+int		CStemPlotImpl::AddStems(double *pData, int nLen)
 {
 	if(nLen<0 || !pData)
 		return -1;
-	if(GetPlotDataCount() >= m_nMaxDataSets)
+	if(GetPlotDataCount() >= m_nMaxSeries)
 		return -1;
-
+	
+	CGlobal::MyLock();
 	vector<double> vData;
-	for(int i=0; i<min(nLen, m_nMaxDataSetLen); i++)
-	{
-		vData.push_back(pData[i]);
-	}
+	int len = nLen>m_nMaxSeriesLen?m_nMaxSeriesLen:nLen; // [NOTE] 超出 m_nMaxSeriesLen 的长度被静默截断
+	vData.resize(len);
+	copy(pData, pData+len, vData.begin());
+	int dataID = AddStems(vData);
+	CGlobal::MyUnlock();
+	return dataID;
+}
 
-	return AddData(vData, nStemBase);
+int		CStemPlotImpl::AddSingleStem(double data, int which)
+{
+	if(which<0 || which>GetPlotDataCount())return -1;
+	
+	CGlobal::MyLock();
+	if(which == GetPlotDataCount())AddCurve();
+
+	if(GetAbsPlotData(which)->GetData().size()==0)
+	{
+		CStemProp *pPP = new CStemProp;
+		GetAbsPlotData(which)->SetExtProp(pPP);
+		GetAbsPlotData(which)->m_fcnExtPropCopier = CExtPropCopier<CStemProp>::FcnCopier;
+	}
+	DataPoint2D dp;
+	dp.def.x = GetAbsPlotData(which)->GetData().size()+1;
+	dp.def.y = data;
+	GetAbsPlotData(which)->GetData().push_back(dp);
+	GetAbsPlotData(which)->SetDataRangeSet(false);
+
+	m_bNewDataComming = true;
+	CGlobal::MyUnlock();
+	return GetDataID(which);
 }
 
 void	CStemPlotImpl::SetXLabel(tstring label, int which)
 {
-	if(which < 0 || which > (int)m_vstrLabels.size())return;
+	if(which < 0 || which >= (int)m_vstrLabels.size())return;
 
 	m_vstrLabels[which] = label;
 }
@@ -97,135 +155,383 @@ void	CStemPlotImpl::SetDrawCurve(bool bDraw, int whichData)
 	GetAbsPlotData(whichData)->SetFlag(bDraw);
 }
 
+void	CStemPlotImpl::SetShowValOnTop(bool show, int which)
+{
+	if(which<0 || which>=GetPlotDataCount())return;
+	((CStemProp *)GetAbsPlotData(which)->GetExtProp())->SetShowValOnTop(show);
+}
+
+void	CStemPlotImpl::SetReplaceValOnTop(bool replc, int which)
+{
+	if(which<0 || which>=GetPlotDataCount())return;
+	((CStemProp *)GetAbsPlotData(which)->GetExtProp())->SetReplaceValOnTop(replc);
+}
+
+void	CStemPlotImpl::SetSkipSomeValOnTop(bool skip, int which)
+{
+	if(which<0 || which>=GetPlotDataCount())return;
+	((CStemProp *)GetAbsPlotData(which)->GetExtProp())->SetSkipSomeValOnTop(skip);
+}
+
+void	CStemPlotImpl::SetAlternateValOnTop(const vector<double> vVal, int which)
+{
+	if(which<0 || which>=GetPlotDataCount())return;
+	((CStemProp *)GetAbsPlotData(which)->GetExtProp())->m_vfAlternateValOnTop = vVal;
+}
+
+void	CStemPlotImpl::SetAlternateValOnTop(double *pVal, int nLen, int which)
+{
+	if(which<0 || which>=GetPlotDataCount())return;
+	if(nLen<=0)
+	{
+		((CStemProp *)GetAbsPlotData(which)->GetExtProp())->m_vfAlternateValOnTop.clear();
+		return;
+	}
+	vector<double> vVal;
+	vVal.resize(nLen);
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+	memcpy_s(&vVal[0], nLen*sizeof(double), pVal, nLen*sizeof(double));
+#else
+	memcpy(&vVal[0], pVal, nLen*sizeof(double));
+#endif
+	SetAlternateValOnTop(vVal, which);
+}
+
+void	CStemPlotImpl::SetSkippedValOnTop(vector<double> vVal, int which)
+{
+	if(which<0 || which>=GetPlotDataCount())return;
+	((CStemProp *)GetAbsPlotData(which)->GetExtProp())->m_vfSkippedValOnTop = vVal;
+}
+
+void	CStemPlotImpl::SetSkippedValOnTop(double *pVal, int nLen, int which)
+{
+	if(which<0 || which>=GetPlotDataCount())return;
+	if(nLen<=0)
+	{
+		((CStemProp *)GetAbsPlotData(which)->GetExtProp())->m_vfSkippedValOnTop.clear();
+		return;
+	}
+	vector<double> vVal;
+	vVal.resize(nLen);
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+	memcpy_s(&vVal[0], nLen*sizeof(double), pVal, nLen*sizeof(double));
+#else
+	memcpy(&vVal[0], pVal, nLen*sizeof(double));
+#endif
+	SetSkippedValOnTop(vVal, which);
+}
+
+void	CStemPlotImpl::AddSkippedValOnTop(double val, int which)
+{
+	if(which<0 || which>=GetPlotDataCount())return;
+
+	if(ValInVector(val, ((CStemProp *)GetAbsPlotData(which)->GetExtProp())->m_vfSkippedValOnTop))return;
+
+	((CStemProp *)GetAbsPlotData(which)->GetExtProp())->m_vfSkippedValOnTop.push_back(val);
+}
+
+void	CStemPlotImpl::SetValOutOfBar(bool out, int which)
+{
+	if(which<0 || which>=GetPlotDataCount())return;
+	((CStemProp *)GetAbsPlotData(which)->GetExtProp())->SetValOutOfBar(out);
+}
+
+LOGFONT	&CStemPlotImpl::GetLogFontValOnTop(int which)
+{
+	static LOGFONT lf;
+	if(which<0 || which>=GetPlotDataCount())return lf;
+	return ((CStemProp *)GetAbsPlotData(which)->GetExtProp())->GetLogFontValOnTop();
+}
+
+void	CStemPlotImpl::SetLogFontValOnTop(const LOGFONT &lf, int which)
+{
+	if(which<0 || which>=GetPlotDataCount())return;
+	((CStemProp *)GetAbsPlotData(which)->GetExtProp())->SetLogFontValOnTop(lf);
+}
+
+void	CStemPlotImpl::SetLfHeightValOnTop(int height, int which)
+{
+	if(which<0 || which>=GetPlotDataCount())return;
+	((CStemProp *)GetAbsPlotData(which)->GetExtProp())->GetLogFontValOnTop().lfHeight = height;
+}
+
+void	CStemPlotImpl::SetSingleStemColor(COLORREF cr, int nWhichStem, int which)
+{
+	if(which<0 || which>=GetPlotDataCount())return;
+	GetAbsPlotData(which)->SetSinglePointColor(nWhichStem, cr);
+}
+
+void	CStemPlotImpl::SetStemCurveColor(COLORREF cr, int which)
+{
+	if(which<0 || which>=GetPlotDataCount())return;
+	((CStemProp *)GetAbsPlotData(which)->GetExtProp())->SetStemCurveColor(cr);
+}
+
+void	CStemPlotImpl::SetStemSparkleEffect(bool sparkle, int which)
+{
+	if(which<0 || which>=GetPlotDataCount())return;
+	((CStemProp *)GetAbsPlotData(which)->GetExtProp())->SetStemSparkleEffect(sparkle);
+}
+
+void	CStemPlotImpl::SetStemSparkleType(int nType, int which)
+{
+	if(which<0 || which>=GetPlotDataCount())return;
+	((CStemProp *)GetAbsPlotData(which)->GetExtProp())->SetStemSparkleType(nType);
+}
+
+void	CStemPlotImpl::SetStemGradientEffect(bool gradient, int which)
+{
+	if(which<0 || which>=GetPlotDataCount())return;
+	((CStemProp *)GetAbsPlotData(which)->GetExtProp())->SetStemGradientEffect(gradient);
+}
+
+void	CStemPlotImpl::SetStemGradientColor0(COLORREF cr, int which)
+{
+	if(which<0 || which>=GetPlotDataCount())return;
+	((CStemProp *)GetAbsPlotData(which)->GetExtProp())->SetStemGradientColor0(cr);
+}
+
 void	CStemPlotImpl::GetPlotRange( double *xRange, double *yRange )
 {
 	CAxisImpl *axis;
 	CPlotData<DataPoint2D> *dataSet;
 	int i;
 
-	SetOptimalXlExtend(true); SetOptimalYlExtend(true);
-	SetOptimalXuExtend(true); SetOptimalYuExtend(true);
-	CXYPlotImpl::GetPlotRange(xRange, yRange);
-	
+	double outRange[2], rng[2];
+	int nTicks, nMinor;
+
+ 	//bool bSet = IsXRangeSet() && IsYRangeSet();
+	bool bXSet = IsXRangeSet() || IsXStaticRange();
+	bool bYSet = IsYRangeSet() || IsYStaticRange();
+//	if(!IsXRangeSet())
+	if(!bXSet)
+	{
+		GetDataRange1D(0, xRange);
+	}
+	else
+	{
+		GetXRange(xRange);
+	}
+
+//	if(!IsYRangeSet())
+	if(!bYSet)
+	{
+		GetDataRange1D(1, yRange);
+	}
+	else
+	{
+		GetYRange(yRange);
+	}
+
+//	if(bXSet && bYSet)return;
+
 	m_nMaxSize = 0;
-	for(i=0; i<GetPlotDataCount(); i++)
+	for(i=0; i<GetPlotDataCount(); ++i)
 	{
 		if(GetAbsPlotData(i)->GetDataCount() > m_nMaxSize )
+		{
 			m_nMaxSize = GetAbsPlotData(i)->GetDataCount();
+		}
 	}
 	if(m_nStemBase == kStemBaseBottom || m_nStemBase == kStemBaseTop)
 	{
-		xRange[0] = 1.0;
-		xRange[1] = m_nMaxSize+1;
-
-		SetXRange(xRange[0], xRange[1]);
-
-		axis = AddAxis(kLocationBottom);
-
-		SetXTickCount(m_nMaxSize-1);
-		SetXMinorTickCount(2);
-		axis->GetAlternateLabels().resize(m_nMaxSize);
-
-		if(m_bForceYZeroStart)
+		//if(!bSet)
+		if(!bXSet)
 		{
-			axis = AddAxis(kLocationLeft);
-			yRange[0] = 0.0;
-			SetYRange(yRange[0], yRange[1]);
-			//int ntick;
-			//ResetTicks(yRange, ntick);
-			//SetYTickCount(ntick);
-		}
+			xRange[0] = 1.0;
+			xRange[1] = m_nMaxSize+1;
+			
+			SetXRange(xRange[0], xRange[1]);
+			
+			axis = AddAxis(kLocationBottom);
+			
+			SetXTickCount(m_nMaxSize-1);
+			SetXMinorTickCount(2);
+			axis->GetAlternateLabels().resize(m_nMaxSize);
 
-		if(m_bAddUp)
-		{
 			axis = AddAxis(kLocationLeft);
-			yRange[0] = 0.0;
-			yRange[1] = 0.0;
-			for( i = 0; i < GetPlotDataCount(); i++ )
+			if(!m_bAddUpMode)
 			{
-				dataSet = GetAbsPlotData( i );
-				
-				if(m_nStemBase == kStemBaseBottom || m_nStemBase == kStemBaseTop)
-					yRange[1] += GetAbsPlotData(i)->GetYDataRangeHigh();//m_vpXYDataInfo[i]->fYDataMax;
-				else
-					yRange[1] += GetAbsPlotData(i)->GetXDataRangeHigh();//m_vpXYDataInfo[i]->fXDataMax;
+				if(m_bForceYZeroStart)
+				{
+					yRange[0] = 0.0;
+				}
+				GetOptimalRange(yRange, outRange, &nTicks, &nMinor, true, true, m_bForceYZeroStart, false, m_bForceYZeroStart?false:IsYOptimalLExtend(), IsYOptimalUExtend());
+				//SetYRange(yRange[0], yRange[1]);
+				SetYRange(outRange[0], outRange[1]);
+				SetYTickCount(nTicks);
+				SetYMinorTickCount(nMinor);
 			}
-			yRange[0] = 0.0;
-			//axis->SetRange( false, yRange[0], yRange[1] );
-			SetYRange( yRange[0], yRange[1] );
+			else
+			{
+				yRange[0] = 0.0;
+				yRange[1] = 0.0;
+				for( i = 0; i < GetPlotDataCount(); ++i )
+				{
+					dataSet = GetAbsPlotData( i );
+					
+					yRange[1] += GetAbsPlotData(i)->GetYDataRangeHigh();//m_vpXYDataInfo[i]->fYDataMax;
+				}
+				yRange[0] = 0.0;
+				//axis->SetRange( false, yRange[0], yRange[1] );
+				GetOptimalRange(yRange, outRange, &nTicks, &nMinor, true, true, true, false, m_bForceYZeroStart?false:IsYOptimalLExtend(), IsYOptimalUExtend());
+				//SetYRange( yRange[0], yRange[1] );
+				SetYRange(outRange[0], outRange[1]);
+				SetYTickCount(nTicks);
+				SetYMinorTickCount(nMinor);
+			}
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+			memcpy_s(yRange, 2*sizeof(double), outRange, 2*sizeof(double));
+#else
+			memcpy(yRange, outRange, 2*sizeof(double));
+#endif
+		}
+		else
+		{
+			double lastX[2], lastY[2];
+			GetLastPlotRange(lastX, lastY);
+			if(m_bForceYZeroStart)
+			{
+				yRange[0] = 0.0;
+			}
+			if(memcmp(lastY, yRange, 2*sizeof(double))!=0)
+			{
+				GetOptimalRangeExact(yRange, outRange, &nTicks, &nMinor);
+				SetYTickCount(nTicks);
+				SetYMinorTickCount(nMinor);
+			}
+			SetYRange(yRange);
 		}
 	}
 	else
 	{
-		yRange[0] = 1.0;
-		yRange[1] = m_nMaxSize+1;
-		
-		SetYRange(yRange[0], yRange[1]);
-		
-		axis = AddAxis(kLocationLeft);
-		
-		SetYTickCount(m_nMaxSize-1);
-		SetYMinorTickCount(2);
-		axis->GetAlternateLabels().resize(m_nMaxSize);
-
-		if(m_bForceYZeroStart)
+		//if(!bSet)
+		if(!bYSet)
 		{
-			axis = AddAxis(kLocationBottom);
-			xRange[0] = 0.0;
-			SetXRange(xRange[0], xRange[1]);
-			//int ntick;
-			//ResetTicks(xRange, ntick);
-			//SetXTickCount(ntick);
-		}
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+			memcpy_s(rng, 2*sizeof(double), yRange, 2*sizeof(double));
+#else
+			memcpy(rng, yRange, 2*sizeof(double));
+#endif
+			yRange[0] = 1.0;
+			yRange[1] = m_nMaxSize+1;
+			
+			SetYRange(yRange[0], yRange[1]);
+			
+			axis = AddAxis(kLocationLeft);
+			
+			SetYTickCount(m_nMaxSize-1);
+			SetYMinorTickCount(2);
+			axis->GetAlternateLabels().resize(m_nMaxSize);
 
-		if(m_bAddUp)
-		{
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+			memcpy_s(xRange, 2*sizeof(double), rng, 2*sizeof(double));
+#else
+			memcpy(xRange, rng, 2*sizeof(double));
+#endif
+			
 			axis = AddAxis(kLocationBottom);
-			xRange[0] = 0.0;
-			xRange[1] = 0.0;
-			for( i = 0; i < GetPlotDataCount(); i++ )
+			if(!m_bAddUpMode)
 			{
-				dataSet = GetAbsPlotData( i );
-				
-				xRange[1] += GetAbsPlotData(i)->GetXDataRangeHigh();//m_vpXYDataInfo[i]->fXDataMax;
+				if(m_bForceYZeroStart)
+				{
+					xRange[0] = 0.0;
+				}
+				GetOptimalRange(xRange, outRange, &nTicks, &nMinor, true, true, m_bForceYZeroStart, false, m_bForceYZeroStart?false:IsXOptimalLExtend(), IsXOptimalUExtend());
+				//SetXRange(xRange[0], xRange[1]);
+				SetXRange(outRange[0], outRange[1]);
+				SetXTickCount(nTicks);
+				SetXMinorTickCount(nMinor);
 			}
-			xRange[0] = 0.0;
-			//axis->SetRange( false, xRange[0], xRange[1] );
-			SetXRange( xRange[0], xRange[1] );
-			return;
+			else
+			{
+				xRange[0] = 0.0;
+				xRange[1] = 0.0;
+				for( i = 0; i < GetPlotDataCount(); ++i )
+				{
+					dataSet = GetAbsPlotData( i );
+					
+					xRange[1] += GetAbsPlotData(i)->GetYDataRangeHigh();//m_vpXYDataInfo[i]->fXDataMax;
+				}
+				xRange[0] = 0.0;
+				GetOptimalRange(xRange, outRange, &nTicks, &nMinor, true, true, true, false, m_bForceYZeroStart?false:IsXOptimalLExtend(), IsXOptimalUExtend());
+				//SetXRange( xRange[0], xRange[1] );
+				SetXRange(outRange[0], outRange[1]);
+				SetXTickCount(nTicks);
+				SetXMinorTickCount(nMinor);
+			}
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+			memcpy_s(xRange, 2*sizeof(double), outRange, 2*sizeof(double));
+#else
+			memcpy(xRange, outRange, 2*sizeof(double));
+#endif
+		}
+		else
+		{
+			double lastX[2], lastY[2];
+			GetLastPlotRange(lastX, lastY);
+			if(m_bForceYZeroStart)
+			{
+				xRange[0] = 0.0;
+			}
+			if(memcmp(lastX, xRange, 2*sizeof(double))!=0)
+			{
+				GetOptimalRangeExact(xRange, outRange, &nTicks, &nMinor);
+				SetXTickCount(nTicks);
+				SetXMinorTickCount(nMinor);
+			}
+			SetXRange(xRange);
 		}
 	}
-	//memcpy(m_pfXPlotRange, xRange, 2*sizeof(double));
-	//memcpy(m_pfYPlotRange, yRange, 2*sizeof(double));
-	SetXRange(xRange);
-	SetYRange(yRange);
 }
 
-void	CStemPlotImpl::SetMaxDataSetLen(int len)
+void	CStemPlotImpl::SetMaxSeriesLen(int len)
 {
 	CAxis *axis;
 	if( len>0 )
 	{
-		m_nMaxDataSetLen = len;
-		if(m_nStemBase == kStemBaseBottom || m_nStemBase == kStemBaseTop)
-			axis = AddAxis(kLocationBottom);
-		else
-			axis = AddAxis(kLocationLeft);
+		m_nMaxSeriesLen = len;
+		m_vstrLabels.resize(m_nMaxSeriesLen);
 
-		if(axis)
-			axis->GetAlternateLabels().resize(m_nMaxDataSetLen);
+		if(m_nStemBase == kStemBaseBottom || m_nStemBase == kStemBaseTop)
+		{
+			axis = AddAxis(kLocationBottom);
+			if(axis)
+				axis->GetAlternateLabels().resize(m_nMaxSeriesLen);
+			axis = GetAxisByLocation(kLocationTop);
+			if(axis)
+				axis->GetAlternateLabels().resize(m_nMaxSeriesLen);
+		}
+		else
+		{
+			axis = AddAxis(kLocationLeft);
+			if(axis)
+				axis->GetAlternateLabels().resize(m_nMaxSeriesLen);
+			axis = GetAxisByLocation(kLocationRight);
+			if(axis)
+				axis->GetAlternateLabels().resize(m_nMaxSeriesLen);
+		}
 	}
 }
 
-void	CStemPlotImpl::FinalDraw(HDC hDC, RECT destRect)
+void	CStemPlotImpl::FinalDraw( HDC hDC, const RECT &destRect )
 {
+	if(!hDC)
+	{
+		CGlobal::SetLastError(_TEXT("Drawing HDC is null."));
+		return;
+	}
+
+	CGlobal::MyLock();
 	int nOldMapmode = SetMapMode(hDC, MM_TEXT);
 
-	RECT	plotRect = GetPlotRect(hDC, destRect);
+	RECT	plotRect = GetPlotRectCache(hDC, destRect);
 
 	if(IsEmpty())
 	{
 		DrawDefScreen(hDC, destRect);
+		CGlobal::SetLastError(_TEXT("There is nothing for drawing."));
+		CGlobal::MyUnlock();
 		return;
 	}
 	
@@ -250,14 +556,18 @@ void	CStemPlotImpl::FinalDraw(HDC hDC, RECT destRect)
 		m_bXOpposite = m_bYOpposite = false;
 	}
 
-	CXYPlotImpl::FinalDraw( hDC, destRect );
+	Declare_MemDC(hDC, hdc);
+	CXYPlotImpl::FinalDraw( hdc, destRect );
 
 	SetMapMode(hDC, nOldMapmode);
+	CGlobal::MyUnlock();
 }
 
-void	CStemPlotImpl::ChangeAxisData(RECT plotRect)
+void	CStemPlotImpl::ChangeAxisData(const RECT &plotRect)
 {
 	CAxis *axis;
+	double width, SegLen;
+	double ratioOffset = (1.0 - m_fRatioOccupy)/2.0;
 	if(m_nStemBase == kStemBaseLeft || m_nStemBase == kStemBaseRight)
 	{
 		SetYAutoRange(false);
@@ -267,18 +577,20 @@ void	CStemPlotImpl::ChangeAxisData(RECT plotRect)
 		//axis->SetShowTickLabel(false);
 		axis->SetShowMajorTicks(false);
 		axis->SetShowMinorTicks(false);
-		axis->SetReplaceLabel(true);
-		axis->GetAlternateLabels().resize(m_nMaxDataSetLen);
+		axis->SetManualLabel(true);
+//		axis->GetAlternateLabels().resize(m_nMaxSeriesLen);
 		axis->SetLabelSuffix(_TEXT(""));
 		axis->GetAlternateLabels() = m_vstrLabels;
-		SIZE offset = { 0, -long((plotRect.bottom - plotRect.top)/(m_nMaxSize<=1?2:m_nMaxSize)*m_fRatioOccupy/2.0)};
+		width = Height(plotRect);
+		SegLen = width/(m_nMaxSize<=1?2:m_nMaxSize);
+		SIZE offset = { 0, -long(SegLen*(m_fRatioOccupy*0.5+ratioOffset))};
 		axis->SetLabelOffset(offset);
 		
 		axis = AddAxis(kLocationBottom);
 		//axis->SetShowTickLabel(false);
 		axis->SetShowMajorTicks(true);
 		axis->SetShowMinorTicks(true);
-		axis->SetReplaceLabel(false);
+		axis->SetManualLabel(false);
 		axis->GetAlternateLabels().resize(0);
 		axis->SetLabelSuffix(_TEXT(""));
 	}
@@ -288,7 +600,7 @@ void	CStemPlotImpl::ChangeAxisData(RECT plotRect)
 		//axis->SetShowTickLabel(false);
 		axis->SetShowMajorTicks(true);
 		axis->SetShowMinorTicks(true);
-		axis->SetReplaceLabel(false);
+		axis->SetManualLabel(false);
 		axis->GetAlternateLabels().resize(0);
 		axis->SetLabelSuffix(_TEXT(""));
 		
@@ -298,23 +610,20 @@ void	CStemPlotImpl::ChangeAxisData(RECT plotRect)
 		//axis->SetShowTickLabel(false);
 		axis->SetShowMajorTicks(false);
 		axis->SetShowMinorTicks(false);
-		axis->SetReplaceLabel(true);
-		axis->GetAlternateLabels().resize(m_nMaxDataSetLen);
+		axis->SetManualLabel(true);
+//		axis->GetAlternateLabels().resize(m_nMaxSeriesLen);
 		axis->SetLabelSuffix(_TEXT(""));
 		axis->GetAlternateLabels() = m_vstrLabels;
-		SIZE offset = { long((plotRect.right - plotRect.left)/(m_nMaxSize<=1?2:m_nMaxSize)*m_fRatioOccupy/2.0), 0};
+		width = Width(plotRect);
+		SegLen = width/(m_nMaxSize<=1?2:m_nMaxSize);
+		SIZE offset = { long(SegLen*(m_fRatioOccupy*0.5+ratioOffset)), 0};
 		axis->SetLabelOffset(offset);
 	}
 }
 
-void	CStemPlotImpl::DrawSinglePlotData( int which, HDC hDC, double *xRange, double *yRange )
+void	CStemPlotImpl::DrawSinglePlotData( int which, HDC hDC, const double **ppfRange )
 {
 	if(!GetAbsPlotData(which)->IsVisible())return;
-
-	if(GetAbsPlotData(which)->GetFlag())
-	{
-		CXYPlotImpl::DrawSinglePlotData(which, hDC, xRange, yRange);
-	}
 
 	RECT plotRect = GetLastPlotRect();
 	
@@ -324,11 +633,10 @@ void	CStemPlotImpl::DrawSinglePlotData( int which, HDC hDC, double *xRange, doub
 	CPlotData<DataPoint2D>	*dataSet = GetAbsPlotData( which );
 	if( dataSet->GetDataCount()<=0 ) return;
 
-	//COLORREF linecolor = m_vpXYDataInfo[which]->crPlotColor;
 	COLORREF linecolor = m_crStemEdgeColor;
 	if( GetAbsPlotData(which)->IsLighted() || GetAbsPlotData(which)->IsSelected() )
 	{
-		linecolor = RGB(255 - GetRValue(linecolor), 255 - GetGValue(linecolor), 255 - GetBValue(linecolor));
+		linecolor = RGB(128 + GetRValue(linecolor), 255 - GetGValue(linecolor), 255 - GetBValue(linecolor));
 	}
 	COLORREF stemColor = GetAbsPlotData(which)->GetPlotColor();
 	
@@ -337,64 +645,60 @@ void	CStemPlotImpl::DrawSinglePlotData( int which, HDC hDC, double *xRange, doub
 
 	hPen = CreatePen( GetAbsPlotData(which)->GetPlotLineStyle(), GetAbsPlotData(which)->GetPlotLineSize(), linecolor );
 	hOldPen = (HPEN)SelectObject(hDC, hPen );
-	hBrush	= CreateSolidBrush( GetAbsPlotData(which)->GetPlotColor() );
+	hBrush	= CreateSolidBrush( stemColor );
 	hOldBrush = (HBRUSH)SelectObject(hDC, hBrush);
 	
-	int i;
-	POINT pt[4];
 	RECT frontFace;
 	if(m_b3DStem)
 	{
-		HRGN hRgn = 0;
-		
-		COLORREF shadowColor;
-		int r, g, b;
-		r = GetRValue(stemColor);
-		g = GetGValue(stemColor);
-		b = GetBValue(stemColor);
-		
-		shadowColor = RGB(r+50>255?255:r+50, g+50>255?255:g+50, b+50>255?255:b+50);
-		SelectObject(hDC, hOldBrush);
-		DeleteObject(hBrush);
-		hBrush = CreateSolidBrush(shadowColor);
-		for(i=0; i<GetAbsPlotData(which)->GetDataCount(); i++)
-		{
-			GetFrontFace(which, i, plotRect, xRange, yRange, frontFace);
-			Get3DYFaceAdded(frontFace, pt);
-
-			if(hRgn)
-				DeleteObject(hRgn);
-			hRgn = CreatePolygonRgn(pt,4, ALTERNATE);
-			FillRgn(hDC, hRgn, hBrush);
-		}
-		shadowColor = RGB(r/2, g/2, b/2);
-		DeleteObject(hBrush);
-		hBrush = CreateSolidBrush(shadowColor);
-		for(i=0; i<GetAbsPlotData(which)->GetDataCount(); i++)
-		{
-			GetFrontFace(which, i, plotRect, xRange, yRange, frontFace);
-			Get3DXFaceAdded(frontFace, pt);
-			if(hRgn)
-				DeleteObject(hRgn);
-			hRgn = CreatePolygonRgn(pt,4, ALTERNATE);
-			FillRgn(hDC, hRgn, hBrush);
-		}
-		if(hRgn)
-			DeleteObject(hRgn);
-		DeleteObject(hBrush);
+		Draw3DFaceAdded(which, hDC, plotRect, ppfRange);
 	}
-	SelectObject(hDC, hOldBrush);
-	DeleteObject(hBrush);
-	hBrush	= CreateSolidBrush( GetAbsPlotData(which)->GetPlotColor() );
-	hOldBrush = (HBRUSH)SelectObject(hDC, hBrush);
 
-	for(i=0; i<GetAbsPlotData(which)->GetDataCount(); i++)
+	for(int i=0; i<GetAbsPlotData(which)->GetDataCount(); ++i)
 	{	
-		GetFrontFace(which, i, plotRect, xRange, yRange, frontFace);
-		if(m_bStemGradientEffect)
+		GetFrontFace(which, i, plotRect, ppfRange[0], ppfRange[1], frontFace);
+		if(((CStemProp*)GetAbsPlotData(which)->GetExtProp())->IsStemGradientEffect() && !m_b3DStem)
 		{
-			COLORREF cr2 = RGB(GetRValue(stemColor)*0.6, GetGValue(stemColor)*0.6, GetBValue(stemColor)*0.6);
-			int gtype = m_nStemGradientType;
+			COLORREF scr = stemColor;
+			if(GetAbsPlotData(which)->FindSinglePointColor(i))
+			{
+				scr = GetAbsPlotData(which)->GetSinglePointColor(i);
+			}
+			
+			COLORREF cr0 = ((CStemProp*)GetAbsPlotData(which)->GetExtProp())->GetStemGradientColor0();
+
+			int gtype=0;
+			if(m_nStemBase == kStemBaseBottom)
+			{
+				gtype = kGradientT2B;
+				swap(scr, cr0);
+			}
+			else if(m_nStemBase == kStemBaseTop)
+			{
+				gtype = kGradientT2B;
+			}
+			else if(m_nStemBase == kStemBaseLeft)
+			{
+				gtype = kGradientL2R;
+			}
+			else if(m_nStemBase == kStemBaseRight)
+			{
+				gtype = kGradientL2R;
+				swap(scr, cr0);
+			}
+			GradientRect(hDC, frontFace, gtype, cr0, scr);
+			DrawRectEdge(hDC, frontFace, scr, GetAbsPlotData(which)->GetDataLineSize(), GetAbsPlotData(which)->GetDataLineStyle());
+		}
+		else if(((CStemProp*)GetAbsPlotData(which)->GetExtProp())->IsStemSparkleEffect() && !m_b3DStem)
+		{
+			COLORREF scr = stemColor;
+			if(GetAbsPlotData(which)->FindSinglePointColor(i))
+			{
+				scr = GetAbsPlotData(which)->GetSinglePointColor(i);
+			}
+
+			COLORREF cr2 = RGB(GetRValue(scr)*0.6, GetGValue(scr)*0.6, GetBValue(scr)*0.6);
+			int gtype = ((CStemProp*)GetAbsPlotData(which)->GetExtProp())->GetStemSparkleType();
 			if(gtype<0)
 			{
 				if(m_nStemBase == kStemBaseLeft || m_nStemBase == kStemBaseRight)
@@ -402,27 +706,56 @@ void	CStemPlotImpl::DrawSinglePlotData( int which, HDC hDC, double *xRange, doub
 				else
 					gtype = kGradientVCt2Bd;
 			}
-			GradientRect(hDC, frontFace, gtype, stemColor, cr2);
+			GradientRect(hDC, frontFace, gtype, scr, cr2);
+			DrawRectEdge(hDC, frontFace, scr, GetAbsPlotData(which)->GetDataLineSize(), GetAbsPlotData(which)->GetDataLineStyle());
 		}
 		else
 		{
-			Rectangle(hDC, frontFace.left, frontFace.top, frontFace.right, frontFace.bottom);
+			HBRUSH hSingleBrush=0;
+			if(GetAbsPlotData(which)->FindSinglePointColor(i))
+			{
+				hSingleBrush = CreateSolidBrush(GetAbsPlotData(which)->GetSinglePointColor(i));
+				SelectObject(hDC, hSingleBrush);
+			}
+
+			RECT stemMixRect = {frontFace.left, frontFace.top, frontFace.right, frontFace.bottom};
+			if(!DrawRectMixedGuarded(hDC, stemMixRect))	/* [DX-FULLSWAP-P4L-stemcall] */
+				if(!DrawRectFullGuarded(hDC, frontFace.left, frontFace.top, frontFace.right, frontFace.bottom)) Rectangle(hDC, frontFace.left, frontFace.top, frontFace.right, frontFace.bottom) /* [DX-P6D-rect] */;
+
+			if(hSingleBrush)
+			{
+				SelectObject(hDC, hBrush);
+				DeleteObject(hSingleBrush);   // [FIX G5] 用完即删，避免每个带单点颜色的柱子泄漏一支画刷
+			}			
 		}
-		if(m_bShowValOnTop)
+		if(((CStemProp*)GetAbsPlotData(which)->GetExtProp())->IsShowValOnTop())
 		{
 			double val;
-			if(m_nStemBase == kStemBaseBottom || m_nStemBase == kStemBaseTop)
+			if(!((CStemProp*)GetAbsPlotData(which)->GetExtProp())->IsReplaceValOnTop())
+			{
 				val = GetAbsPlotData(which)->GetData()[i].def.y;
+			}
 			else
-				val = GetAbsPlotData(which)->GetData()[i].def.x;
+			{
+				if(i<(int)((CStemProp*)GetAbsPlotData(which)->GetExtProp())->m_vfAlternateValOnTop.size())
+				{
+					val = ((CStemProp*)GetAbsPlotData(which)->GetExtProp())->m_vfAlternateValOnTop[i];
+				}
+				else
+				{
+					val = GetAbsPlotData(which)->GetData()[i].def.y;
+				}
+			}
+
+			if(ValInVector<double>(val, ((CStemProp*)GetAbsPlotData(which)->GetExtProp())->m_vfSkippedValOnTop))continue;//????
 
 			tstring str;
 			tostringstream ostr;
 			ostr<<val;
 			str = ostr.str();
 
-			RECT valRect = GetValueRect(hDC, str, frontFace);
-			DrawTextInRect(hDC, valRect, str, &m_lfValOnTop, TRANSPARENT, stemColor);
+			RECT valRect = GetValueRect(hDC, str, frontFace, which);
+			DrawTextInRect(hDC, valRect, str, &((CStemProp*)GetAbsPlotData(which)->GetExtProp())->GetLogFontValOnTop(), TRANSPARENT, ((CStemProp*)GetAbsPlotData(which)->GetExtProp())->IsValOutOfBar()?stemColor:RGB(128+GetRValue(stemColor), 255-GetGValue(stemColor), 255-GetBValue(stemColor)));
 		}
 	}
 
@@ -430,38 +763,182 @@ void	CStemPlotImpl::DrawSinglePlotData( int which, HDC hDC, double *xRange, doub
 	SelectObject(hDC, hOldBrush);
 	DeleteObject(hPen);
 	DeleteObject(hBrush);
+
+	if(GetAbsPlotData(which)->IsFlag())//draw Curve
+	{
+		RECT face0, facen;
+		GetFrontFace(0, 0, plotRect, ppfRange[0], ppfRange[1], face0);
+		GetFrontFace(which, 0, plotRect, ppfRange[0], ppfRange[1], facen);
+		SIZE offset;
+		if(IsNormalDirect())
+		{
+			offset.cx = GetCenterX(facen)-face0.left;
+			offset.cy = 0;
+		}
+		else
+		{
+			offset.cx = 0;
+			offset.cy = GetCenterY(facen) - face0.bottom;
+		}
+		
+		GetAbsPlotData(which)->SetPlotOffset(offset);
+
+		COLORREF oldCr = GetAbsPlotData(which)->GetPlotColor();
+		GetAbsPlotData(which)->SetPlotColor(((CStemProp*)GetAbsPlotData(which)->GetExtProp())->GetStemCurveColor());
+		GetAbsPlotData(which)->SetMarkerFillOtherColor(true);
+		GetAbsPlotData(which)->SetMarkerFillColor(GetAbsPlotData(which)->GetPlotColor());
+
+		if(!IsNormalDirect())
+		{
+			GetAbsPlotData(which)->SwapXY();
+		}
+		CXYPlotImpl::DrawSinglePlotData(which, hDC, ppfRange);
+		if(!IsNormalDirect())
+		{
+			GetAbsPlotData(which)->SwapXY();
+		}
+		
+		GetAbsPlotData(which)->SetPlotColor(oldCr);
+	}
 }
 
-RECT	CStemPlotImpl::GetValueRect(HDC hDC, tstring text, RECT faceRect)
+void	CStemPlotImpl::Draw3DFaceAdded(int which, HDC hDC, const RECT &plotRect, const double **ppfRange)
+{
+	HRGN hRgn = 0;
+	
+	COLORREF stemColor = GetAbsPlotData(which)->GetPlotColor();
+
+	POINT pt[4];
+	RECT frontFace;
+	
+	COLORREF shadowColor;
+	
+	shadowColor = GetShadowColorYAdded(stemColor);
+	HBRUSH hBrush = CreateSolidBrush(shadowColor);
+	for(int i=0; i<GetAbsPlotData(which)->GetDataCount(); ++i)
+	{
+		GetFrontFace(which, i, plotRect, ppfRange[0], ppfRange[1], frontFace);
+		Get3DYFaceAdded(frontFace, pt);
+
+		HBRUSH hSingleBrush=0;
+		if(GetAbsPlotData(which)->FindSinglePointColor(i))
+		{
+			hSingleBrush = CreateSolidBrush(GetShadowColorYAdded(GetAbsPlotData(which)->GetSinglePointColor(i)));
+		}
+		
+		if(hRgn)DeleteObject(hRgn);
+		hRgn = CreatePolygonRgn(pt,4, ALTERNATE);
+		if(!FillPolygonSolid(hDC, pt, 4, hSingleBrush?hSingleBrush:hBrush))	/* [DX-FULLSWAP-P4J-ycall] */
+			FillRgn(hDC, hRgn, hSingleBrush?hSingleBrush:hBrush);
+		if(hSingleBrush)DeleteObject(hSingleBrush);
+	}
+
+	shadowColor = GetShadowColorXAdded(stemColor);
+	DeleteObject(hBrush);
+	hBrush = CreateSolidBrush(shadowColor);
+	for(int i=0; i<GetAbsPlotData(which)->GetDataCount(); ++i)
+	{
+		GetFrontFace(which, i, plotRect, ppfRange[1], ppfRange[1], frontFace);
+		Get3DXFaceAdded(frontFace, pt);
+
+		HBRUSH hSingleBrush=0;
+		if(GetAbsPlotData(which)->FindSinglePointColor(i))
+		{
+			hSingleBrush = CreateSolidBrush(GetShadowColorXAdded(GetAbsPlotData(which)->GetSinglePointColor(i)));
+		}
+
+		if(hRgn)DeleteObject(hRgn);
+		hRgn = CreatePolygonRgn(pt,4, ALTERNATE);
+		if(!FillPolygonSolid(hDC, pt, 4, hSingleBrush?hSingleBrush:hBrush))	/* [DX-FULLSWAP-P4J-xcall] */
+			FillRgn(hDC, hRgn, hSingleBrush?hSingleBrush:hBrush);
+		if(hSingleBrush)DeleteObject(hSingleBrush);
+	}
+	if(hRgn)DeleteObject(hRgn);
+	DeleteObject(hBrush);
+}
+
+COLORREF	CStemPlotImpl::GetShadowColorYAdded(COLORREF crFace)
+{
+	int r, g, b;
+	r = GetRValue(crFace);
+	g = GetGValue(crFace);
+	b = GetBValue(crFace);
+
+	return RGB(r+50>255?255:r+50, g+50>255?255:g+50, b+50>255?255:b+50);
+}
+
+COLORREF	CStemPlotImpl::GetShadowColorXAdded(COLORREF crFace)
+{
+	int r, g, b;
+	r = GetRValue(crFace);
+	g = GetGValue(crFace);
+	b = GetBValue(crFace);
+
+	return RGB(r/2, g/2, b/2);	
+}
+
+RECT	CStemPlotImpl::GetValueRect(HDC hDC, tstring text, const RECT &faceRect, int which)
 {
 	SIZE textSize;
-	MyGetTextExtentPoint(hDC, &m_lfValOnTop, text, DT_LEFT, &textSize);
+	MyGetTextExtentPoint(hDC, &((CStemProp*)GetAbsPlotData(which)->GetExtProp())->GetLogFontValOnTop(), text, DT_LEFT, &textSize);
 
 	RECT valRect;
 	valRect = faceRect;
 	switch(m_nStemBase)
 	{
 	case kStemBaseBottom:
-		valRect.bottom = faceRect.top;
-		valRect.top = valRect.bottom - textSize.cy;
+		if(((CStemProp*)GetAbsPlotData(which)->GetExtProp())->IsValOutOfBar())
+		{
+			valRect.bottom = faceRect.top;
+			valRect.top = valRect.bottom - textSize.cy;
+		}
+		else
+		{
+			valRect.top = faceRect.top;
+			valRect.bottom = valRect.top + textSize.cy;
+		}
 		break;
 	case kStemBaseTop:
-		valRect.top = faceRect.bottom;
-		valRect.bottom = valRect.top + textSize.cy;
+		if(((CStemProp*)GetAbsPlotData(which)->GetExtProp())->IsValOutOfBar())
+		{
+			valRect.top = faceRect.bottom;
+			valRect.bottom = valRect.top + textSize.cy;
+		}
+		else
+		{
+			valRect.bottom = faceRect.bottom;
+			valRect.top = valRect.bottom - textSize.cy;
+		}
 		break;
 	case kStemBaseLeft:
-		valRect.left = faceRect.right;
-		valRect.right = valRect.left + textSize.cx;
+		if(((CStemProp*)GetAbsPlotData(which)->GetExtProp())->IsValOutOfBar())
+		{
+			valRect.left = faceRect.right;
+			valRect.right = valRect.left + textSize.cx;
+		}
+		else
+		{
+			valRect.right = faceRect.right;
+			valRect.left = valRect.right - textSize.cx;
+		}
 		break;
 	case kStemBaseRight:
-		valRect.right = faceRect.left;
-		valRect.left = valRect.right - textSize.cx;
+		if(((CStemProp*)GetAbsPlotData(which)->GetExtProp())->IsValOutOfBar())
+		{
+			valRect.right = faceRect.left;
+			valRect.left = valRect.right - textSize.cx;
+		}
+		else
+		{
+			valRect.left = faceRect.left;
+			valRect.right = valRect.left + textSize.cx;
+		}
 		break;
 	}
 	return valRect;
 }
 
-int		CStemPlotImpl::GetNeareastPlotData( HDC hDC, POINT point )
+int		CStemPlotImpl::GetNearestPlotData( HDC hDC, POINT point )
 {
 	if(GetPlotDataCount()<=0)return -1;
 
@@ -472,7 +949,7 @@ int		CStemPlotImpl::GetNeareastPlotData( HDC hDC, POINT point )
 	RECT plotRect = GetLastPlotRect( );
 
 	nIdx = -1;
-	for(i=0;i<GetPlotDataCount();i++)
+	for(i=0;i<GetPlotDataCount();++i)
 	{
 		if( PtInDataArea( i, hDC, point, plotRect, xRange, yRange) )
 		{
@@ -486,7 +963,7 @@ int		CStemPlotImpl::GetNeareastPlotData( HDC hDC, POINT point )
 		return GetDataID(nIdx);
 }
 
-bool	CStemPlotImpl::PtInDataArea( int which, HDC hDC, POINT point, RECT plotRect, double *xRange, double *yRange )
+bool	CStemPlotImpl::PtInDataArea( int which, HDC hDC, POINT point, const RECT &plotRect, const double *xRange, const double *yRange )
 {
 	if(which<0 || which>=GetPlotDataCount())return false;
 	if(!GetAbsPlotData( which )->IsVisible())return false;
@@ -495,7 +972,7 @@ bool	CStemPlotImpl::PtInDataArea( int which, HDC hDC, POINT point, RECT plotRect
 	if( dataSet->GetDataCount()<=0 ) return false;
 		
 	RECT rt;
-	for(int i=0; i<GetAbsPlotData( which )->GetDataCount(); i++)
+	for(int i=0; i<GetAbsPlotData( which )->GetDataCount(); ++i)
 	{
 		GetFrontFace(which, i, plotRect, xRange, yRange, rt);
 		if( PtInRect(&rt, point) )return true;
@@ -504,7 +981,7 @@ bool	CStemPlotImpl::PtInDataArea( int which, HDC hDC, POINT point, RECT plotRect
 	return false;
 }
 
-void	CStemPlotImpl::GetFrontFace(int which, int iPoint, RECT plotRect, double *xRange, double *yRange, RECT &faceRect)
+void	CStemPlotImpl::GetFrontFace(int which, int iPoint, const RECT &plotRect, const double *xRange, const double *yRange, RECT &faceRect)
 {
 	if(which<0 || which>=GetPlotDataCount())return;
 	if(!GetAbsPlotData( which )->IsVisible())return;
@@ -513,7 +990,6 @@ void	CStemPlotImpl::GetFrontFace(int which, int iPoint, RECT plotRect, double *x
 	if( dataSet->GetDataCount()<=0 ) return;
 	
 	int			y;
-	double		yScale;
 
 	double width;
 	double SegLen;
@@ -521,135 +997,83 @@ void	CStemPlotImpl::GetFrontFace(int which, int iPoint, RECT plotRect, double *x
 	int	y0;
 	
 	int	bl, br;
+
+	double ratioOffset = (1.0 - m_fRatioOccupy)/2.0;
 	
 	double lowerdata = 0.0;
-	
+	if(m_bAddUpMode)
+	{
+		int j;
+		for(j=0; j<which; ++j)
+		{
+			if(iPoint < GetAbsPlotData( j )->GetDataCount())
+				lowerdata += GetAbsPlotData( j )->GetData()[iPoint].val[1];
+		}
+	}
 	switch(m_nStemBase)
 	{
-	case kStemBaseRight:
-		yScale = ((double)(plotRect.right - plotRect.left))/fabs((xRange[1] - xRange[0]));
-		
-		width = plotRect.bottom - plotRect.top;
-		SegLen = width / m_nMaxSize;
-		step = SegLen*m_fRatioOccupy/GetPlotDataCount();
-		y0 = plotRect.right;
-		
-		bl = int(plotRect.bottom - SegLen*iPoint - which*step);
-		br = int(plotRect.bottom - SegLen*iPoint - (which+1)*step);
-		if(m_bAddUp)
-		{
-			lowerdata = 0.0;
-			int j;
-			for(j=0; j<which; j++)
-			{
-				lowerdata += GetAbsPlotData( j )->GetData()[iPoint].val[0];
-			}
-			y0 = (long)(plotRect.right - yScale * (lowerdata-xRange[0]));
-			
-			bl = int(plotRect.bottom - SegLen*iPoint);
-			br = int(plotRect.bottom - SegLen*iPoint - SegLen*m_fRatioOccupy);
-		}
-		
-		y = (long)(plotRect.right - yScale * (lowerdata + dataSet->GetData()[iPoint].val[0]-xRange[0]));
-		faceRect.left = y;
-		faceRect.top = br;
-		faceRect.right = y0;
-		faceRect.bottom = bl;
-		break;
 	case kStemBaseLeft:
-		yScale = ((double)(plotRect.right - plotRect.left))/fabs((xRange[1] - xRange[0]));
-		
+	case kStemBaseRight:
 		width = plotRect.bottom - plotRect.top;
 		SegLen = width / m_nMaxSize;
 		step = SegLen*m_fRatioOccupy/GetPlotDataCount();
-		y0 = plotRect.left;
 		
-		bl = int(plotRect.bottom - SegLen*iPoint - which*step);
-		br = int(plotRect.bottom - SegLen*iPoint - (which+1)*step);
-		if(m_bAddUp)
+		y0 = GetPlotCord(m_bAddUpMode?lowerdata:xRange[0], plotRect, xRange, IsXOpposite(), true, -1);
+		
+		bl = int(plotRect.bottom - SegLen*(iPoint+ratioOffset) - (m_bAddUpMode?0:(which*step)));
+		br = int(plotRect.bottom - SegLen*(iPoint+ratioOffset) - (m_bAddUpMode?(SegLen*m_fRatioOccupy):((which+1)*step)));
+		
+		if(!m_bAddUpMode && m_bDeltaMode)
 		{
-			lowerdata = 0.0;
-			int j;
-			for(j=0; j<which; j++)
+			if(iPoint>0)
 			{
-				lowerdata += GetAbsPlotData( j )->GetData()[iPoint].val[0];
+				y0 = GetPlotCord(lowerdata + dataSet->GetData()[iPoint-1].val[1], plotRect, xRange, IsXOpposite(), true, -1);
 			}
-			y0 = (long)(plotRect.left + yScale * (lowerdata-xRange[0]));
-			
-			bl = int(plotRect.bottom - SegLen*iPoint);
-			br = int(plotRect.bottom - SegLen*iPoint - SegLen*m_fRatioOccupy);
 		}
 		
-		y = (long)(plotRect.left + yScale * (lowerdata + dataSet->GetData()[iPoint].val[0]-xRange[0]));
-		faceRect.left = y0;
+		y = GetPlotCord(lowerdata + dataSet->GetData()[iPoint].val[1], plotRect, xRange, IsXOpposite(), true, -1);
+		if(m_bDeltaMode && m_bDeltaModeLastBack)
+		{
+			if(iPoint == dataSet->GetDataCount()-1)y=GetPlotCord(xRange[0], plotRect, xRange, IsXOpposite(), true, -1);
+		}
+		
+		faceRect.left = min(y, y0);
+		faceRect.right = max(y, y0);
 		faceRect.top = br;
-		faceRect.right = y;
 		faceRect.bottom = bl;
 		break;
 	case kStemBaseTop:
-		yScale = ((double)(plotRect.bottom-plotRect.top))/fabs((yRange[1] - yRange[0]));
-		
-		width = plotRect.right - plotRect.left;
-		SegLen = width / m_nMaxSize;
-		step = SegLen*m_fRatioOccupy/GetPlotDataCount();
-		y0 = plotRect.top;
-		
-		bl = int(plotRect.left + SegLen*iPoint + which*step);
-		br = int(plotRect.left + SegLen*iPoint + (which+1)*step);
-		if(m_bAddUp)
-		{
-			lowerdata = 0.0;
-			int j;
-			for(j=0; j<which; j++)
-			{
-				lowerdata += GetAbsPlotData( j )->GetData()[iPoint].val[1];
-			}
-			y0 = (long)(plotRect.top + yScale * (lowerdata-yRange[0]));
-			
-			bl = int(plotRect.left+SegLen*iPoint);
-			br = int(plotRect.left+SegLen*iPoint+SegLen*m_fRatioOccupy);
-		}
-		
-		y = (long)(plotRect.top + yScale * (lowerdata + dataSet->GetData()[iPoint].val[1]-yRange[0]));
-		faceRect.left = bl;
-		faceRect.top = y0;
-		faceRect.right = br;
-		faceRect.bottom = y;
-		break;
 	case kStemBaseBottom:
-	default:
-		yScale = ((double)(plotRect.bottom-plotRect.top))/fabs((yRange[1] - yRange[0]));
-		
+	default:		
 		width = plotRect.right - plotRect.left;
 		SegLen = width / m_nMaxSize;
 		step = SegLen*m_fRatioOccupy/GetPlotDataCount();
-		y0 = plotRect.bottom;
+		y0 = GetPlotCord(m_bAddUpMode?lowerdata:yRange[0], plotRect, yRange, IsYOpposite(), false, -1);
 		
-		bl = int(plotRect.left + SegLen*iPoint + which*step);
-		br = int(plotRect.left + SegLen*iPoint + (which+1)*step);
-		if(m_bAddUp)
+		bl = int(plotRect.left + SegLen*(iPoint+ratioOffset) + (m_bAddUpMode?0:(which*step)));
+		br = int(plotRect.left + SegLen*(iPoint+ratioOffset) + (m_bAddUpMode?(SegLen*m_fRatioOccupy):((which+1)*step)));
+		if(!m_bAddUpMode&&m_bDeltaMode)
 		{
-			lowerdata = 0.0;
-			int j;
-			for(j=0; j<which; j++)
+			if(iPoint>0)
 			{
-				lowerdata += GetAbsPlotData( j )->GetData()[iPoint].val[1];
+				y0 = GetPlotCord(lowerdata + dataSet->GetData()[iPoint-1].val[1], plotRect, yRange, IsYOpposite(), false, -1);
 			}
-			y0 = (long)(plotRect.bottom - yScale * (lowerdata-yRange[0]));
-			
-			bl = int(plotRect.left+SegLen*iPoint);
-			br = int(plotRect.left+SegLen*iPoint+SegLen*m_fRatioOccupy);
 		}
 		
-		y = (long)(plotRect.bottom - yScale * (lowerdata + dataSet->GetData()[iPoint].val[1]-yRange[0]));
+		y = GetPlotCord(lowerdata + dataSet->GetData()[iPoint].val[1], plotRect, yRange, IsYOpposite(), false, -1);
+		if(m_bDeltaMode && m_bDeltaModeLastBack)
+		{
+			if(iPoint == dataSet->GetDataCount()-1)y=GetPlotCord(yRange[0], plotRect, yRange, IsYOpposite(), false, -1);
+		}
 		faceRect.left = bl;
-		faceRect.top = y;
 		faceRect.right = br;
-		faceRect.bottom = y0;
+		faceRect.top = min(y, y0);
+		faceRect.bottom = max(y, y0);
+		break;
 	}
 }
 
-void	CStemPlotImpl::Get3DXFaceAdded(RECT faceRect, POINT pt[4])
+void	CStemPlotImpl::Get3DXFaceAdded(const RECT &faceRect, POINT pt[4])
 {
 	double dx, dy;
 	dx = m_f3DStemThick * cos(m_f3DStemAngle * myPi/180.0);
@@ -700,7 +1124,7 @@ void	CStemPlotImpl::Get3DXFaceAdded(RECT faceRect, POINT pt[4])
 	}
 }
 
-void	CStemPlotImpl::Get3DYFaceAdded(RECT faceRect, POINT pt[4])
+void	CStemPlotImpl::Get3DYFaceAdded(const RECT &faceRect, POINT pt[4])
 {	
 	double dx, dy;
 	dx = m_f3DStemThick * cos(m_f3DStemAngle * myPi/180.0);
@@ -751,6 +1175,16 @@ void	CStemPlotImpl::Get3DYFaceAdded(RECT faceRect, POINT pt[4])
 	}
 }
 
+void	CStemPlotImpl::UpdateStemValue(double value, int nWhichStem, int nWhichSeries)
+{
+	if(nWhichSeries<0 || nWhichSeries>=GetPlotDataCount())return;
+	if(nWhichStem<0 || nWhichStem>=(int)GetAbsPlotData(nWhichSeries)->GetData().size())return;
+	GetAbsPlotData(nWhichSeries)->GetData()[nWhichStem].def.y = value;
+	SetNewDataComming(true);
+	SetYRangeSet(false);
+	GetAbsPlotData(nWhichSeries)->SetDataRangeSet(false);
+}
+
 CStemPlotImplI::CStemPlotImplI()
 {
 
@@ -760,35 +1194,23 @@ CStemPlotImplI::~CStemPlotImplI()
 {
 
 }
-/*
-bool	CStemPlotImplI::ShowDlgBySelection(HDC hDC)
+
+void	CStemPlotImplI::CopySettings(const CStemPlotImplI *src)
 {
-	bool needUpdate = false;
-	if(IsSelectTitle())
-	{
-		if(DefPlotSettings(this, hDC))
-		{
-			needUpdate = true;
-		}
-	}
-	else if(IsAxisSelected())
-	{
-		int index, location;
-		index = GetIndexOfSelectedAxis();
-		location = GetAxis(index)->GetLocation();
-		if(DefAxisSettings(this,hDC,location))
-		{
-			needUpdate = true;
-		}
-	}
-	else
-	{
-		if(DefPlotSettings(this,hDC))
-		{
-			needUpdate = true;
-		}
-	}
-	
-	return needUpdate;
+	CStemPlotImpl::CopySettings(src);
+	CStemHandler<CStemPlotImplI>::CopySettings(src);
 }
-*/
+
+void	CStemPlotImplI::CopyAll(const CStemPlotImplI *src)
+{
+	CStemPlotImpl::CopyAll(src);
+	CStemHandler<CStemPlotImplI>::CopyAll(src);
+}
+
+void	CStemPlotImplI::Serialize(CMyArchive &ar)
+{
+	DECLARE_SERIAL_HEADER(ForStemPlotImplI);
+
+	CStemPlotImpl::Serialize(ar);
+	CStemHandler<CStemPlotImplI>::Serialize(ar);
+}

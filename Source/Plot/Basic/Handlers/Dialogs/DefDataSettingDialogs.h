@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -39,6 +39,7 @@
 #include "DefDataSettingDialogs/DataFillDlg.h"
 #include "DefDataSettingDialogs/DataMarkersDlg.h"
 #include "DefDataSettingDialogs/DataManagementDlg.h"
+#include "DefDataSettingDialogs/DataBaselineDlg.h"
 
 Declare_Namespace_CChart
 
@@ -103,7 +104,7 @@ bool DefDataSettings( PlotImplT *plot, HDC hDC, int whichDataSet )
 //	return DefDataSetting<CXYPlotImplI>(plot, hDC, whichDataSet);
 //}
 
-const int nDataPages=7;
+const int nDataPages=8;
 template<class PlotImplT>
 #ifndef _WIN64
 BOOL CALLBACK ClassForDefDataSettings<PlotImplT>::DefDataSettingsFNew(HWND hWnd, UINT message, WPARAM wparam, LPARAM lparam)
@@ -200,13 +201,23 @@ LRESULT CALLBACK ClassForDefDataSettings<PlotImplT>::DefDataSettingsFNew(HWND hW
 		switch(CGlobal::m_nLangurage)
 		{
 		case kLangEnglish:
+			tcitem.pszText = _T("Baseline");
+			break;
+		case kLangChinese:
+			tcitem.pszText = _T("基线");
+			break;
+		}
+		SendDlgItemMessage(hWnd, IDC_DATA_SETTINGS_TAB, TCM_INSERTITEM, 5, (LPARAM)&tcitem);
+		switch(CGlobal::m_nLangurage)
+		{
+		case kLangEnglish:
 			tcitem.pszText = _T("Management");
 			break;
 		case kLangChinese:
 			tcitem.pszText = _T("管理");
 			break;
 		}
-		SendDlgItemMessage(hWnd, IDC_DATA_SETTINGS_TAB, TCM_INSERTITEM, 5, (LPARAM)&tcitem);
+		SendDlgItemMessage(hWnd, IDC_DATA_SETTINGS_TAB, TCM_INSERTITEM, 6, (LPARAM)&tcitem);
 		switch(CGlobal::m_nLangurage)
 		{
 		case kLangEnglish:
@@ -216,7 +227,7 @@ LRESULT CALLBACK ClassForDefDataSettings<PlotImplT>::DefDataSettingsFNew(HWND hW
 			tcitem.pszText = _T("版权声明(C)");
 			break;
 		}
-		SendDlgItemMessage(hWnd, IDC_DATA_SETTINGS_TAB, TCM_INSERTITEM, 6, (LPARAM)&tcitem);
+		SendDlgItemMessage(hWnd, IDC_DATA_SETTINGS_TAB, TCM_INSERTITEM, 7, (LPARAM)&tcitem);
 
 		switch(CGlobal::m_nLangurage)
 		{
@@ -266,29 +277,42 @@ LRESULT CALLBACK ClassForDefDataSettings<PlotImplT>::DefDataSettingsFNew(HWND hW
 		switch(CGlobal::m_nLangurage)
 		{
 		case kLangEnglish:
-			hPage[5] = CreateDialogParam(CGlobal::MyGetModuleHandle(), MAKEINTRESOURCE(IDD_DATASETTINGS_MANAGEMENT), GetDlgItem(hWnd, IDC_DATA_SETTINGS_TAB), ClassForDataManagementDlg<PlotImplT>::DataManagementSettingsFunc, (LPARAM)para);
+			hPage[5] = CreateDialogParam(CGlobal::MyGetModuleHandle(), MAKEINTRESOURCE(IDD_DATASETTINGS_BASELINE), GetDlgItem(hWnd, IDC_DATA_SETTINGS_TAB), ClassForDataBaselineDlg<PlotImplT>::DataBaselineSettingsFunc, (LPARAM)para);
 			break;
 		case kLangChinese:
-			hPage[5] = CreateDialogParam(CGlobal::MyGetModuleHandle(), MAKEINTRESOURCE(IDD_DATASETTINGS_MANAGEMENT_C), GetDlgItem(hWnd, IDC_DATA_SETTINGS_TAB), ClassForDataManagementDlg<PlotImplT>::DataManagementSettingsFunc, (LPARAM)para);
+			hPage[5] = CreateDialogParam(CGlobal::MyGetModuleHandle(), MAKEINTRESOURCE(IDD_DATASETTINGS_BASELINE_C), GetDlgItem(hWnd, IDC_DATA_SETTINGS_TAB), ClassForDataBaselineDlg<PlotImplT>::DataBaselineSettingsFunc, (LPARAM)para);
 			break;
 		}
 		switch(CGlobal::m_nLangurage)
 		{
 		case kLangEnglish:
-			hPage[6] = CreateDialogParam(CGlobal::MyGetModuleHandle(), MAKEINTRESOURCE(IDD_XYSETTINGS_COPYRIGHT), GetDlgItem(hWnd, IDC_DATA_SETTINGS_TAB), ClassForPlotCopyrightDlg<PlotImplT>::PlotCopyrightDlgFunc, (LPARAM)para);
+			hPage[6] = CreateDialogParam(CGlobal::MyGetModuleHandle(), MAKEINTRESOURCE(IDD_DATASETTINGS_MANAGEMENT), GetDlgItem(hWnd, IDC_DATA_SETTINGS_TAB), ClassForDataManagementDlg<PlotImplT>::DataManagementSettingsFunc, (LPARAM)para);
 			break;
 		case kLangChinese:
-			hPage[6] = CreateDialogParam(CGlobal::MyGetModuleHandle(), MAKEINTRESOURCE(IDD_XYSETTINGS_COPYRIGHT_C), GetDlgItem(hWnd, IDC_DATA_SETTINGS_TAB), ClassForPlotCopyrightDlg<PlotImplT>::PlotCopyrightDlgFunc, (LPARAM)para);
+			hPage[6] = CreateDialogParam(CGlobal::MyGetModuleHandle(), MAKEINTRESOURCE(IDD_DATASETTINGS_MANAGEMENT_C), GetDlgItem(hWnd, IDC_DATA_SETTINGS_TAB), ClassForDataManagementDlg<PlotImplT>::DataManagementSettingsFunc, (LPARAM)para);
 			break;
 		}
-		style = GetWindowLong(hPage[5], GWL_STYLE);
-		SetWindowLong(hPage[6],  GWL_STYLE, style);
+		switch(CGlobal::m_nLangurage)
+		{
+		case kLangEnglish:
+			hPage[7] = CreateDialogParam(CGlobal::MyGetModuleHandle(), MAKEINTRESOURCE(IDD_XYSETTINGS_COPYRIGHT), GetDlgItem(hWnd, IDC_DATA_SETTINGS_TAB), ClassForPlotCopyrightDlg<PlotImplT>::PlotCopyrightDlgFunc, (LPARAM)para);
+			break;
+		case kLangChinese:
+			hPage[7] = CreateDialogParam(CGlobal::MyGetModuleHandle(), MAKEINTRESOURCE(IDD_XYSETTINGS_COPYRIGHT_C), GetDlgItem(hWnd, IDC_DATA_SETTINGS_TAB), ClassForPlotCopyrightDlg<PlotImplT>::PlotCopyrightDlgFunc, (LPARAM)para);
+			break;
+		}
+		style = GetWindowLong(hPage[6], GWL_STYLE);
+		SetWindowLong(hPage[7],  GWL_STYLE, style);
 
 		GetClientRect(GetDlgItem(hWnd, IDC_DATA_SETTINGS_TAB), &rt);
-		rt.top += 20;
+		/*rt.top += 20;
 		rt.bottom -= 8;
 		rt.left += 8;
-		rt.right -= 8;
+		rt.right -= 8;*/
+		rt.top += 21;
+		rt.bottom -= 1;
+		rt.left += 1;
+		rt.right -= 1;
 
 		for(i=0; i<nDataPages; i++)
 		{

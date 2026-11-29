@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -133,7 +133,7 @@ void	SaveDataForLegend(HWND hWnd, PlotImplT *plot, LOGFONT	lfLegendFont)
 	plot->SetLegendBorderColor(color);
 	GetWindowText(GetDlgItem(hWnd, IDC_PS_LEGEND_BORDERSIZE), strtmp, nMaxString);
 	num =(int)_tcstod(strtmp, 0);
-	plot->SetLegendBorderLizeSize((int)num);
+	plot->SetLegendBorderLineSize((int)num);
 
 	num = SendDlgItemMessage(hWnd, IDC_PS_LEGEND_POSITION, CB_GETCURSEL, 0, 0);
 	plot->SetLegendPosition((int)num);

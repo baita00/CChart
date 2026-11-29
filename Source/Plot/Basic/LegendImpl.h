@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -56,37 +56,40 @@ int			CLegendImpl<PlotImplT>::LegendRegionIdentify(HDC hDC,POINT point)
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 
 	RECT plotRect,theRect;
-
+	
 	int dragmarginsize = 0;
-	if(m_bShowDragMargin)
-		dragmarginsize = m_nDragMarginSize;
+	if(this->m_bLegendDragMarginShow)
+		dragmarginsize = this->m_nLegendDragMarginSize;
 	
 	//data region
 	//plotRect = pT->GetPlotRect(hDC,pT->GetLastClientRect());
 	plotRect = pT->GetLastPlotRect();
 
 	// in legend rect
-	theRect = GetLegendRect(hDC, plotRect, pT->GetLastClientRect());
+	//theRect = GetLegendRect(hDC, plotRect, pT->GetLastClientRect());
+	theRect = GetLastLegendRect();
 	if(!PtInRect(&theRect,point) )
+	{
 		return -1;
-	theRect.left += m_nMarginSizeXOuter + dragmarginsize;
-	theRect.right -= m_nMarginSizeXOuter;
-	theRect.top += m_nMarginSizeYOuter;
-	theRect.bottom -= m_nMarginSizeYOuter;
+	}
+	theRect.left += this->m_nLegendMarginSizeXOuter + dragmarginsize;
+	theRect.right -= this->m_nLegendMarginSizeXOuter;
+	theRect.top += this->m_nLegendMarginSizeYOuter;
+	theRect.bottom -= this->m_nLegendMarginSizeYOuter;
 
 	if(PtInRect(&theRect,point))
 	{
-		SIZE eachSize = GetLegendSizeEach(hDC, plotRect);
+		SIZE eachSize = this->GetLegendSizeEach(hDC, plotRect);
 
 		SetLegends();
 
-		int nLegend = min(m_nLegends, m_nMaxVerticalNumOfLegend*m_nHorizontalNumOfLegend);
+		int nLegend = min(this->m_nLegends, this->m_nMaxVerticalNumOfLegend*this->m_nHorizontalNumOfLegend);
 		int nH, nV;
-		nV = (nLegend - 1) / m_nHorizontalNumOfLegend + 1;
+		nV = (nLegend - 1) / this->m_nHorizontalNumOfLegend + 1;
 		if(nV == 1)
 			nH = nLegend;
 		else
-		nH = m_nHorizontalNumOfLegend;
+		nH = this->m_nHorizontalNumOfLegend;
 
 		int ix, iy;
 		ix = (point.x - theRect.left)/eachSize.cx;
@@ -107,33 +110,39 @@ int			CLegendImpl<PlotImplT>::LegendRegionIdentify(HDC hDC,POINT point)
 	}
 }
 
-void	MyDrawLegendLine(HDC hDC, RECT rt, COLORREF lineCr, int lineSize, int lineStyle, int nMarginSizeXInner, int nRealLineLength);
+void	MyDrawLegendLine(HDC hDC, RECT rt, COLORREF lineCr, int lineSize, int lineStyle, int nMarginSizeXInner, int nRealLineLength, int boxH);
 
 template<class PlotImplT>
 void		CLegendImpl<PlotImplT>::DrawLegend( HDC hDC )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
-	if(pT->IsEmpty())return;
-	if(!m_bLegendShow)return;
+	if(pT->IsEmpty() || !this->m_bLegendShow)
+	{
+		return;
+	}
+	
+	if(!this->m_bCanShow)
+	{
+		this->m_bCanShow = true;
+		return;
+	}
 
 	RECT plotRect = pT->GetLastPlotRect();
 
-	RECT legendRect = GetLegendRect(hDC,plotRect, pT->GetLastClientRect());
-	if(!m_bCanShow)
-	{
-		m_bCanShow = true;
-		return;
-	}
-	EraseLegendBkgnd(hDC, legendRect);
+	RECT legendRect = this->GetLegendRect(hDC,plotRect, pT->GetLastClientRect());
+	this->m_rctLastLegendRect = legendRect;
+	SIZE eachSize = this->GetLegendSizeEach(hDC, plotRect);
+	
+	this->EraseLegendBkgnd(hDC, legendRect);
 
 	int dragmarginsize = 0;
-	if(m_bShowDragMargin)
-		dragmarginsize = m_nDragMarginSize;
+	if(this->m_bLegendDragMarginShow)
+		dragmarginsize = this->m_nLegendDragMarginSize;
 
 	SetLegends();
 
-	int nLegend = min(m_nLegends, m_nMaxVerticalNumOfLegend*m_nHorizontalNumOfLegend);
-	int i;
+	int nLegend = min(this->m_nLegends, this->m_nMaxVerticalNumOfLegend*this->m_nHorizontalNumOfLegend);
+	
 
 	HFONT	hOldFont, hFont;
 	LOGFONT logFont;
@@ -142,78 +151,92 @@ void		CLegendImpl<PlotImplT>::DrawLegend( HDC hDC )
 	SIZE	tmSize;
 	tstring	strName, strAppendix;
 	RECT eachRect, textRect;
+	int boxH = 0;
+	RECT boxRect;
 
 	CPlotDataImpl<DataPoint2D> *pd;
 
 	int nOldBkMode = GetBkMode(hDC);
 	SetBkMode( hDC,TRANSPARENT );
 
-	logFont = m_lfFont;
-	logFont.lfHeight = m_nRealFontHeight;
+	logFont = this->m_lfLegendFont;
+	logFont.lfHeight = this->m_nRealFontHeight;
 	hFont = CreateFontIndirect(&logFont);
 	hOldFont = (HFONT)SelectObject(hDC,hFont);
-	for(i = 0;i<nLegend;i++)
+	for(int i = 0;i<nLegend;++i)
 	{
-		pd = pT->GetAbsPlotData(i);
-		if(!pd->IsVisible())continue;
+		pd = pT->GetAbsPlotDataByLevel(i, GetLegendLevel());
+		if(!pd)continue;
 		
-		hLinePen = CreatePen(pd->GetPlotLineStyle(),pd->GetPlotLineSize(),pd->GetPlotColor());
+		hLinePen = CreatePen(pd->GetPlotLineStyle(),min(eachSize.cy, pd->GetPlotLineSize()),pd->GetPlotColor());
 		hOldPen = (HPEN)SelectObject( hDC,hLinePen );
 
 		crText = pd->GetPlotColor();
 		SetTextColor( hDC,crText );
-		strName = pT->GetAbsDataTitle(i);//pd->GetTitle();
-		strAppendix = pT->GetAbsDataAppendix(i);//pd->GetAppendix();
+
+		strName = this->GetLegendTitle(i);
+		strAppendix = this->GetLegendAppendix(i);
+
 		if(strName.empty())strName = CGlobal::GetStrUntitle();
-		//GetTextExtentPoint(hDC,strName.c_str(),strName.length(),&tmSize);
 		MyGetTextExtentPoint(hDC,&logFont,strName,DT_LEFT,&tmSize);
 
-		eachRect = GetLegendRectEach(hDC, plotRect, pT->GetLastClientRect(), i);
-
-		//Draw Marker
-		if(m_bMarkerShow)
+		eachRect = this->GetLegendRectEach(hDC, plotRect, pT->GetLastClientRect(), i);
+		
+		//Draw Check Box
+		if(IsCheckBoxShow())
 		{
-			//POINT pt={legendRect.left+m_nMarginSize+dragmarginsize+m_nRealLineLength/2, legendRect.top+long((i+0.5)*tmSize.cy)+m_nMarginSize};
-			POINT pt = {eachRect.left + m_nMarginSizeXInner + m_nRealLineLength/2, (eachRect.bottom + eachRect.top)/2};
-			pT->GetAbsPlotData(i)->DrawSolelyMarker(hDC, pt, true);
+			boxH = Height(eachRect);
+			boxRect.left = eachRect.left + this->m_nLegendMarginSizeXInner;
+			boxRect.right = boxRect.left + Height(eachRect) - 2*this->m_nLegendMarginSizeYInner;
+			boxRect.top = eachRect.top + this->m_nLegendMarginSizeYInner;
+			boxRect.bottom = boxRect.top + Height(eachRect) - 2*this->m_nLegendMarginSizeYInner;
+
+			DrawCheckBox(hDC, boxRect, RGB(128, 128, 128), pd->IsVisible());
 		}
 		
-		
 		//Draw Line
-		if(!m_bColorRect)
+		if(!this->m_bLegendColorRect)
 		{
-			if( pd->GetPlotType() != kXYPlotScatter && m_bLineShow)
+			if( pd->GetPlotType() != kXYPlotScatter && this->m_bLegendLineShow)
 			{
-				//MoveToEx(hDC,legendRect.left+m_nMarginSize+dragmarginsize,legendRect.top+long((i+0.5)*tmSize.cy)+m_nMarginSize,NULL);
-				//LineTo(hDC,legendRect.left+m_nMarginSize+dragmarginsize+m_nRealLineLength,legendRect.top+long((i+0.5)*tmSize.cy)+m_nMarginSize);
 				if( pd->GetDataLineSize() == 1 )
 				{
-					MoveToEx(hDC, eachRect.left+m_nMarginSizeXInner, (eachRect.bottom + eachRect.top)/2, NULL);
-					LineTo(hDC, eachRect.left+m_nMarginSizeXInner+m_nRealLineLength, (eachRect.bottom + eachRect.top)/2);
+					MoveToEx(hDC, eachRect.left+this->m_nLegendMarginSizeXInner+boxH, (eachRect.bottom + eachRect.top)/2, NULL);
+					LineTo(hDC, eachRect.left+this->m_nLegendMarginSizeXInner+boxH+this->m_nRealLineLength, (eachRect.bottom + eachRect.top)/2);
 				}
 				else
 				{
-					MyDrawLegendLine(hDC, eachRect, pd->GetPlotColor(), pd->GetPlotLineSize(), pd->GetPlotLineStyle(), m_nMarginSizeXInner, m_nRealLineLength);
+					MyDrawLegendLine(hDC, eachRect, pd->GetPlotColor(), min(eachSize.cy, pd->GetPlotLineSize()), pd->GetPlotLineStyle(), this->m_nLegendMarginSizeXInner, this->m_nRealLineLength, boxH);
 				}
 			}
 		}
 		else
 		{
-			HBRUSH hDataBrush = CreateSolidBrush(pT->GetAbsPlotData(i)->GetPlotColor());
+			HBRUSH hDataBrush;
+
+			hDataBrush = CreateSolidBrush(this->GetLegendColor(i));
 			HBRUSH hOldBrush = (HBRUSH)SelectObject( hDC,hDataBrush );
 			//RECT colorRect={legendRect.left+m_nMarginSize+dragmarginsize, legendRect.top+i*tmSize.cy+m_nMarginSize, legendRect.left+m_nMarginSize+dragmarginsize+m_nRealLineLength, legendRect.top+(i+1)*tmSize.cy+m_nMarginSize};
-			RECT colorRect={eachRect.left+m_nMarginSizeXInner, eachRect.top, eachRect.left+m_nMarginSizeXInner+m_nRealLineLength, eachRect.bottom};
-			Rectangle(hDC, colorRect.left, colorRect.top, colorRect.right, colorRect.bottom);
+			RECT colorRect={eachRect.left+this->m_nLegendMarginSizeXInner, eachRect.top, eachRect.left+this->m_nLegendMarginSizeXInner+this->m_nRealLineLength, eachRect.bottom};
+			Rectangle(hDC, colorRect.left, colorRect.top+this->m_nLegendColorRectShrink, colorRect.right, colorRect.bottom-this->m_nLegendColorRectShrink);
 			SelectObject(hDC, hOldBrush);
 			DeleteObject(hDataBrush);
 		}
 
+		//Draw Marker
+		if(this->m_bLegendMarkerShow)
+		{
+			POINT pt = {eachRect.left + this->m_nLegendMarginSizeXInner + boxH + this->m_nRealLineLength/2, (eachRect.bottom + eachRect.top)/2};
+			if(pd->GetMarkerType() != kXYMarkerImage)
+				pd->DrawSolelyMarker(hDC, pt, true); // [FIX FD3]
+		}
+
 		//Draw Title and appendix, title aligned left, appendix aligned right
 		//TextOut(hDC,legendRect.left+m_nMarginSize+dragmarginsize+m_nRealLineLength,legendRect.top+i*tmSize.cy+m_nMarginSize,strName.c_str(),strName.length());
-		textRect.left = eachRect.left + m_nMarginSizeXInner + m_nRealLineLength;
-		textRect.right = eachRect.right - m_nMarginSizeXInner;
-		textRect.top = eachRect.top;
-		textRect.bottom = eachRect.bottom;
+		textRect.left = eachRect.left + this->m_nLegendMarginSizeXInner + boxH + this->m_nRealLineLength;
+		textRect.right = eachRect.right - this->m_nLegendMarginSizeXInner;
+		textRect.top = eachRect.top + this->m_nLegendMarginSizeYInner;
+		textRect.bottom = eachRect.bottom - this->m_nLegendMarginSizeYInner;
 		DrawText(hDC, strName.c_str(), (int)strName.length(), &textRect, DT_TOP | DT_LEFT);
 		DrawText(hDC, strAppendix.c_str(), (int)strAppendix.length(), &textRect, DT_TOP | DT_RIGHT);
 		
@@ -226,7 +249,8 @@ void		CLegendImpl<PlotImplT>::DrawLegend( HDC hDC )
 	DeleteObject(hFont);
 
 	SetBkMode(hDC, nOldBkMode);
-}
 
+	
+}
 
 Declare_Namespace_End

@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -44,6 +44,10 @@ void SetupDataForFill(HWND hWnd, PlotImplT *plot, int whichDataSet)
 		SendDlgItemMessage(hWnd, IDC_DS_ENCLOSEDCURVE_FILLMETHOD, CB_ADDSTRING, 0, (LPARAM)_TEXT("From Top"));
 		SendDlgItemMessage(hWnd, IDC_DS_ENCLOSEDCURVE_FILLMETHOD, CB_ADDSTRING, 0, (LPARAM)_TEXT("From Left"));
 		SendDlgItemMessage(hWnd, IDC_DS_ENCLOSEDCURVE_FILLMETHOD, CB_ADDSTRING, 0, (LPARAM)_TEXT("From Right"));
+		SendDlgItemMessage(hWnd, IDC_DS_ENCLOSEDCURVE_FILLMETHOD, CB_ADDSTRING, 0, (LPARAM)_TEXT("Bellow X Baseline"));
+		SendDlgItemMessage(hWnd, IDC_DS_ENCLOSEDCURVE_FILLMETHOD, CB_ADDSTRING, 0, (LPARAM)_TEXT("Above X Baseline"));
+		SendDlgItemMessage(hWnd, IDC_DS_ENCLOSEDCURVE_FILLMETHOD, CB_ADDSTRING, 0, (LPARAM)_TEXT("Bellow X Baseline"));
+		SendDlgItemMessage(hWnd, IDC_DS_ENCLOSEDCURVE_FILLMETHOD, CB_ADDSTRING, 0, (LPARAM)_TEXT("Above X Baseline"));
 		break;
 	case kLangChinese:
 		SendDlgItemMessage(hWnd, IDC_DS_ENCLOSEDCURVE_FILLMETHOD, CB_ADDSTRING, 0, (LPARAM)_TEXT("封闭"));
@@ -51,6 +55,10 @@ void SetupDataForFill(HWND hWnd, PlotImplT *plot, int whichDataSet)
 		SendDlgItemMessage(hWnd, IDC_DS_ENCLOSEDCURVE_FILLMETHOD, CB_ADDSTRING, 0, (LPARAM)_TEXT("顶轴开始"));
 		SendDlgItemMessage(hWnd, IDC_DS_ENCLOSEDCURVE_FILLMETHOD, CB_ADDSTRING, 0, (LPARAM)_TEXT("左轴开始"));
 		SendDlgItemMessage(hWnd, IDC_DS_ENCLOSEDCURVE_FILLMETHOD, CB_ADDSTRING, 0, (LPARAM)_TEXT("右轴开始"));
+		SendDlgItemMessage(hWnd, IDC_DS_ENCLOSEDCURVE_FILLMETHOD, CB_ADDSTRING, 0, (LPARAM)_TEXT("低于X基线"));
+		SendDlgItemMessage(hWnd, IDC_DS_ENCLOSEDCURVE_FILLMETHOD, CB_ADDSTRING, 0, (LPARAM)_TEXT("高于X基线"));
+		SendDlgItemMessage(hWnd, IDC_DS_ENCLOSEDCURVE_FILLMETHOD, CB_ADDSTRING, 0, (LPARAM)_TEXT("低于Y基线"));
+		SendDlgItemMessage(hWnd, IDC_DS_ENCLOSEDCURVE_FILLMETHOD, CB_ADDSTRING, 0, (LPARAM)_TEXT("高于Y基线"));
 		break;
 	}
 	SendDlgItemMessage(hWnd, IDC_DS_ENCLOSEDCURVE_FILLMETHOD, CB_SETCURSEL, (WPARAM)plot->GetDataFillMode(plot->GetDataID(whichDataSet)), 0);

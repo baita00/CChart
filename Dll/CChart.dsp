@@ -28,7 +28,6 @@ CFG=CChart - Win32 DebugU
 # PROP Scc_ProjName ""
 # PROP Scc_LocalPath ""
 CPP=cl.exe
-F90=df.exe
 MTL=midl.exe
 RSC=rc.exe
 
@@ -46,6 +45,7 @@ RSC=rc.exe
 # PROP Intermediate_Dir "ReleaseU"
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
+F90=df.exe
 # ADD BASE CPP /nologo /MT /W3 /GX /O2 /D "NDEBUG" /D "WIN32" /D "_WINDOWS" /D "_MBCS" /D "_USRDLL" /D "CChart_EXPORTS" /Yu"stdafx.h" /FD /c
 # ADD CPP /nologo /MT /W3 /GX /O2 /D "NDEBUG" /D "WIN32" /D "_WINDOWS" /D "_MBCS" /D "_USRDLL" /D "CChart_EXPORTS" /D "_UNICODE" /D "UNICODE" /Yu"stdafx.h" /FD /Zm600 /c
 # ADD BASE MTL /nologo /D "NDEBUG" /mktyplib203 /win32
@@ -73,6 +73,7 @@ LINK32=link.exe
 # PROP Intermediate_Dir "DebugU"
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
+F90=df.exe
 # ADD BASE CPP /nologo /MDd /W3 /Gm /GX /ZI /Od /D "_DEBUG" /D "WIN32" /D "_WINDOWS" /D "_MBCS" /D "_USRDLL" /D "CChart_EXPORTS" /FR /Yu"stdafx.h" /FD /GZ /c
 # ADD CPP /nologo /MTd /W3 /Gm /GX /ZI /Od /D "_DEBUG" /D "WIN32" /D "_WINDOWS" /D "_MBCS" /D "_USRDLL" /D "CChart_EXPORTS" /D "_UNICODE" /D "UNICODE" /FR /Yu"stdafx.h" /FD /GZ /Zm600 /c
 # ADD BASE MTL /nologo /D "_DEBUG" /mktyplib203 /win32
@@ -84,7 +85,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /dll /debug /machine:I386 /out:"Debug/CChart_d.dll" /pdbtype:sept
-# ADD LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /dll /debug /machine:I386 /out:"Bin/CChartdu.dll" /pdbtype:sept
+# ADD LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib odbc32.lib odbccp32.lib /nologo /dll /debug /machine:I386 /out:"Bin/CChartud.dll" /pdbtype:sept
 
 !ELSEIF  "$(CFG)" == "CChart - Win32 Release"
 
@@ -99,6 +100,7 @@ LINK32=link.exe
 # PROP Intermediate_Dir "Release"
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
+F90=df.exe
 # ADD BASE CPP /nologo /MT /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /D "_MBCS" /D "_USRDLL" /D "CChart_EXPORTS" /Yu"stdafx.h" /FD /c
 # ADD CPP /nologo /MT /W3 /GX /O2 /D "NDEBUG" /D "WIN32" /D "_WINDOWS" /D "_MBCS" /D "_USRDLL" /D "CChart_EXPORTS" /Yu"stdafx.h" /FD /Zm600 /c
 # ADD BASE MTL /nologo /D "NDEBUG" /mktyplib203 /win32
@@ -125,6 +127,7 @@ LINK32=link.exe
 # PROP Intermediate_Dir "Debug"
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
+F90=df.exe
 # ADD BASE CPP /nologo /MTd /W3 /Gm /GX /ZI /Od /D "WIN32" /D "_DEBUG" /D "_WINDOWS" /D "_MBCS" /D "_USRDLL" /D "CChart_EXPORTS" /Yu"stdafx.h" /FD /GZ /c
 # ADD CPP /nologo /MTd /W3 /Gm /GX /ZI /Od /D "_DEBUG" /D "WIN32" /D "_WINDOWS" /D "_MBCS" /D "_USRDLL" /D "CChart_EXPORTS" /FR /Yu"stdafx.h" /FD /GZ /Zm600 /c
 # ADD BASE MTL /nologo /D "_DEBUG" /mktyplib203 /win32
@@ -157,49 +160,17 @@ SOURCE=.\CChart.cpp
 # Begin Source File
 
 SOURCE=..\Source\Plot\Wrapper\Chart.cpp
-
-!IF  "$(CFG)" == "CChart - Win32 ReleaseU"
-
 # SUBTRACT CPP /YX /Yc /Yu
-
-!ELSEIF  "$(CFG)" == "CChart - Win32 DebugU"
-
-# SUBTRACT CPP /YX /Yc /Yu
-
-!ELSEIF  "$(CFG)" == "CChart - Win32 Release"
-
-# SUBTRACT CPP /YX /Yc /Yu
-
-!ELSEIF  "$(CFG)" == "CChart - Win32 Debug"
-
-# SUBTRACT CPP /YX /Yc /Yu
-
-!ENDIF 
-
 # End Source File
 # Begin Source File
 
 SOURCE=..\Source\Plot\Wrapper\Classless.cpp
-
-!IF  "$(CFG)" == "CChart - Win32 ReleaseU"
-
 # SUBTRACT CPP /YX /Yc /Yu
-
-!ELSEIF  "$(CFG)" == "CChart - Win32 DebugU"
-
-# SUBTRACT CPP /YX /Yc /Yu
-
-!ELSEIF  "$(CFG)" == "CChart - Win32 Release"
-
-# SUBTRACT CPP /YX /Yc /Yu
-
-!ELSEIF  "$(CFG)" == "CChart - Win32 Debug"
-
-# SUBTRACT CPP /YX /Yc /Yu
-
-!ENDIF 
-
 # End Source File
+# Begin Source File
+
+# Begin Source File
+
 # Begin Source File
 
 SOURCE=..\Source\Plot\Resources\PlotResources.rc
@@ -227,6 +198,10 @@ SOURCE=..\Source\Plot\Wrapper\Classless.h
 # End Source File
 # Begin Source File
 
+# Begin Source File
+
+# Begin Source File
+
 SOURCE=..\Source\Plot\Resources\PlotResources.h
 # End Source File
 # Begin Source File
@@ -239,40 +214,56 @@ SOURCE=.\StdAfx.h
 # PROP Default_Filter "ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe"
 # Begin Source File
 
-SOURCE=..\..\Source2\Plot\Resources\BkgndImage.bmp
+SOURCE=..\Source\Plot\Resources\BkgndImage.bmp
 # End Source File
 # Begin Source File
 
-SOURCE=..\..\Source2\Plot\Resources\DefScreen.bmp
+SOURCE=..\Source\Plot\Resources\DefScreen.bmp
 # End Source File
 # Begin Source File
 
-SOURCE=..\..\Source2\Plot\Resources\Grid.ico
+SOURCE=..\Source\Plot\Resources\Grid.ico
 # End Source File
 # Begin Source File
 
-SOURCE=..\..\Source2\Plot\Resources\LedBulbOff.bmp
+SOURCE=..\Source\Plot\Resources\LedBulbOff.bmp
 # End Source File
 # Begin Source File
 
-SOURCE=..\..\Source2\Plot\Resources\LedBulbOn.bmp
+SOURCE=..\Source\Plot\Resources\LedBulbOn.bmp
 # End Source File
 # Begin Source File
 
-SOURCE=..\..\Source2\Plot\Resources\LedOff_lib.ico
+SOURCE=..\Source\Plot\Resources\LedOff_lib.ico
 # End Source File
 # Begin Source File
 
-SOURCE=..\..\Source2\Plot\Resources\LedOn_lib.ico
+SOURCE=..\Source\Plot\Resources\LedOn_lib.ico
 # End Source File
 # Begin Source File
 
-SOURCE=..\..\Source2\Plot\Resources\LegendPattern.bmp
+SOURCE=..\Source\Plot\Resources\LegendPattern.bmp
+# End Source File
+# Begin Source File
+
+SOURCE=..\Source\Plot\Resources\Marker.bmp
+# End Source File
+# Begin Source File
+
+SOURCE=..\Source\Plot\Resources\oil.bmp
+# End Source File
+# Begin Source File
+
+SOURCE=..\Source\Plot\Resources\water.bmp
 # End Source File
 # End Group
 # Begin Source File
 
 SOURCE=.\ReadMe.txt
+# End Source File
+# Begin Source File
+
+SOURCE=..\Source\Plot\Resources\XpStyle.manifest
 # End Source File
 # Begin Source File
 

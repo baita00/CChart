@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -36,10 +36,14 @@ public:
 	CContourLinePlotImpl();
 	virtual ~CContourLinePlotImpl();
 
+	DECLARE_SETTING_FUNCS_FULL(CContourLinePlotImpl);
+	DECLARE_MYSERIAL(CContourLinePlotImpl);
+	DECLARE_CHILD_CREATING_NOREACT(CContourLinePlotImpl);
+
 public:
 	virtual	TCHAR*		GetTypeName(){return _TEXT("ContourLinePlot");}
 public:
-	virtual	void		FinalDraw( HDC hDC, RECT destRect );
+	virtual	void		FinalDraw( HDC hDC, const RECT &destRect );
 public:
 	void	SetDataInfoShow(bool bDraw);
 	bool	IsDataInfoShow();
@@ -47,6 +51,9 @@ public:
 	bool	CreateContour();
 	bool	CreateContour(int nPlanes);
 	bool	CreateContour(int nPlanes,bool bExponential);
+	bool	CreateContourAsync();
+
+	void	AddContourPointsDisplayOptimal();
 
 	int		GetPlotDataLevels();//{return m_listContour.GetNPlanes();}
 
@@ -56,6 +63,8 @@ public:
 protected:
 	bool	m_bDataInfoShow;
 
+	bool	InitContourLines( HDC hDC, RECT destRect );
+
 };
 
 class CContourLinePlotImplI :	public CContourLinePlotImpl,
@@ -63,9 +72,15 @@ class CContourLinePlotImplI :	public CContourLinePlotImpl,
 								public CXYReactStatus<CContourLinePlotImplI>
 {
 public:
-	CContourLinePlotImplI::CContourLinePlotImplI();
-	virtual	CContourLinePlotImplI::~CContourLinePlotImplI();
-//	bool				ShowDlgBySelection(HDC hDC);
+	CContourLinePlotImplI();
+	virtual	~CContourLinePlotImplI();
+
+	DECLARE_SETTING_FUNCS_FULL(CContourLinePlotImplI);
+	DECLARE_MYSERIAL(CContourLinePlotImplI);
+	DECLARE_CHILD_CREATING(CContourLinePlotImplI);
+
+public:
+	void		SetForceUpdateLegend(bool bForce){}//空函数，避免编译错误
 };
 //
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////

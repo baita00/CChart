@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -31,8 +31,14 @@ public:
 	CRingPlotImpl();
 	virtual ~CRingPlotImpl();
 
+	DECLARE_SETTING_FUNCS_FULL(CRingPlotImpl);
+	DECLARE_MYSERIAL(CRingPlotImpl);
+	DECLARE_CHILD_CREATING_NOREACT(CRingPlotImpl);
+
+	TCHAR*				GetTypeName(){return _TEXT("RingPlot");}
 public:
-	void	DrawPieAreas( HDC hDC, RECT plotRect, double ctx, double cty, double a, double b, double total );
+	void	DrawPieAreas( HDC hDC, const RECT &plotRect, double ctx, double cty, double a, double b, double total );
+	virtual HRGN	GetPieRegion( int which, HDC hDC, const RECT &plotRect, double ctx, double cty, double a1, double b1, double curr, double ratio );
 };
 
 class CRingPlotImplI :	public CRingPlotImpl,
@@ -40,6 +46,12 @@ class CRingPlotImplI :	public CRingPlotImpl,
 						public CXYReactStatus<CRingPlotImplI>
 {
 public:
+	CRingPlotImplI();
+	virtual ~CRingPlotImplI();
+	
+	DECLARE_SETTING_FUNCS_FULL(CRingPlotImplI);
+
+	DECLARE_CHILD_CREATING(CRingPlotImplI);
 //	bool	ShowDlgBySelection(HDC hDC);	
 };
 

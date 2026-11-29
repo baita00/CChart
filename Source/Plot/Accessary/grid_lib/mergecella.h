@@ -3,6 +3,8 @@
 
 #include "mergecell.h"
 
+namespace NsMyGrid{
+
 class CMergeCellA
 {
 public:
@@ -22,5 +24,7 @@ protected:
 	CMyMatrix<CMyVariant>	m_mergeCells;
 	CMyArray<CellID>		m_matrixCellID;
 };
+
+}
 
 #endif

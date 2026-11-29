@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -21,6 +21,7 @@
 #include <windows.h>
 
 #include "../CChartNameSpace.h"
+#include "Comment.h"
 
 Declare_Namespace_CChart
 
@@ -69,10 +70,13 @@ bool	CCommentsHandler<HandlerT>::LButtonDown( HDC hDC, POINT point, UINT ctrlKey
 		RECT plotRect = pT->GetPlot()->GetLastPlotRect();
 		ClientToScreen(WindowFromDC(hDC), (LPPOINT)&plotRect);
 		ClientToScreen(WindowFromDC(hDC), (LPPOINT)&plotRect+1);
-		ClipCursor(&plotRect);
+		if(pT->GetPlot()->GetComment(commentid)->GetPosition()<kCommentPositionDraggable)
+		{
+			ClipCursor(&plotRect);
 		
-		pT->GetPlot()->SetCommentDragMode(commentid, true);
-		pT->GetPlot()->BeginDragging(point, pT->GetPlot()->GetCommentOffset(commentid));
+			pT->GetPlot()->SetCommentDragMode(commentid, true);
+			pT->GetPlot()->BeginDragging(point, pT->GetPlot()->GetCommentOffset(commentid));
+		}
 		pT->SetMsgHandled(true);
 		needUpdate = true;
 	}

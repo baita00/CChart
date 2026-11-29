@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,33 +12,23 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
 #pragma once
 #include <windows.h>
 #include "../MyString.h"
+#include "../PlotUtility.h"
 #include "../CChartNameSpace.h"
+#include "../MyArchive.h"
+
+Declare_Namespace_CChart
 
 enum
 {
 	kCommentDataRegion,
-	kCommentClientRect,
-	
-	kCommentLeftOut,
-	kCommentRightOut,
-	kCommentTopOut,
-	kCommentBottomOut,
-	kCommentTopLeftOut,
-	kCommentLeftTopOut,
-	kCommentBottomLeftOut,
-	kCommentLeftBottomOut,
-	kCommentTopRightOut,
-	kCommentRightTopOut,
-	kCommentBottomRightOut,
-	kCommentRightBottomOut,
 	
 	kCommentLeftIn,
 	kCommentRightIn,
@@ -67,11 +57,42 @@ enum
 	kCommentCenterHigher,
 	kCommentCenterLow,
 	kCommentCenterLower,
+
+	kCommentPositionDraggable,
+
+	kCommentClientRect = kCommentPositionDraggable,
+	kCommentLeftOut,
+	kCommentRightOut,
+	kCommentTopOut,
+	kCommentBottomOut,
+	kCommentTopLeftOut,
+	kCommentLeftTopOut,
+	kCommentBottomLeftOut,
+	kCommentLeftBottomOut,
+	kCommentTopRightOut,
+	kCommentRightTopOut,
+	kCommentBottomRightOut,
+	kCommentRightBottomOut,
 	
 	kCommentPositionCount
 };
 
-Declare_Namespace_CChart
+enum
+{
+	kCommentSetLeftTop,
+	kCommentSetLeftBottom,
+	kCommentSetRightTop,
+	kCommentSetRightBottom,
+
+	kCommentLeftCenter,
+	kCommentBottomCenter,
+	kCommentRightCenter,
+	kCommentTopCenter,
+
+	kCommentCenterCE,
+
+	kCommentSetCount
+};
 
 class	CComment
 {
@@ -81,112 +102,68 @@ public:
 
 protected:
 	void		SetDefaults();
-
 	void		DeleteUsedHandles();
 
-protected:
-	bool		m_bTextComment;
-	int			m_nCommentID;
+	DECLARE_SETTING_FUNCS(CComment);
+	DECLARE_MYSERIAL(CComment);
 
 protected:
-	bool		m_bCommentShow;
-	tstring		m_strComment;
-	LOGFONT		m_lfCommentFont;
-	COLORREF	m_crCommentColor;
-	bool		m_bTransparent;
-	COLORREF	m_crCommentBkColor;
+	DECLARE_FIELD_BOOL_V(bool, CommentShow, b);
+	DECLARE_FIELD_GENE_CONSTREFER(tstring,	StrComment, str);
+	DECLARE_FIELD_GENE(COLORREF, CommentColor, cr);
+	DECLARE_FIELD_BOOL_V(bool, Transparent, b);
+	DECLARE_FIELD_GENE(COLORREF, CommentBkColor, cr);
+	DECLARE_FIELD_GENE(COLORREF, TransColorLow, cr);
+	DECLARE_FIELD_GENE(COLORREF, TransColorHigh, cr);
 	
-	bool		m_bBorderShow;
-	int			m_nBorderSize;
-	int			m_nBorderStyle;
-	COLORREF	m_crBorderColor;
+	DECLARE_FIELD_BOOL_V(bool, BorderShow, b);
+	DECLARE_FIELD_GENE(int, BorderSize, n);
+	DECLARE_FIELD_GENE(int, BorderStyle, n);
+	DECLARE_FIELD_GENE(COLORREF, BorderColor, cr);
 	
-	int			m_nFormat;
+	DECLARE_FIELD_GENE(int, CommentFormat, n);
 
 protected:
-	HBITMAP		m_hBitmap;
-	int			m_nRop;
+	DECLARE_FIELD_PATTERN_REFER(CommentBitmap);
+	DECLARE_FIELD_GENE(int, CommentRop, n);
 
 protected:
-	int			m_nPosX;
-	int			m_nPosY;
+	DECLARE_FIELD_BOOL_V(bool, PosByData, b);
+	DECLARE_FIELD_BOOL_V(bool, PosRelative, b);
+	DECLARE_FIELD_GENE(double, DataX, f);
+	DECLARE_FIELD_GENE(double, DataY, f);
+	DECLARE_FIELD_GENE_REFER(long, PosX, n);
+	DECLARE_FIELD_GENE_REFER(long, PosY, n);
 	
-	int			m_nPosition;
-	SIZE		m_sizeOffset;
-	bool		m_bExcludeTitle;
+	DECLARE_FIELD_GENE(int, Position, n);
+	DECLARE_FIELD_BOOL_V(bool, ExcludeTitle, b);
+	DECLARE_FIELD_GENE_REFER(SIZE, Offset, size);
 
 protected:
-	bool		m_bDragMode;
-	bool		m_bDragEnable;
+	DECLARE_FIELD_BOOL_V(bool, DragMode, b);
+	DECLARE_FIELD_BOOL_V(bool, DragEnable, b);
 
 protected:
-	//bool		m_bSubtitle;
-	int			m_nCommentFlag;
+	DECLARE_FIELD_GENE_CONSTREFER(tstring, CommentFlag, str);
+	
+	DECLARE_FIELD_BOOL_V(bool, TextComment, b);
+	DECLARE_FIELD_GENE(int, CommentID, n);
+	DECLARE_FIELD_GENE_REFER(LOGFONT, CommentFont, lf);
+
+	DECLARE_FIELD_BOOL_V(bool, ColorText, b);
 
 public:
-	inline	bool		IsTextComment(){return m_bTextComment;}
-	inline	void		SetTextComment(bool bT){m_bTextComment = bT;}
+	inline	void		SetDataXY(double x, double y){this->m_fDataX = x; this->m_fDataY = y;}
+	inline	void		SetPosXY(long x, long y){this->m_nPosX = x; this->m_nPosY = y;}
 
-	inline	int			GetCommentID(){return m_nCommentID;}
-	inline	void		SetCommentID(int id){m_nCommentID = id;}
+	inline	void		SetOffsetX(int offset){this->m_sizeOffset.cx = offset;}
+	inline	void		SetOffsetY(int offset){this->m_sizeOffset.cy = offset;}
+	inline	void		SetOffset(int offsetx, int offsety){SetOffsetX(offsetx); SetOffsetY(offsety);}
 
-	inline	bool		IsCommentShow(){return m_bCommentShow;}
-	inline	void		SetCommentShow(bool bShow){m_bCommentShow = bShow;}
+	inline	bool		IsSubtitle(){return this->m_strCommentFlag == _TEXT("subtitle");}
+	inline	void		SetSubtitle(bool bSt){this->m_strCommentFlag = bSt?_TEXT("subtitle"):_TEXT("");}
 
-	inline	tstring		GetStrComment(){return m_strComment;}
-	inline	void		SetStrComment(tstring comment){m_strComment = comment;}
-	inline	LOGFONT		&GetCommentFont(){return m_lfCommentFont;}
-	inline	void		SetCommentFont(LOGFONT logfont){m_lfCommentFont = logfont;}
-	inline	COLORREF	GetCommentColor(){return m_crCommentColor;}
-	inline	void		SetCommentColor(COLORREF cr){m_crCommentColor = cr;}
-	inline	bool		IsTransparent(){return m_bTransparent;}
-	inline	void		SetTransparent(bool trans){m_bTransparent = trans;}
-	inline	COLORREF	GetCommentBkColor(){return m_crCommentBkColor;}
-	inline	void		SetCommentBkColor(COLORREF cr){m_crCommentBkColor = cr;}
-
-	inline	bool		IsBorderShow(){return m_bBorderShow;}
-	inline	void		SetBorderShow(bool show){m_bBorderShow = show;}
-	inline	int			GetBorderSize(){return m_nBorderSize;}
-	inline	void		SetBorderSize(int size){m_nBorderSize = size;}
-	inline	int			GetBorderStyle(){return m_nBorderStyle;}
-	inline	void		SetBorderStyle(int style){m_nBorderStyle = style;}
-	inline	COLORREF	GetBorderColor(){return m_crBorderColor;}
-	inline	void		SetBorderColor(COLORREF cr){m_crBorderColor = cr;}
-
-	inline	int			GetCommentFormat(){return m_nFormat;}
-	inline	void		SetCommentFormat(int format){m_nFormat = format;}
-
-	inline	HBITMAP		&GetCommentBitmap(){return m_hBitmap;}
-	inline	void		SetCommentBitmap(HBITMAP bm){if(m_hBitmap)DeleteObject(m_hBitmap); m_hBitmap=bm;}
-	inline	int			GetCommentRop(){return m_nRop;}
-	inline	void		SetCommentRop(int rop){m_nRop = rop;}
-
-	inline	int			GetPosX(){return m_nPosX;}
-	inline	void		SetPosX(int pos){m_nPosX = pos;}
-	inline	int			GetPosY(){return m_nPosY;}
-	inline	void		SetPosY(int pos){m_nPosY = pos;}
-
-	inline	int			GetPosition(){return m_nPosition;}
-	inline	void		SetPosition(int pos){m_nPosition = pos;}
-	inline	SIZE		&GetOffset(){return m_sizeOffset;}
-	inline	void		SetOffset(SIZE offset){m_sizeOffset = offset;}
-	inline	void		SetOffsetX(int offset){m_sizeOffset.cx = offset;}
-	inline	void		SetOffsetY(int offset){m_sizeOffset.cy = offset;}
-	inline	bool		IsExcludeTitle(){return m_bExcludeTitle;}
-	inline	void		SetExcludeTitle(bool et){m_bExcludeTitle = et;}
-
-	inline	bool		IsDragMode(){return m_bDragMode;}
-	inline	void		SetDragMode(bool drag){m_bDragMode = drag; }
-	inline	bool		IsDragEnable(){return m_bDragEnable;}
-	inline	void		SetDragEnable(bool drag){m_bDragEnable = drag; }
-
-	inline	bool		IsSubtitle(){return m_nCommentFlag == 1;}
-	inline	void		SetSubtitle(bool bSt){m_nCommentFlag = bSt?1:0;}
-
-	inline	int			GetCommentFlag(){return m_nCommentFlag;}
-	inline	void		SetCommentFlag(int flag){m_nCommentFlag = flag;}
-
-	inline	bool		IsConfined(){return (m_nPosition == kCommentDataRegion || m_nPosition >=kCommentLeftIn); }
+	inline	bool		IsConfined(){return (this->m_nPosition == kCommentDataRegion || this->m_nPosition >=kCommentLeftIn); }
 };
 
 Declare_Namespace_End

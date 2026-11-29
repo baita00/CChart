@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,25 +12,25 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
-#ifndef _CMYMEMDC_H
-#define _CMYMEMDC_H
+#ifndef __CMYMEMDC_H__
+#define __CMYMEMDC_H__
 
 #include <windows.h>
 #include "CChartNameSpace.h"
 
 Declare_Namespace_CChart
 
-class CMyMemDC
+class CMemoryDC
 {
 public:
-	CMyMemDC();
-	CMyMemDC(HDC hDC, HBITMAP hBitmap = NULL, RECT *lpRect = NULL);
-	virtual ~CMyMemDC();
+	CMemoryDC();
+	CMemoryDC(HDC hDC, HBITMAP hBitmap = NULL, const RECT *lpRect = NULL);
+	virtual ~CMemoryDC();
 
 public:
 	void			Update();
@@ -40,26 +40,43 @@ public:
     // Allow usage as a Handle    
     operator HDC();
 	// Allow usage as a pointer    
-    CMyMemDC* operator->();  
+    CMemoryDC* operator->();  
     // Allow usage as a pointer    
-    operator CMyMemDC*();
+    operator CMemoryDC*();
 
 protected:
-	RECT			m_rtRect;
+	struct			stParaMemoryDC;
+	stParaMemoryDC	*m_pPara;
+
+public:
 	HDC				m_hOriginDC;
-	HBITMAP			m_hBmp;
-	HBITMAP			m_hOldBmp;
-
 	HDC				m_hDC;
+	// update when destruction
+	bool			m_bAutoUpdate;
 
 public:
-	void			CreateMemDC(HDC hDC, HBITMAP hBitmap, RECT *lpRect);
+	void			CreateMemDC(HDC hDC, HBITMAP hBitmap, const RECT *lpRect);
 
 public:
-	static	HBITMAP	HBitmapFromDC(HDC hDC);
-	static	HBITMAP	HBitmapFromWnd(HWND hWnd);
 	static	HBITMAP	CopyHBitmap(HBITMAP hSourceHbitmap);
 };
+
+class	CMyMemDC : public CMemoryDC
+{
+public:
+	CMyMemDC();
+	CMyMemDC(HDC hDC, HBITMAP hBitmap = NULL, const RECT *lpRect = NULL);
+	virtual	~CMyMemDC();
+
+public:
+	static bool	IsDeepMode();
+	static void	SetDeepMode(bool deep);
+};
+
+//Get original dc from the memdc
+//Here the hMemDC is get from CMemoryDC, but cannot get back
+HDC		RestoreFromMemDC(HDC hMemDC);
+bool	IsMemDC(HDC hDC);
 
 Declare_Namespace_End
 

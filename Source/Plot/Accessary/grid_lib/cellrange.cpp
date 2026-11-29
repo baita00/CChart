@@ -1,5 +1,7 @@
 #include "cellrange.h"
 
+namespace NsMyGrid{
+
 CCellRange::CCellRange()
 {
 	m_cellID.x = m_cellID.y = -1;
@@ -106,4 +108,6 @@ int CCellRange::GetRight() const
 int CCellRange::GetBottom() const
 {
 	return m_cellID.y + cy;
+}
+
 }

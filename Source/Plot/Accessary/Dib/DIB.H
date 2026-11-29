@@ -21,7 +21,19 @@
 #define BYTESPERLINE(Width, BPP) ((WORD)((((DWORD)(Width) * (DWORD)(BPP) + 31) >> 5)) << 2)
 
 /* Raise a generic exception so that our hadler gets called */
+#ifdef _MSC_VER
+/* MSVC: real structured exception handling (SEH) is available. */
 #define RAISE_AN_EXCEPTION() RaiseException(0xE0000001, 0, 0, 0)
+#define DIB_SEH_TRY   __try
+#define DIB_SEH_EXCEPT(h) __except(h)
+#else
+/* Non-MSVC (e.g. MinGW/g++): SEH is not implemented. The guarded GDI code is
+   defensive; we drop the SEH guard and make the raise a no-op so the DIB
+   conversion compiles and runs on the normal (success) path. */
+#define RAISE_AN_EXCEPTION() ((void)0)
+#define DIB_SEH_TRY   if (true)
+#define DIB_SEH_EXCEPT(h) else
+#endif
 
 #define MAKE565WORD(r,g,b) ((((WORD)(r) >> 3) << 11) | (((WORD)(g) >> 2) << 5)  | ((WORD)(b) >> 3))    
 

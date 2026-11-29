@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -37,11 +37,19 @@ protected:
 	std::vector<CAxisImpl *>	m_vpAxis;
 	bool						m_bReactAxes;
 
+	DECLARE_SETTING_FUNCS(CAxes);
+	DECLARE_MYSERIAL(CAxes);
+
+	DECLARE_FIELD_BOOL_V(bool, ForceUpdateAxes, b);
+	DECLARE_FIELD_BOOL_V(bool, ForceUpdateXAxesOnce, b);
+	DECLARE_FIELD_BOOL_V(bool, ForceUpdateYAxesOnce, b);
+
 public:
-	inline	bool		IsReactAxes() {return m_bReactAxes;}
-	inline	void		SetReactAxes(bool react) { m_bReactAxes = react; }
-	inline	int			GetAxesCount( )const{ return (int)m_vpAxis.size(); }
-	inline	CAxisImpl	*GetAxis( int which ) { if( which >= 0 && which < (int)m_vpAxis.size() ) return m_vpAxis[which]; else return NULL; }
+	inline	bool		IsReactAxes() {return this->m_bReactAxes;}
+	inline	void		SetReactAxes(bool react) { this->m_bReactAxes = react; }
+	inline	int			GetAxesCount( )const{ return (int)this->m_vpAxis.size(); }
+	inline	CAxisImpl	*GetAxis( int which ) { if( which >= 0 && which < (int)this->m_vpAxis.size() ) return this->m_vpAxis[which]; else return NULL; }
+	inline	CAxisImpl	*GetAxisConst( int which ) const { if( which >= 0 && which < (int)this->m_vpAxis.size() ) return this->m_vpAxis[which]; else return NULL; }
 
 	virtual	CAxisImpl	*AddAxis( int location );
 	virtual	CAxisImpl	*NewAxis()=0;
@@ -54,7 +62,7 @@ public:
 	//	void				RejectAxisByLocation(int location);
 	void				DeleteAxis( int which );
 	//	void				RejectAllAxes();
-	void				DeleteAllAxes();
+	void				DeleteAxes();
 	void				DeletaAxesExcept(vector<int> locations);
 	void				DeleteAxisByLocation(int location);
 	//void				DeleteAddtionalAxes();
@@ -68,8 +76,10 @@ public:
 	int					GetIndexOfPrevVisibleAxis(int idxCurr);
 	bool				IsXTime();
 	void				SetXToTime(bool set);
+	tstring				GetXTimeFormat();
 	bool				IsYTime();
 	void				SetYToTime(bool set);
+	tstring				GetYTimeFormat();
 	vector<CAxisImpl *>		GetXAxes();
 	vector<CAxisImpl *>		GetYAxes();
 	vector<CAxisImpl *>		GetAxes();

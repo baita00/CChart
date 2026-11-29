@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -23,6 +23,7 @@
 #include "../ColorControl.h"
 
 Declare_Namespace_CChart
+template<class PlotImplT> struct DataSettingParam;
 
 template<class PlotImplT>
 void SetupDataForMarkers(HWND hWnd, PlotImplT *plot, int whichDataSet)
@@ -52,9 +53,9 @@ void SetupDataForMarkers(HWND hWnd, PlotImplT *plot, int whichDataSet)
 		SendDlgItemMessage(hWnd, IDC_DS_MARKER_SHAPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("Cross"));
 		SendDlgItemMessage(hWnd, IDC_DS_MARKER_SHAPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("Color Bar"));
 		SendDlgItemMessage(hWnd, IDC_DS_MARKER_SHAPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("Dot"));
+		SendDlgItemMessage(hWnd, IDC_DS_MARKER_SHAPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("Star"));
 		break;
 	case kLangChinese:
-		SendDlgItemMessage(hWnd, IDC_DS_MARKER_SHAPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("无标记"));
 		SendDlgItemMessage(hWnd, IDC_DS_MARKER_SHAPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("圆圈"));
 		SendDlgItemMessage(hWnd, IDC_DS_MARKER_SHAPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("竖直方块"));
 		SendDlgItemMessage(hWnd, IDC_DS_MARKER_SHAPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("斜方块"));
@@ -66,13 +67,15 @@ void SetupDataForMarkers(HWND hWnd, PlotImplT *plot, int whichDataSet)
 		SendDlgItemMessage(hWnd, IDC_DS_MARKER_SHAPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("正十字"));
 		SendDlgItemMessage(hWnd, IDC_DS_MARKER_SHAPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("颜色棒"));
 		SendDlgItemMessage(hWnd, IDC_DS_MARKER_SHAPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("点"));
+		SendDlgItemMessage(hWnd, IDC_DS_MARKER_SHAPE, CB_ADDSTRING, 0, (LPARAM)_TEXT("星"));
+		SendDlgItemMessage(hWnd, IDC_DS_MARKER_SHAPE, CB_ADDSTRING, 0, (LPARAM)_TEXT(""));
 		break;
 	}
 	SendDlgItemMessage(hWnd, IDC_DS_MARKER_SHAPE, CB_SETCURSEL, (WPARAM)plot->GetMarkerType(plot->GetDataID(whichDataSet)), 0);
 	ostr<<plot->GetMarkerSize(plot->GetDataID(whichDataSet));
 	str=ostr.str();
 	SendDlgItemMessage(hWnd, IDC_DS_MARKER_SIZE, WM_SETTEXT, 0, (LPARAM)str.c_str());
-	SendDlgItemMessage(hWnd, IDC_DS_MARKER_FILL, BM_SETCHECK, plot->GetMarkerFillState(plot->GetDataID(whichDataSet)), 0);
+	SendDlgItemMessage(hWnd, IDC_DS_MARKER_FILL, BM_SETCHECK, plot->IsMarkerFill(plot->GetDataID(whichDataSet)), 0);
 	num = plot->GetMarkerFrequency(plot->GetDataID(whichDataSet));
 	if(num == 0)
 	{
@@ -139,7 +142,7 @@ void SaveDataForMarkers(HWND hWnd, PlotImplT *plot, int whichDataSet)
 	GetWindowText(GetDlgItem(hWnd, IDC_DS_MARKER_SIZE), strtmp, nMaxString);
 	plot->SetMarkerSize(plot->GetDataID(whichDataSet), _ttoi(strtmp));
 	check = SendDlgItemMessage(hWnd, IDC_DS_MARKER_FILL, BM_GETCHECK, 0, 0);
-	plot->SetMarkerFillState(plot->GetDataID(whichDataSet), check==BST_CHECKED);
+	plot->SetMarkerFill(plot->GetDataID(whichDataSet), check==BST_CHECKED);
 	
 	if( IsDlgButtonChecked(hWnd, IDC_DS_MARKER_FREQ_EVERY) == BST_CHECKED)
 	{

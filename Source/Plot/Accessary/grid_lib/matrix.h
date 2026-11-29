@@ -4,6 +4,8 @@
 #include "array.h"
 #include "variant.h"
 
+namespace NsMyGrid{
+
 template <class T>
 class CMyMatrix
 {
@@ -236,6 +238,8 @@ protected:
 	CMyArray<CMyVariant> m_lines;
 	int m_nColSize;
 };
+
+}
 
 #endif
 

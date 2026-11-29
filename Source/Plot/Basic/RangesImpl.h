@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -39,6 +39,8 @@ public:
 	void				GetPlotRanges( );
 
 	bool				IsRangeUpdateNeeded();
+	bool				IsXRangeChanged();
+	bool				IsYRangeChanged();
 
 	void				ZoomRangeX( double fFact ){m_X1(ZoomRange, fFact);}
 	void				ZoomRangeY( double fFact ){m_Y1(ZoomRange, fFact);}
@@ -72,15 +74,21 @@ void	CRangesImpl<PlotImplT>::CalcEqualRange(double xRange[2], double yRange[2])
 	
 	double optRange[2];
 	// need to set the axis range and tickcount
-	if(IsFloatXTicks() || IsFloatYTicks())
+	if(IsXFloatTicks() || IsYFloatTicks())
 	{
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+		memcpy_s(optRange, 2*sizeof(double), range, 2*sizeof(double));
+#else
 		memcpy(optRange, range, 2*sizeof(double));
+#endif
 		nTicks = GetXTickCount();
 		tickMin = GetXTickMin();
 		tickMax = GetXTickMax();
 		RegulateTicks(optRange[0], optRange[1], nTicks, nMinorTicks, tickMin, tickMax);
 		SetXTickCount(nTicks);
 		SetYTickCount(nTicks);
+		SetXMinorTickCount(nMinorTicks); // [FIX FT9] FloatTick branch dropped minor count
+		SetYMinorTickCount(nMinorTicks); // [FIX FT9]
 		SetXTickMin(tickMin); SetXTickMax(tickMax);
 		SetYTickMin(tickMin); SetYTickMax(tickMax);
 	}
@@ -89,7 +97,11 @@ void	CRangesImpl<PlotImplT>::CalcEqualRange(double xRange[2], double yRange[2])
 		nTicks = GetXTickCount();
 		nMinorTicks = GetXMinorTickCount();
 		GetOptimalRange( range, optRange, &nTicks, &nMinorTicks, false, true, true, true, false, false );
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+		memcpy_s(range,2*sizeof(double), optRange,2*sizeof(double));
+#else
 		memcpy(range, optRange,2*sizeof(double));
+#endif
 		GetOptimalRange( range, optRange, &nTicks, &nMinorTicks, false, true, true, true, false, false );
 		SetXTickCount(nTicks);
 		SetXMinorTickCount(nMinorTicks);
@@ -112,8 +124,8 @@ void	CRangesImpl<PlotImplT>::GetPlotRange( double *xRange, double *yRange )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 
-	bool bXStatic = IsStaticXRange();
-	bool bYStatic = IsStaticYRange();
+	bool bXStatic = IsXStaticRange();
+	bool bYStatic = IsYStaticRange();
 	if(bXStatic)
 	{
 		GetXRange(xRange);
@@ -133,15 +145,6 @@ void	CRangesImpl<PlotImplT>::GetPlotRange( double *xRange, double *yRange )
 		if(!bYStatic)GetYRange(yRange);
 		goto myrngret;
 	}
-
-/*	if(GetDataSetCount() <= 0)
-	{
-		SetXRange(0.0, 1.0);
-		SetYRange(0.0, 1.0);
-		memcpy(xRange, m_pfXRange, 2*sizeof(double));
-		memcpy(yRange, m_pfYRange, 2*sizeof(double));
-		return;
-	}*/
 	
 	// new conditions
 	//if(GetClsRange(0)->IsRangeChanged() && !IsXRangeSet() && IsXAutoRange())
@@ -179,7 +182,7 @@ void	CRangesImpl<PlotImplT>::GetPlotRange( double *xRange, double *yRange )
 //		GetYDataRange(yRange);
 //	}
 	// Set equally range
-	if( m_bEqualXYRange )
+	if( this->m_bEqualXYRange )
 	{
 		double lxr[2], lyr[2];
 		GetLastPlotRange(lxr, lyr);
@@ -210,8 +213,18 @@ myrngret:
 	pT->SetNewDataComming(false);
 	pT->SetFirstDraw(false);
 
-	SetLastXPlotRange(GetXRange());
-	SetLastYPlotRange(GetYRange());
+	if(IsXRangeChanged())
+	{
+		SetLastXPlotRange(GetXRange());
+		pT->SetForceUpdateXAxesOnce(true);
+	}
+	if(IsYRangeChanged())
+	{
+		SetLastYPlotRange(GetYRange());
+		pT->SetForceUpdateYAxesOnce(true);
+	}
+
+//	pT->RefreshDbData();
 
 }
 
@@ -253,6 +266,20 @@ bool	CRangesImpl<PlotImplT>::IsRangeUpdateNeeded()
 }
 
 template <class PlotImplT>
+bool	CRangesImpl<PlotImplT>::IsXRangeChanged()
+{
+	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	return GetClsRange(0)->IsRangeChanged();
+}
+
+template <class PlotImplT>
+bool	CRangesImpl<PlotImplT>::IsYRangeChanged()
+{
+	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	return GetClsRange(1)->IsRangeChanged();
+}
+
+template <class PlotImplT>
 double		CRangesImpl<PlotImplT>::GetMajorTickPosValue( int whichDim, int whichTick )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
@@ -267,7 +294,7 @@ double		CRangesImpl<PlotImplT>::GetMajorTickPosValue( int whichDim, int whichTic
 	int nTicks = (bX?GetXTickCount():GetYTickCount());
 	
 	// Assume user has checked the tick values first
-	if(!(bX?pT->IsFloatXTicks():pT->IsFloatYTicks()))
+	if(!(bX?pT->IsXFloatTicks():pT->IsYFloatTicks()))
 	{
 		range = (bX?xr[1]:yr[1]) - (bX?xr[0]:yr[0]);
 	}
@@ -277,7 +304,7 @@ double		CRangesImpl<PlotImplT>::GetMajorTickPosValue( int whichDim, int whichTic
 	}
 	
 	double startVal;
-	if(!(bX?pT->IsFloatXTicks():pT->IsFloatYTicks()))
+	if(!(bX?pT->IsXFloatTicks():pT->IsYFloatTicks()))
 	{
 		startVal = (bX?xr[0]:yr[0]);
 	}
@@ -328,16 +355,25 @@ bool		CRangesImpl<PlotImplT>::GetMinorTickPosValue( int whichDim, int whichMajor
 	int i;
 	if(!(bX?pT->IsXLogarithm():pT->IsYLogarithm()))
 	{
-		for(i=0; i<=(bX?GetXMinorTickCount():GetYMinorTickCount()); i++)
+		for(i=0; i<=(bX?GetXMinorTickCount():GetYMinorTickCount()); ++i)
 		{
 			fPos[i] = pos1 + i * (pos2 - pos1)/(bX?GetXMinorTickCount():GetYMinorTickCount());
 		}
 	}
 	else
 	{
-		for(i=0; i<=(bX?GetXMinorTickCount():GetYMinorTickCount()); i++)
+		// [FIX CM5] Stable difference-domain (log-sum-exp) identity for
+		// log10((1-t)*10^pos1 + t*10^pos2). The old pow(10,pos2) overflows
+		// at pos>=309 (INF-INF -> NaN); this form only evaluates
+		// pow(10, <=0), stays finite for every representable decade and
+		// is monotone by construction. i=0/n reproduce pos1/pos2 exactly.
+		double dd = pos2 - pos1;
+		double m = (dd > 0.0 ? dd : 0.0);
+		double nn = (double)(bX?GetXMinorTickCount():GetYMinorTickCount());
+		for(i=0; i<=(bX?GetXMinorTickCount():GetYMinorTickCount()); ++i)
 		{
-			fPos[i] = log10( pow(10, pos1) + i * ( pow(10, pos2)-pow(10, pos1) )/(bX?GetXMinorTickCount():GetYMinorTickCount() ) );
+			double t = (double)i / nn;
+			fPos[i] = (i==0) ? pos1 : (pos1 + m + log10(t*pow(10.0, dd-m) + (1.0-t)*pow(10.0, -m)));
 		}
 	}
 	

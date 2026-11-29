@@ -11,6 +11,8 @@
 #ifndef _CGRIDCELLSERIES_H
 #define _CGRIDCELLSERIES_H
 
+namespace NsMyGrid{
+
 class CGridCellSeries
 {
 public:
@@ -39,5 +41,7 @@ public:
 	bool						GetEditBoxCreated(){return m_bEditBoxCreated;}
 	void						SetEditBoxCreated(bool bCreated){m_bEditBoxCreated =bCreated;}
 };
+
+}
 
 #endif

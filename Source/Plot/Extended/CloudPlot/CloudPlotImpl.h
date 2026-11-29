@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -48,10 +48,14 @@ public:
 	CCloudPlotImpl();
 	virtual ~CCloudPlotImpl();
 
-public:
-	inline	bool		IsNoDataPlot(){return true;}
+	DECLARE_SETTING_FUNCS_FULL(CCloudPlotImpl);
+	DECLARE_MYSERIAL(CCloudPlotImpl);
+	DECLARE_CHILD_CREATING_NOREACT(CCloudPlotImpl);
 
-	RECT				AddtionalPlotRectAdjust(HDC hDC, RECT plotRect);
+public:
+	inline	bool		IsDatalessPlot(){return true;}
+
+	RECT				AddtionalPlotRectAdjust(HDC hDC, const RECT &plotRect);
 
 	void				GetDataRange1D( int whichDim, double *range );
 
@@ -60,29 +64,38 @@ public:
 public:
 	virtual	TCHAR*		GetTypeName(){return _TEXT("CloudPlot");}
 
-	virtual	void		FinalDraw( HDC hDC, RECT destRect );
+	virtual	void		FinalDraw( HDC hDC, const RECT &destRect );
 
 protected:
-	void		DrawBasic( HDC hDC, RECT destRect );
+	void		DrawBasic( HDC hDC, const RECT &destRect );
 	//void		DrawCloud(HDC hDC, RECT plotRect);
+	RECT		GetCloudRect( const RECT &plotRect );
 
 	void		SetAxisLegend(int location, bool set);
 	void		SetAllAxesLegend();
 
+	bool		InitCloud( HDC hDC, const RECT &destRect );
+
 public:
 	virtual	int			GetPlotDataCount( void );// { return ((CCloudLegendImpl *)m_pLegend)->GetLegends(); }
-	virtual tstring		GetAbsDataTitle( int which );
-	virtual tstring		GetAbsDataAppendix( int which );
+	virtual	int			GetVisiblePlotDataCount( void ) {return GetPlotDataCount();}
+	virtual	int			GetShownPlotDataCount( void ) {return GetPlotDataCount();}
+	virtual const	tstring		&GetAbsDataTitle( int which );
+	virtual const	tstring		&GetAbsDataAppendix( int which );
+	virtual const	tstring		&GetAbsVisibleDataTitle( int which ) {return GetAbsDataTitle(which);}
+	virtual const	tstring		&GetAbsVisibleDataAppendix( int which ) {return GetAbsDataAppendix(which);}
+	virtual const	tstring		&GetAbsShownDataTitle( int which ) {return GetAbsDataTitle(which);}
+	virtual const	tstring		&GetAbsShownDataAppendix( int which ) {return GetAbsDataAppendix(which);}
 	inline	void		SetXRange( double low, double high ) {SetContourXRange(low, high); CPlotImpl::SetXRange(low, high);}
 	inline	void		SetYRange( double low, double high ) {SetContourYRange(low, high); CPlotImpl::SetYRange(low, high);}
 	inline	bool		IsEmpty(){return GetFieldFcn()==0;}
 	inline	bool		CheckLogSafety(bool bX){return true;}
+	inline	int			GetMaxMarkerSize(){return 0;}
 	
 	void		GetPlotRange( double *xRange, double *yRange );
 
 public:
-	void		MyLock(){}
-	void		MyUnlock(){}
+	static	void	MyBarDraw(HDC hDC, const RECT &barRect, bool bX, void *pData);
 };
 
 class CCloudPlotImplI : public CCloudPlotImpl,
@@ -93,8 +106,13 @@ public:
 	CCloudPlotImplI();
 	virtual	~CCloudPlotImplI();
 
+	DECLARE_SETTING_FUNCS_FULL(CCloudPlotImplI);
+	DECLARE_MYSERIAL(CCloudPlotImplI);
+	DECLARE_CHILD_CREATING(CCloudPlotImplI);
+
 public:
 //	bool	ShowDlgBySelection(HDC hDC);
+
 };
 
 void	InitPageParaSpecial(CCloudPlotImplI *plot, vPagePara &vPP);

@@ -1,0 +1,4 @@
+用于 x64 的 Microsoft (R) C/C++ 优化编译器 19.44.35229 版
+版权所有(C) Microsoft Corporation。保留所有权利。
+
+TDGL.cpp

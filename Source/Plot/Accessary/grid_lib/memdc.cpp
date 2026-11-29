@@ -1,5 +1,7 @@
 #include "memdc.h"
 
+namespace NsMyGrid{
+
 CGridMemDC::CGridMemDC(HDC hdc, HBRUSH hBkgnd)
 {
 	::GetClipBox(hdc, &m_rc);
@@ -41,4 +43,6 @@ CGridMemDC::~CGridMemDC()
 void CGridMemDC::SetBkgBrush(HBRUSH hBrush)
 {
 	m_hBkgnd = hBrush;
+}
+
 }

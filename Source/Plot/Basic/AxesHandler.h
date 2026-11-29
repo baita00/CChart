@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,12 +12,13 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
 #pragma once
+#include "AxisImpl.h"   // CAxisImpl used below
 #include <windows.h>
 
 #include "CChartNameSpace.h"
@@ -148,7 +149,7 @@ bool	CAxesHandler<HandlerT>::LButtonDown( HDC hDC, POINT point, UINT ctrlKey )
 		pT->GetPlot()->RegionIdentifyEx(hDC, point, bLegend, centerAxis);
 		if(centerAxis>=0)
 		{
-			pT->GetPlot()->GetAxisByLocation(centerAxis)->SetSelected(!pT->GetPlot()->GetAxisByLocation(centerAxis)->IsSelected());
+			CAxis* pAxisCL = pT->GetPlot()->GetAxisByLocation(centerAxis); if(pAxisCL)pAxisCL->SetSelected(!pAxisCL->IsSelected());
 			needUpdate = true;
 			pT->SetMsgHandled(true);
 			
@@ -197,7 +198,8 @@ bool	CAxesHandler<HandlerT>::MouseMove( HDC hDC, POINT point, UINT ctrlKey )
 	int region = pT->GetPlot()->RegionIdentify(hDC, point);
 	if(region == kXYRegionLeft || region == kXYRegionRight || region == kXYRegionTop || region == kXYRegionBottom)
 	{
-		if(!pT->GetPlot()->GetAxisByRegion(region)->IsLighted())needUpdate = true;
+		CAxis* pAxis = pT->GetPlot()->GetAxisByRegion(region);
+		if(pAxis && !pAxis->IsLighted())needUpdate = true;
 		pT->GetPlot()->UnlightAll(true, false, true);
 		pT->GetPlot()->SetLightDataRegion(false);
 
@@ -214,9 +216,10 @@ bool	CAxesHandler<HandlerT>::MouseMove( HDC hDC, POINT point, UINT ctrlKey )
 		pT->GetPlot()->RegionIdentifyEx(hDC, point, bLegend, centerAxis);
 		if(centerAxis>=0)
 		{
-			if(!pT->GetPlot()->GetAxisByLocation(centerAxis)->IsLighted())needUpdate = true;
+			CAxis* pAxisCL = pT->GetPlot()->GetAxisByLocation(centerAxis);
+			if(pAxisCL && !pAxisCL->IsLighted())needUpdate = true;
 			pT->GetPlot()->UnlightAllAxis();
-			pT->GetPlot()->GetAxisByLocation(centerAxis)->SetLighted(true);
+			if(pAxisCL)pAxisCL->SetLighted(true);
 			pT->SetMsgHandled(true);
 			
 			pT->m_nOldRegionMM = region;

@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -37,37 +37,90 @@ void	CRangeImpl::SetOptimalRange( double low, double high )
 {
 	double range[2], optRange[2];
 	range[0] = low; range[1] = high;
-	int optMajorTicks, optMinorTicks;
-	GetOptimalRange( range, optRange, &optMajorTicks, &optMinorTicks, false, 
-		m_bOptimalExactRange,
-		m_bOptimalZeroRepair,
-		m_bOptimalSymetryRepair,
-		m_bOptimalLExtend,
-		m_bOptimalUExtend);
+	int optMajorTicks=m_nMajorTicks, optMinorTicks=m_nMinorTicks;
+	if(!m_bRangeByInterval)
+	{
+		GetOptimalRange( range, optRange, &optMajorTicks, &optMinorTicks, false, 
+			m_bOptimalExactRange,
+			m_bOptimalZeroRepair,
+			m_bOptimalSymetryRepair,
+			m_bOptimalLExtend,
+			m_bOptimalUExtend);
+	}
+	else
+	{
+		GetOptimalRangeByInterval( range, optRange, m_fTicksInterval, &optMajorTicks, &optMinorTicks);
+	}
 	
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)	
+	memcpy_s(m_pfPlotRange, 2*sizeof(double), optRange, 2*sizeof(double));
+#else
 	memcpy(m_pfPlotRange, optRange, 2*sizeof(double));
+#endif
 	m_nMajorTicks = optMajorTicks;
 	m_nMinorTicks = optMinorTicks;
 }
 
+void	CRangeImpl::ConfineRange(double *range, const double *edgeRange)
+{
+	if(range[0]<edgeRange[0])range[0]=edgeRange[0];
+	if(range[1]>edgeRange[1])range[1]=edgeRange[1];
+}
+
 void	CRangeImpl::SetRange( double low, double high, bool bRangeSet )
 {
+	// [FIX CM2] UI dialogs feed log10(0)/log10(-1) straight into this
+	// setter. Reject NaN / INF / overflow instead of poisoning the range.
+	if(!(low == low && high == high) || fabs(low) > 1.0e300 || fabs(high) > 1.0e300)return;
+	// [FIX CM7] A zero-width axis collapses every point and tick onto
+	// the frame edge; give it a finite span (0.5 decade for log axes).
+	if(high <= low)
+	{
+		double mid = 0.5*(low+high);
+		double half = IsLogarithm()?0.5:fmax(0.5, 0.05*fabs(mid));
+		low = mid-half; high = mid+half;
+	}
 	m_pfPlotRange[0] = low;
 	m_pfPlotRange[1] = high;
 	SetRangeSet(bRangeSet);
 	
 	double outRange[2];
 
-	if(!IsFloatTicks())
+	// [FIX CM1][FIX CM6] Manual log ranges keep the decade grid: snap to
+	// floor/ceil, derive (decades-1) major + 9 minor ticks, and NEVER let
+	// the linear nice-number optimiser (or a float-tick frame) replace
+	// them. Linear axes are completely untouched.
+	if(IsLogarithm())
+	{
+		double lo = floor(low), hi = ceil(high);
+		if(hi <= lo)hi = lo + 1.0;
+		m_pfPlotRange[0] = lo;
+		m_pfPlotRange[1] = hi;
+		int decades = (int)(hi - lo);
+		if(m_bAutoMajorTick)SetTickCount(decades-1);
+		if(m_bAutoMinorTick)SetMinorTickCount(9);
+		SetTickMin(lo);
+		SetTickMax(hi);
+	}
+	else if(!IsFloatTicks())
 	{
 		double range[2];
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+		memcpy_s(range, 2*sizeof(double), m_pfPlotRange, 2*sizeof(double));
+#else
 		memcpy(range, m_pfPlotRange, 2*sizeof(double));
+#endif
 		if(fabs(GetAtom())!=0.0 && fabs(GetAtom())!=1.0)
 		{
 			range[0]=(range[0]-GetAtomZero())/(GetAtom());
 			range[1]=(range[1]-GetAtomZero())/(GetAtom());
 		}
-		GetOptimalRangeExact(range, outRange, &m_nMajorTicks, &m_nMinorTicks);
+
+		int nMajor, nMinor;
+		GetOptimalRangeExact(range, outRange, &nMajor, &nMinor);
+		if(m_bAutoMajorTick)m_nMajorTicks = nMajor;
+		if(m_bAutoMinorTick)m_nMinorTicks = nMinor;
+
 		if(fabs(GetAtom())!=0.0 && fabs(GetAtom())!=1.0)
 		{
 			outRange[0]=outRange[0]*(GetAtom())+(GetAtomZero());
@@ -84,7 +137,21 @@ void	CRangeImpl::SetRange( double low, double high, bool bRangeSet )
 			realGap = m_fTickGap / GetAtom();
 		}
 
-		if(!m_bGapDetermined)RegulateTicks(m_pfPlotRange[0], m_pfPlotRange[1], m_nMajorTicks, m_nMinorTicks, m_fTickMin, m_fTickMax);
+		if(!m_bGapDetermined) // [FIX FT9] mirror the Atom transform used by the gap branch
+		{
+			if(fabs(GetAtom())!=0.0 && fabs(GetAtom())!=1.0)
+			{
+				RegulateTicks(v1, v2, m_nMajorTicks, m_nMinorTicks, m_fTickMin, m_fTickMax);
+				m_fTickMin = m_fTickMin*GetAtom() + GetAtomZero();
+				m_fTickMax = m_fTickMax*GetAtom() + GetAtomZero();
+			}
+			else
+			{
+				RegulateTicks(m_pfPlotRange[0]-GetAtomZero(), m_pfPlotRange[1]-GetAtomZero(), m_nMajorTicks, m_nMinorTicks, m_fTickMin, m_fTickMax);
+				m_fTickMin += GetAtomZero();
+				m_fTickMax += GetAtomZero();
+			}
+		}
 		else
 		{
 			if(fabs(GetAtom())!=0.0 && fabs(GetAtom())!=1.0)
@@ -100,6 +167,18 @@ void	CRangeImpl::SetRange( double low, double high, bool bRangeSet )
 				m_fTickMax += GetAtomZero();
 			}
 		}
+	}
+}
+
+void	CRangeImpl::SetRange( double low, double high, int nTicks, int nMinorTicks, bool bRangeSet/* =true */ )
+{
+	SetRange(low, high, bRangeSet);
+	// [FIX CM1] In log mode the 3-argument setter already chose decade
+	// tick counts; never overwrite them with linear optimiser output.
+	if(!IsLogarithm())
+	{
+		SetTickCount(nTicks);
+		SetMinorTickCount(nMinorTicks);
 	}
 }
 
@@ -128,15 +207,44 @@ void	CRangeImpl::CalcRange(double range[2], double dataRange[2], bool bNewDataCo
 	double pRange[2];
 	GetRange(pRange);
 
-	int nMajorT, nMinorT;
-	double realGap;
-	
+	int nMajorT=m_nMajorTicks, nMinorT=m_nMinorTicks;
+	double realGap = m_fTickGap; // [FIX CM4] Atom transform skipped on log axes; keep initialised
+
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+	memcpy_s(range, 2*sizeof(double), pRange, 2*sizeof(double));
+#else
 	memcpy(range, pRange, 2*sizeof(double));
+#endif
 	
 	double optRange[2];
 	if(IsExactRange())
 	{
-		if(!IsRangeSet())memcpy(range, dataRange, 2*sizeof(double));
+		if(!IsRangeSet())
+		{
+
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+			memcpy_s(range, 2*sizeof(double), dataRange, 2*sizeof(double));
+#else
+			memcpy(range, dataRange, 2*sizeof(double));
+#endif
+		}
+
+		// [FIX CM1][FIX CM6] Log axes are decade based even when the user
+		// selected an exact range: snap to floor/ceil and use decade ticks.
+		if(IsLogarithm())
+		{
+			range[0] = floor(range[0]);
+			range[1] = ceil(range[1]);
+			if(range[1] <= range[0])range[1] = range[0] + 1.0;
+			int decades = (int)(range[1] - range[0]);
+			if(IsAutoMajorTick())SetTickCount(decades-1);
+			if(IsAutoMinorTick())SetMinorTickCount(9);
+			SetTickMin(range[0]);
+			SetTickMax(range[1]);
+			SetRange(range);
+			SetRangeSet(true);
+			return;
+		}
 
 		if(fabs(GetAtom())!=0.0 && fabs(GetAtom())!=1.0)
 		{
@@ -193,11 +301,17 @@ void	CRangeImpl::CalcRange(double range[2], double dataRange[2], bool bNewDataCo
 	if(!IsRangeSet())
 	{
 		//GetDataRange(Range);
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+		memcpy_s(Range, 2*sizeof(double), dataRange, 2*sizeof(double));
+#else
 		memcpy(Range, dataRange, 2*sizeof(double));
+#endif
 		
 		// divide
 		realGap = m_fTickGap;
-		if(fabs(GetAtom())!=0.0 && fabs(GetAtom())!=1.0)
+		// [FIX CM4] Atom/AtomZero is a linear scale on DATA values; on
+		// log10 values it would rescale whole decades. Skip it for log axes.
+		if(!IsLogarithm() && fabs(GetAtom())!=0.0 && fabs(GetAtom())!=1.0)
 		{
 			Range[0]=(Range[0]-(GetAtomZero()))/(GetAtom());
 			Range[1]=(Range[1]-(GetAtomZero()))/(GetAtom());
@@ -206,7 +320,11 @@ void	CRangeImpl::CalcRange(double range[2], double dataRange[2], bool bNewDataCo
 		
 		if(IsFloatTicks())
 		{
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+			memcpy_s(range, 2*sizeof(double), Range, 2*sizeof(double));
+#else
 			memcpy(range, Range, 2*sizeof(double));
+#endif
 
 			if(!m_bGapDetermined)RegulateTicks(Range[0], Range[1], m_nMajorTicks, m_nMinorTicks, m_fTickMin, m_fTickMax);
 			else
@@ -228,12 +346,23 @@ void	CRangeImpl::CalcRange(double range[2], double dataRange[2], bool bNewDataCo
 		{
 			if(!(IsLogarithm()))
 			{
-				GetOptimalRange( Range, range, &nMajorT, &nMinorT, true,
-					IsOptimalExactRange(),
-					IsOptimalZeroRepair(),
-					IsOptimalSymetryRepair(),
-					IsOptimalLExtend(),
-					IsOptimalUExtend() );
+				if(!m_bRangeByInterval)
+				{
+					GetOptimalRange( Range, range, &nMajorT, &nMinorT, true,
+						IsOptimalExactRange(),
+						IsOptimalZeroRepair(),
+						IsOptimalSymetryRepair(),
+						IsOptimalLExtend(),
+						IsOptimalUExtend() );
+				}
+				else
+				{
+					GetOptimalRangeByInterval( Range, range, m_fTicksInterval, &nMajorT, &nMinorT);
+					//TCHAR str[128];
+					//_stprintf(str, _T("%g, %g, %g, %d, %d"), range[0], range[1], m_fTicksTnterval, nMajorT, nMinorT);
+					//MessageBox(NULL, str, _T("info"), MB_OK);
+				}
+				
 				if(IsAutoMajorTick())(SetTickCount(nMajorT));
 				if(IsAutoMinorTick())(SetMinorTickCount(nMinorT));
 			}
@@ -248,10 +377,18 @@ void	CRangeImpl::CalcRange(double range[2], double dataRange[2], bool bNewDataCo
 				(SetTickMin(range[0]));
 				(SetTickMax(range[1]));
 			}
+			// [FIX CM6] Dense ticks would fold the 9 log minor ticks into
+			// non-decade major labels; ignore the switch on log axes.
+			if(m_bDenseTicks && !IsLogarithm())
+			{
+				SetTickCount( (GetTickCount()+1)*GetMinorTickCount()-1 );
+				SetMinorTickCount(1);
+			}
 		}
 		SetRangeSet(true);
 		// reverse
-		if(fabs(GetAtom())!=0.0 && fabs(GetAtom())!=1.0)
+		// [FIX CM4] no linear Atom scaling on log values
+		if(!IsLogarithm() && fabs(GetAtom())!=0.0 && fabs(GetAtom())!=1.0)
 		{
 			//Range[0] = floor(range[0]);
 			//Range[1] = ceil(range[1]);
@@ -270,8 +407,47 @@ void	CRangeImpl::CalcRange(double range[2], double dataRange[2], bool bNewDataCo
 			range[1] = max(m_pfPlotRange[1], m_fTickMax + m_fTickGap/2.0);
 		}
 */
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+		memcpy_s(pRange, 2*sizeof(double), range, 2*sizeof(double));
+#else
 		memcpy(pRange, range, 2*sizeof(double));
-		SetRange(pRange);
+#endif
+		if(m_bEdgeRangeEnable)
+		{
+			ConfineRange(pRange, m_pfEdgeRange);
+			double outRange[2];
+			int nTicks, nMinor;
+			// [FIX CM1] The edge-range bypass used to call the linear nice
+			// number optimiser and destroy the decade grid. Keep decades.
+			if(IsLogarithm())
+			{
+				outRange[0] = floor(pRange[0]);
+				outRange[1] = ceil(pRange[1]);
+				if(outRange[1] <= outRange[0])outRange[1] = outRange[0] + 1.0;
+				nTicks = (int)(outRange[1] - outRange[0]) - 1;
+				nMinor = 9;
+			}
+			else
+			{
+				GetOptimalRangeExact(pRange, outRange, &nTicks, &nMinor);
+			}
+			SetRange(outRange[0], outRange[1], nTicks, nMinor);
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+			memcpy_s(range, 2*sizeof(double), outRange, 2*sizeof(double));
+#else
+			memcpy(range, outRange, 2*sizeof(double));
+#endif
+		}
+		else
+		{
+			SetRange(pRange);
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+			memcpy_s(range, 2*sizeof(double), pRange, 2*sizeof(double));
+#else
+			memcpy(range, pRange, 2*sizeof(double));
+#endif
+		}
+		
 	}
 	else
 	{
@@ -366,14 +542,14 @@ bool		CRangeImpl::GetMinorTickPosValue( int whichMajor, double *fPos )
 	int i;
 	if(!(IsLogarithm()))
 	{
-		for(i=0; i<=(GetMinorTickCount()); i++)
+		for(i=0; i<=(GetMinorTickCount()); ++i)
 		{
 			fPos[i] = pos1 + i * (pos2 - pos1)/(GetMinorTickCount());
 		}
 	}
 	else
 	{
-		for(i=0; i<=(GetMinorTickCount()); i++)
+		for(i=0; i<=(GetMinorTickCount()); ++i)
 		{
 			fPos[i] = log10( pow(10, pos1) + i * ( pow(10, pos2)-pow(10, pos1) )/(GetMinorTickCount() ) );
 		}

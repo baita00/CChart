@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -23,8 +23,8 @@
 #include "../../Axis.h"
 #include "../../Axes.h"
 #include "../../Plot.h"
-#include "../../PlotData.h"
-#include "../../PlotDataMarker.h"
+#include "../../PlotData/PlotData.h"
+#include "../../PlotData/PlotDataMarker.h"
 #include "../../Legend.h"
 
 Declare_Namespace_CChart
@@ -102,7 +102,7 @@ const int		kMenuBorder				=	kMenuDataRegion + nDataRegionSizes;
 const int		kMenuBackgroundRange	=	100;
 
 // for legend
-const int		nMenuLegendMaxColumn	=	5;
+const int		nMenuLegendMaxColumn	=	8;
 const int		nMenuLegendFeature		=	5;
 //const int		nMenuLegendPositionCount=	13;
 const int		kMenuLegend				=	kMenuBackground+kMenuBackgroundRange;
@@ -128,7 +128,12 @@ const int		kMenuMarkerFrequency	=	(kMenuMarkerSize+nMarkerSizes);
 const int		nMenuMarkerFrequency	=	4;
 
 const int		kMenuDataManagement		=	(kMenuMarker + kMenuMarkerFrequency + nMenuMarkerFrequency);
-const int		nMenuDataManagement		=	10;
+const int		kMenuDataManageSwap		=	kMenuDataManagement + 3;
+const int		kMenuDataManageSort		=	kMenuDataManageSwap + 1;
+const int		nMenuDataManageSort		=	4;
+const int		kMenuDataManagePtCmt	=	kMenuDataManageSort	+ nMenuDataManageSort;
+const int		kMenuDataManageRemain	=	kMenuDataManagePtCmt + 1;
+const int		nMenuDataManagement		=	12;
 
 const int		kMenuDataProcessing		=	(kMenuDataManagement + nMenuDataManagement);
 const int		nMenuDataProcessing		=	20;
@@ -164,11 +169,12 @@ const	int		nMenuOscillo = nMenuOscilloStart + nMenuOscilloCursors + nMenuOscillo
 // for status
 const	int		kMenuStatus				=	kMenuOscillo + nMenuOscillo;
 const	int		kMenuStatusExtraFunciton=	kMenuStatus+2;
-const	int		kMenuStatusEFRangeDrag	=	kMenuStatusExtraFunciton + 3;
+const	int		kMenuStatusEFRangeZoom	=	kMenuStatusExtraFunciton + 2;
+const	int		kMenuStatusEFRangeDrag	=	kMenuStatusEFRangeZoom + 5;
 const	int		kMenuStatusPointSelection	=	kMenuStatusEFRangeDrag + 4;
-const	int		nMenuStatusExtraFunction=	10;
+const	int		nMenuStatusExtraFunction=	25;
 const	int		kMenuStatusTooltip		=	kMenuStatusExtraFunciton+nMenuStatusExtraFunction;
-const	int		nMenuStatusTooltip		=	7;
+const	int		nMenuStatusTooltip		=	kDesCount + 2;
 const	int		kMenuStatusFloatTicks	=	kMenuStatusTooltip + nMenuStatusTooltip;
 const	int		nMenuStatusFloatTicks	=	2;
 const	int		kMenuStatusEqual		=	kMenuStatusFloatTicks + nMenuStatusFloatTicks;

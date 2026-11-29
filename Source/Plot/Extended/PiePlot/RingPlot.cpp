@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -36,8 +36,20 @@ void		CRingPlot::SetDefaults()
 	m_fInnerRatio = 0.6;
 }
 
-void		CRingPlot::CopySettings(CRingPlot *plot)
+void		CRingPlot::CopySettings(const CRingPlot *src)
 {
-	m_fInnerRatio = plot->m_fInnerRatio;
+	DECLARE_MEMBER_SET(InnerRatio, f);
+}
+
+void		CRingPlot::CopyAll(const CRingPlot *src)
+{
+	DECLARE_MEMBER_SET(InnerRatio, f);
+}
+
+void		CRingPlot::Serialize(CMyArchive &ar)
+{
+	DECLARE_SERIAL_HEADER(ForRingPlot);
+
+	DECLARE_SERIAL_MEMBER(InnerRatio, f);
 }
 

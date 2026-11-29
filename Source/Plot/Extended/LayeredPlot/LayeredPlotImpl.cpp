@@ -34,12 +34,27 @@ CLayeredPlotImpl::~CLayeredPlotImpl()
 	ClearLayers();
 }
 
+void	CLayeredPlotImpl::CopySettings(const CLayeredPlotImpl *src)
+{
+	CLayeredPlotBasicImpl<CPlotLayerImplI>::CopySettings(src);
+}
+
+void	CLayeredPlotImpl::CopyAll(const CLayeredPlotImpl *src)
+{
+	CLayeredPlotBasicImpl<CPlotLayerImplI>::CopyAll(src);
+	for(int i=0; i<GetLayerCount(); ++i)
+	{
+		GetLayer(i)->SetParent(this);
+	}
+}
+
 int		CLayeredPlotImpl::AddLayer()
 {
-	CPlotLayerImplI *tmp = new CPlotLayerImplI(this);
+	CPlotLayerImplI *layer = new CPlotLayerImplI(this);
 	int num = GetLayerCount();
-	tmp->SetAutoColorStartIndex(12*num%CPlot::m_nColorsInTable);
-	m_vpLayers.push_back(tmp);	
+	layer->SetAutoColorStartIndex(12*num%CPlot::m_nColorsInTable);
+	layer->SetFramePlot(this);
+	m_vpLayers.push_back(layer);	
 	return (int)m_vpLayers.size();
 }
 
@@ -49,15 +64,17 @@ int		CLayeredPlotImpl::SetLayerCount( int num )
 	if(num > 0)
 	{
 		m_vpLayers.resize(num);
-		for(int i=0; i<(int)m_vpLayers.size(); i++)
+		for(int i=0; i<(int)m_vpLayers.size(); ++i)
 		{
 			m_vpLayers[i] = new CPlotLayerImplI(this);
+			m_vpLayers[i]->SetAutoColorStartIndex(12*i%CPlot::m_nColorsInTable); //[FIX Y4] was only done in AddLayer
+			m_vpLayers[i]->SetFramePlot(this); //[FIX Y4]
 		}
 	}
 	return (int)m_vpLayers.size();
 }
 
-void	CLayeredPlotImpl::DrawBasic( HDC hDC, RECT destRect )
+void	CLayeredPlotImpl::DrawBasic( HDC hDC, const RECT &destRect )
 {
 	int i;
 	
@@ -65,7 +82,7 @@ void	CLayeredPlotImpl::DrawBasic( HDC hDC, RECT destRect )
 	CAxisImpl *axis=NULL;
 	
 	// get plot rect
-	RECT plotRect=GetPlotRect(hDC,destRect);
+	RECT plotRect=GetPlotRectCache(hDC,destRect);
 	SetLastClientRect(destRect);
 	SetLastPlotRect(plotRect);
 	
@@ -95,7 +112,7 @@ void	CLayeredPlotImpl::DrawBasic( HDC hDC, RECT destRect )
 	RECT newRect=plotRect;
 	RECT drawRect;
 	
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	for(i=0;i<(int)m_vpLayers.size();++i)
 	{
 		//		if(!m_vpLayers[i]->NeedDrawing())continue;
 		
@@ -112,7 +129,7 @@ void	CLayeredPlotImpl::DrawBasic( HDC hDC, RECT destRect )
 
 					m_vpLayers[i]->SetLastClientRect(destRect);
 					m_vpLayers[i]->SetLastPlotRect(drawRect);
-					axis->OnDraw(hDC);
+					axis->OnDraw(hDC, destRect, drawRect);
 					
 					axisSize=m_vpLayers[i]->GetAxisSize( hDC, kLocationLeft );
 					newRect.left-=axisSize.cx;
@@ -133,7 +150,7 @@ void	CLayeredPlotImpl::DrawBasic( HDC hDC, RECT destRect )
 
 					m_vpLayers[i]->SetLastClientRect(destRect);
 					m_vpLayers[i]->SetLastPlotRect(drawRect);
-					axis->OnDraw(hDC);
+					axis->OnDraw(hDC, destRect, drawRect);
 					
 					axisSize=m_vpLayers[i]->GetAxisSize( hDC, kLocationRight );
 					newRect.right+=axisSize.cx;
@@ -154,7 +171,7 @@ void	CLayeredPlotImpl::DrawBasic( HDC hDC, RECT destRect )
 
 					m_vpLayers[i]->SetLastClientRect(destRect);
 					m_vpLayers[i]->SetLastPlotRect(drawRect);
-					axis->OnDraw(hDC);
+					axis->OnDraw(hDC, destRect, drawRect);
 					
 					axisSize=m_vpLayers[i]->GetAxisSize( hDC, kLocationBottom );
 					newRect.bottom+=axisSize.cy;
@@ -175,7 +192,7 @@ void	CLayeredPlotImpl::DrawBasic( HDC hDC, RECT destRect )
 					
 					m_vpLayers[i]->SetLastClientRect(destRect);
 					m_vpLayers[i]->SetLastPlotRect(drawRect);
-					axis->OnDraw(hDC);
+					axis->OnDraw(hDC, destRect, drawRect);
 					
 					axisSize=m_vpLayers[i]->GetAxisSize( hDC, kLocationTop );
 					newRect.top-=axisSize.cy;
@@ -190,18 +207,16 @@ void	CLayeredPlotImpl::DrawBasic( HDC hDC, RECT destRect )
 SIZE	CLayeredPlotImpl::GetAxisSize( HDC hDC, int location )
 {
 	SIZE axisSize={0,0};
-	SIZE dispSize,paddingSize,maxPaddingSize;
+	SIZE dispSize,paddingSize,maxPaddingSize={0,0}; //[FIX Y2] init once (ShareX version already did)
 	int i;
 	CAxisImpl *axis;
 	switch(location)
 	{
 	case kLocationBottom:
 	case kLocationTop:
-		for(i=0;i<GetLayerCount();i++)
+		for(i=0;i<GetLayerCount();++i)
 		{
 			if(!m_vpLayers[i]->NeedDrawing())continue;
-			SIZE tmp={0,0};
-			maxPaddingSize=tmp;
 			axis=m_vpLayers[i]->GetAxisByLocation(location);
 			if(axis)
 			{
@@ -219,11 +234,9 @@ SIZE	CLayeredPlotImpl::GetAxisSize( HDC hDC, int location )
 		break;
 	case kLocationLeft:
 	case kLocationRight:
-		for(i=0;i<GetLayerCount();i++)
+		for(i=0;i<GetLayerCount();++i)
 		{
 			if(!m_vpLayers[i]->NeedDrawing())continue;
-			SIZE tmp={0,0};
-			maxPaddingSize=tmp;
 			axis=m_vpLayers[i]->GetAxisByLocation(location);
 			if(axis)
 			{
@@ -256,7 +269,7 @@ SIZE	CLayeredPlotImpl::GetAxisPaddingSize( HDC hDC, int location )
 	case kLocationTop:
 	case kLocationLeft:
 	case kLocationRight:
-		for(i=0;i<GetLayerCount();i++)
+		for(i=0;i<GetLayerCount();++i)
 		{
 			if(!m_vpLayers[i]->NeedDrawing())continue;
 			axis=m_vpLayers[i]->GetAxisByLocation(location);
@@ -294,7 +307,7 @@ void	CLayeredPlotImpl::GetPlotRange( double xRange[2], double yRange[2] )
 	GetDataRange1D(1, yRange);
 }
 
-RECT	CLayeredPlotImpl::GetPlotRect( HDC hDC, RECT clientRect)
+RECT	CLayeredPlotImpl::GetPlotRect( HDC hDC, const RECT &clientRect)
 {
 	//////////////////////////////////////////////////////////////
 	// Get Plot Rect
@@ -310,7 +323,7 @@ RECT	CLayeredPlotImpl::GetPlotRect( HDC hDC, RECT clientRect)
 	
 	// then top axis
 	sizeRect.cx = sizeRect.cy = 0;
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	for(i=0;i<(int)m_vpLayers.size();++i)
 	{
 		if(!m_vpLayers[i]->NeedDrawing())continue;
 		axis = m_vpLayers[i]->GetAxisByLocation(kLocationTop);
@@ -328,7 +341,7 @@ RECT	CLayeredPlotImpl::GetPlotRect( HDC hDC, RECT clientRect)
 	
 	// then bottom axis
 	sizeRect.cx = sizeRect.cy = 0;
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	for(i=0;i<(int)m_vpLayers.size();++i)
 	{
 		if(!m_vpLayers[i]->NeedDrawing())continue;
 		axis = m_vpLayers[i]->GetAxisByLocation(kLocationBottom);
@@ -346,7 +359,7 @@ RECT	CLayeredPlotImpl::GetPlotRect( HDC hDC, RECT clientRect)
 	
 	// then left axis
 	sizeRect.cx = sizeRect.cy = 0;
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	for(i=0;i<(int)m_vpLayers.size();++i)
 	{
 		if(!m_vpLayers[i]->NeedDrawing())continue;
 		axis = m_vpLayers[i]->GetAxisByLocation(kLocationLeft);
@@ -364,7 +377,7 @@ RECT	CLayeredPlotImpl::GetPlotRect( HDC hDC, RECT clientRect)
 	
 	// then right axis
 	sizeRect.cx = sizeRect.cy = 0;
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	for(i=0;i<(int)m_vpLayers.size();++i)
 	{
 		if(!m_vpLayers[i]->NeedDrawing())continue;
 		axis = m_vpLayers[i]->GetAxisByLocation(kLocationRight);
@@ -379,12 +392,12 @@ RECT	CLayeredPlotImpl::GetPlotRect( HDC hDC, RECT clientRect)
 		}
 	}
 	plotRect.right-=sizeRect.cx;
-
-	// the right padding size
+	
 	SIZE paddingSize1, paddingSize2;
 	bool exist;
+	// the right padding size
 	exist = false;
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	for(i=0;i<(int)m_vpLayers.size();++i)
 	{
 		if(!m_vpLayers[i]->NeedDrawing())continue;
 		if( m_vpLayers[i]->GetAxisByLocation(kLocationRight) )
@@ -401,7 +414,7 @@ RECT	CLayeredPlotImpl::GetPlotRect( HDC hDC, RECT clientRect)
 	}
 	// the left padding size
 	exist = false;
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	for(i=0;i<(int)m_vpLayers.size();++i)
 	{
 		if(!m_vpLayers[i]->NeedDrawing())continue;
 		if( m_vpLayers[i]->GetAxisByLocation(kLocationLeft) )
@@ -418,7 +431,7 @@ RECT	CLayeredPlotImpl::GetPlotRect( HDC hDC, RECT clientRect)
 	}
 	// the top padding size
 	exist = false;
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	for(i=0;i<(int)m_vpLayers.size();++i)
 	{
 		if(!m_vpLayers[i]->NeedDrawing())continue;
 		if( m_vpLayers[i]->GetAxisByLocation(kLocationTop) )
@@ -435,7 +448,7 @@ RECT	CLayeredPlotImpl::GetPlotRect( HDC hDC, RECT clientRect)
 	}
 	// the bottom padding size
 	exist = false;
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	for(i=0;i<(int)m_vpLayers.size();++i)
 	{
 		if(!m_vpLayers[i]->NeedDrawing())continue;
 		if( m_vpLayers[i]->GetAxisByLocation(kLocationBottom) )
@@ -462,11 +475,19 @@ RECT	CLayeredPlotImpl::GetPlotRect( HDC hDC, RECT clientRect)
 	plotRect.right -= m_nMarginRight;
 	plotRect.top += m_nMarginTop;
 	plotRect.bottom -= m_nMarginBottom;
+
+	int rL, rR, rT, rB;
+	GetReservedMargin(rL, rR, rT, rB);
+
+	if(plotRect.left-clientRect.left<rL)plotRect.left = clientRect.left+rL;
+	if(clientRect.right-plotRect.right<rR)plotRect.right = clientRect.right-rR;
+	if(plotRect.top-clientRect.top<rT)plotRect.top = clientRect.top+rT;
+	if(clientRect.bottom-plotRect.bottom<rB)plotRect.bottom = clientRect.bottom-rB;
 	
 	return plotRect;
 }
 
-RECT	CLayeredPlotImpl::GetLayerAxisRect( int idxOfLayer, int location, HDC hDC, RECT plotRect )
+RECT	CLayeredPlotImpl::GetLayerAxisRect( int idxOfLayer, int location, HDC hDC, const RECT &plotRect )
 {
 	CAxisImpl *axis;
 	SIZE axisSize,paddingSize;
@@ -476,7 +497,7 @@ RECT	CLayeredPlotImpl::GetLayerAxisRect( int idxOfLayer, int location, HDC hDC, 
 	if(!m_vpLayers[idxOfLayer]->NeedDrawing())return axisRect;
 	//if(location==kLocationBottom || location==kLocationTop)return axisRect;
 	
-	for(int i=0;i<idxOfLayer;i++)
+	for(int i=0;i<idxOfLayer;++i)
 	{
 		if(!m_vpLayers[i]->NeedDrawing())continue;
 		
@@ -561,13 +582,13 @@ RECT	CLayeredPlotImpl::GetLayerAxisRect( int idxOfLayer, int location, HDC hDC, 
 	return axisRect;
 }
 
-int		CLayeredPlotImpl::GetIdxOfLayerByPointInAxisRegion(HDC hDC, RECT plotRect, POINT point)
+int		CLayeredPlotImpl::GetIdxOfLayerByPointInAxisRegion(HDC hDC, const RECT &plotRect, POINT point)
 {
 	int i,region=RegionIdentify(hDC,point);
 	RECT axisRect;
 	if( region==kXYRegionLeft )
 	{
-		for(i=0;i<GetLayerCount();i++)
+		for(i=0;i<GetLayerCount();++i)
 		{
 			axisRect=GetLayerAxisRect(i,kLocationLeft,hDC,plotRect);
 			if(IsRectEmpty(&axisRect))continue;
@@ -579,7 +600,7 @@ int		CLayeredPlotImpl::GetIdxOfLayerByPointInAxisRegion(HDC hDC, RECT plotRect, 
 	}
 	else if( region==kXYRegionRight )
 	{
-		for(i=0;i<GetLayerCount();i++)
+		for(i=0;i<GetLayerCount();++i)
 		{
 			axisRect=GetLayerAxisRect(i,kLocationRight,hDC,plotRect);
 			if(IsRectEmpty(&axisRect))continue;
@@ -591,7 +612,7 @@ int		CLayeredPlotImpl::GetIdxOfLayerByPointInAxisRegion(HDC hDC, RECT plotRect, 
 	}
 	else if( region==kXYRegionTop )
 	{
-		for(i=0;i<GetLayerCount();i++)
+		for(i=0;i<GetLayerCount();++i)
 		{
 			axisRect=GetLayerAxisRect(i,kLocationTop,hDC,plotRect);
 			if(IsRectEmpty(&axisRect))continue;
@@ -603,7 +624,7 @@ int		CLayeredPlotImpl::GetIdxOfLayerByPointInAxisRegion(HDC hDC, RECT plotRect, 
 	}
 	else if( region==kXYRegionBottom )
 	{
-		for(i=0;i<GetLayerCount();i++)
+		for(i=0;i<GetLayerCount();++i)
 		{
 			axisRect=GetLayerAxisRect(i,kLocationBottom,hDC,plotRect);
 			if(IsRectEmpty(&axisRect))continue;
@@ -683,6 +704,27 @@ CLayeredPlotImplI::CLayeredPlotImplI()
 CLayeredPlotImplI::~CLayeredPlotImplI()
 {
 	
+}
+
+void	CLayeredPlotImplI::CopySettings(const CLayeredPlotImplI *src)
+{
+	CLayeredPlotImpl::CopySettings(src);
+	CLayeredHandler<CLayeredPlotImplI>::CopySettings(src);
+	CDragStatus<CLayeredPlotImplI>::CopySettings(src);
+}
+
+void	CLayeredPlotImplI::CopyAll(const CLayeredPlotImplI *src)
+{
+	CLayeredPlotImpl::CopyAll(src);
+	CLayeredHandler<CLayeredPlotImplI>::CopyAll(src);
+	CDragStatus<CLayeredPlotImplI>::CopyAll(src);
+}
+
+void	CLayeredPlotImplI::Serialize(CMyArchive &ar)
+{
+	DECLARE_SERIAL_HEADER(ForLayeredPlotImplI);
+	CLayeredPlotImpl::Serialize(ar);
+	CDragStatus<CLayeredPlotImplI>::Serialize(ar);
 }
 
 tstring	CLayeredPlotImplI::GetDescriptionByMousePos(HDC hDC, POINT point)

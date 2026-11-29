@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,14 +12,15 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
 #pragma once
 
 #include "../../Basic/CChartNameSpace.h"
+#include "../../Basic/MyArchive.h"
 
 Declare_Namespace_CChart
 
@@ -29,9 +30,10 @@ public:
 	CWaterfallPlot();
 	virtual ~CWaterfallPlot();
 
-	void				SetDefaults( );
-	void				CopySettings( const CWaterfallPlot *plot );
+	void		SetDefaults( );
 
+	DECLARE_SETTING_FUNCS(CWaterfallPlot);
+	DECLARE_MYSERIAL(CWaterfallPlot);
 };
 
 Declare_Namespace_End

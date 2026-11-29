@@ -10,19 +10,40 @@
 
 using namespace NsCChart;
 
-#ifdef _DEBUG
-#	if defined(_UNICODE) || defined(UNICODE)								
-#		pragma comment(lib,"..\\Source\\Bin\\Plotud.lib")			
-#	else												
-#		pragma comment(lib,"..\\Source\\Bin\\Plotd.lib")
-#	endif												
-#else				
-#	if defined(_UNICODE) || defined(UNICODE)								
-#		pragma comment(lib,"..\\Source\\Bin\\Plotu.lib")			
-#	else												
-#		pragma comment(lib,"..\\Source\\Bin\\Plot.lib")
+#ifndef _WIN64
+#	ifdef _DEBUG
+#		if defined(_UNICODE) || defined(UNICODE)
+#			pragma comment(lib,"..\\Source\\Bin\\Plotud.lib")
+#		else
+#			pragma comment(lib,"..\\Source\\Bin\\Plotd.lib")
+#		endif
+#	else
+#		if defined(_UNICODE) || defined(UNICODE)
+#			pragma comment(lib,"..\\Source\\Bin\\Plotu.lib")
+#		else
+#			pragma comment(lib,"..\\Source\\Bin\\Plot.lib")
+#		endif
+#	endif
+#else
+#	ifdef _DEBUG
+#		if defined(_UNICODE) || defined(UNICODE)
+#			pragma comment(lib,"..\\Source\\Bin64\\Plotud.lib")
+#		else
+#			pragma comment(lib,"..\\Source\\Bin64\\Plotd.lib")
+#		endif
+#	else
+#		if defined(_UNICODE) || defined(UNICODE)
+#			pragma comment(lib,"..\\Source\\Bin64\\Plotu.lib")
+#		else
+#			pragma comment(lib,"..\\Source\\Bin64\\Plot.lib")
+#		endif
 #	endif
 #endif
+
+//#define LUA_DLL_LINK
+
+// Lua runtime pragma block removed: luaChart.h/API not published in 4-file Wrapper scope.
+// Lua runtime pragma removed: luaChart.h/API not published in 4-file Wrapper scope.
 
 
 BOOL APIENTRY DllMain( HANDLE hModule, 
@@ -37,31 +58,25 @@ BOOL APIENTRY DllMain( HANDLE hModule,
 	{
 		case DLL_PROCESS_ATTACH:
 		case DLL_THREAD_ATTACH:
+//			CGlobal::MyLock();
 			if(nRef==0)
 			{
 				::GetModuleFileName((HMODULE)hModule, myName, 128);
 				CGlobal::m_bInDll = true;
 				CGlobal::m_strDllName = myName;
-				
-				if(!CGlobal::IsGdiPlusInitialized())
-					CGlobal::InitGdiPlus();
-				
-				RegisterChartControl();
 			}
 			InterlockedIncrement(&nRef);
+//			CGlobal::MyUnlock();
 			break;
 		case DLL_THREAD_DETACH:
 		case DLL_PROCESS_DETACH:
+//			CGlobal::MyLock();
 			InterlockedDecrement(&nRef);
 			if(nRef==0)
 			{
 				CGlobal::m_bInDll = false;
-				
-				if(CGlobal::IsGdiPlusInitialized())
-					CGlobal::FreeGdiPlus();
-				
-				UnregisterClass(_TEXT("ChartCtrl"), GetModuleHandle(NULL));
 			}
+//			CGlobal::MyUnlock();
 			break;
     }
     return TRUE;

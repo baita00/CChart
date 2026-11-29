@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -23,20 +23,13 @@
 #include <windows.h>
 #include "../../Basic/MyString.h"
 #include "../../Basic/CChartNameSpace.h"
+#include "../../Basic/MyArchive.h"
+#include "../../Basic/MyDeclares.h"
 #include <vector>
+#include <map>
 using namespace std;
 
 Declare_Namespace_CChart
-
-enum
-{
-	kStemBaseBottom		=	0,
-	kStemBaseTop		=	1,
-	kStemBaseLeft		=	2,
-	kStemBaseRight		=	3,
-
-	kStemBaseCount		=	4
-};
 
 class	CStemPlot
 {
@@ -45,54 +38,32 @@ public:
 	virtual ~CStemPlot();
 
 	void	SetDefaults();
+
+	DECLARE_SETTING_FUNCS(CStemPlot);
+	DECLARE_MYSERIAL(CStemPlot);
+
 protected:
-	int			m_nStemBase;
-	int			m_nMaxDataSets;
-	int			m_nMaxDataSetLen;
+	DECLARE_FIELD_GENE(int, StemBase, n);
+	DECLARE_FIELD_GENE(int, MaxSeries, n);
+	int			m_nMaxSeriesLen;
 	double		m_fRatioOccupy;
-	bool		m_bAddUp;
-	bool		m_b3DStem;
-	double		m_f3DStemThick;
-	double		m_f3DStemAngle;
-	bool		m_bForceYZeroStart;
-	COLORREF	m_crStemEdgeColor;
+	DECLARE_FIELD_BOOL_V(bool, AddUpMode, b);
+	DECLARE_FIELD_BOOL_V(bool, 3DStem, b);
+	DECLARE_FIELD_GENE(double, 3DStemThick, f);
+	DECLARE_FIELD_GENE(double, 3DStemAngle, f);
+	DECLARE_FIELD_BOOL_V(bool, ForceYZeroStart, b);
+	DECLARE_FIELD_GENE(COLORREF, StemEdgeColor, cr);
 	vector<tstring> m_vstrLabels;
-	bool		m_bShowValOnTop;
-	LOGFONT		m_lfValOnTop;
-	bool		m_bStemGradientEffect;
-	int			m_nStemGradientType;
+
+	DECLARE_FIELD_BOOL_V(bool, DeltaMode, b);
+	DECLARE_FIELD_BOOL_V(bool, DeltaModeLastBack, b);
 	
 public:
-	inline	int		GetStemBase() { return m_nStemBase; }
-	inline	void	SetStemBase( int base ) { m_nStemBase = base; }
-	inline	int		GetMaxDataSets() { return m_nMaxDataSets; }
-	inline	void	SetMaxDataSets(int num) { if( num>0 )m_nMaxDataSets = num; }
-	inline	int		GetMaxDataSetLen() { return m_nMaxDataSetLen; }
-	inline	virtual	void	SetMaxDataSetLen(int len) { if( len>0 )m_nMaxDataSetLen = len; }
-	inline	double	GetRatioOccupy() { return m_fRatioOccupy; }
-	inline	void	SetRatioOccupy( double ratio ) { if(ratio<=0 || ratio>1)return; m_fRatioOccupy = ratio;}
-	inline	bool	IsAddUp() { return m_bAddUp; }
-	inline	void	SetAddUp(bool addup) { m_bAddUp = addup; }
-	inline	bool	Is3DStem() { return m_b3DStem; }
-	inline	void	Set3DStem(bool td) { m_b3DStem = td;}
-	inline	double	Get3DStemThick() { return m_f3DStemThick; }
-	inline	void	Set3DStemThick(double thick) {m_f3DStemThick = thick;}
-	inline	double	Get3DStemAngle() { return m_f3DStemAngle; }
-	inline	void	Set3DStemAngle(double angle) {m_f3DStemAngle = angle;}
-	inline	bool	IsForceYZeroStart() { return m_bForceYZeroStart; }
-	inline	void	SetForceYZeroStart(bool force) { m_bForceYZeroStart = force; }
-	inline	COLORREF	GetStemEdgeColor() { return m_crStemEdgeColor; }
-	inline	void		SetStemEdgeColor(COLORREF color) { m_crStemEdgeColor = color; }
-	inline	bool	IsShowValOnTop() { return m_bShowValOnTop; }
-	inline	void	SetShowValOnTop(bool ontop) { m_bShowValOnTop = ontop; }
-	inline	LOGFONT &GetLogFontValOnTop() { return m_lfValOnTop; }
-	inline	void	SetLogFontValOnTop(LOGFONT lf) { m_lfValOnTop = lf; }
-	inline	int		GetValHeight() { return m_lfValOnTop.lfHeight; }
-	inline	void	SetValHeight(int height) { m_lfValOnTop.lfHeight = height; }
-	inline	bool	IsStemGradientEffect() { return m_bStemGradientEffect; }
-	inline	void	SetStemGradientEffect(bool grad) { m_bStemGradientEffect = grad; }
-	inline	int		GetStemGradientType() { return m_nStemGradientType; }
-	inline	void	SetStemGradientType(int type) { m_nStemGradientType = type; }
+	inline	int		GetMaxSeriesLen() { return this->m_nMaxSeriesLen; }
+	inline	virtual	void	SetMaxSeriesLen(int len) { if( len>0 )this->m_nMaxSeriesLen = len; }
+	inline	double	GetRatioOccupy() { return this->m_fRatioOccupy; }
+	inline	void	SetRatioOccupy( double ratio ) { if(ratio<=0 || ratio>1)return; this->m_fRatioOccupy = ratio;}
+	inline	bool	IsNormalDirect(){return this->m_nStemBase==kStemBaseBottom || this->m_nStemBase==kStemBaseTop;}
 };
 
 Declare_Namespace_End

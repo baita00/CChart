@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -33,6 +33,16 @@ class CPlotLayerImpl :	public CPlotLayer,
 public:
 	CPlotLayerImpl(CLayeredPlotImpl *pParent);
 	virtual ~CPlotLayerImpl();
+
+	void		CopySettings(const CPlotLayerImpl *src);
+	void		CopyAll(const CPlotLayerImpl *src);
+	void		Serialize(CMyArchive &ar);
+
+	void		operator=(const CPlotLayerImpl &rhs);
+
+	virtual	CPlotImpl		*ClonePlotImpl(){CPlotLayerImpl *plot = new CPlotLayerImpl(this->m_pParent); *plot=*this; return plot;}
+	virtual	CHandler		*GetChildHandler(){return 0;};
+	virtual	CReactStatus	*GetChildReactStatus(){return 0;};
 	
 	virtual	void		SetXRange( double low, double high);
 };
@@ -43,9 +53,23 @@ class CPlotLayerImplI :	public CPlotLayerImpl,
 {
 public:
 	CPlotLayerImplI(CLayeredPlotImpl *pParent):CPlotLayerImpl(pParent){};
+	virtual ~CPlotLayerImplI(){}
+
+	void		CopySettings(const CPlotLayerImplI *src);
+	void		CopyAll(const CPlotLayerImplI *src);
+	void		Serialize(CMyArchive &ar);
+	
+	void		operator=(const CPlotLayerImplI &rhs);
+
+	virtual	CPlotImpl		*ClonePlotImpl(){CPlotLayerImplI *plot = new CPlotLayerImplI(this->m_pParent); *plot=*this; return plot;}
+	virtual	CHandler		*GetChildHandler(){return this;};
+	virtual	CReactStatus	*GetChildReactStatus(){return this;};
 	
 public:
 	tstring				GetDescriptionByMousePos(HDC hDC, POINT point);
+
+public:
+	void		SetForceUpdateLegend(bool bForce){}//空函数，避免编译错误
 };
 
 void	InitPageParaSpecial(CPlotLayerImplI *plot, vPagePara &vPP);

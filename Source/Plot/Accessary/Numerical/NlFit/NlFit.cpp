@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -47,7 +47,7 @@ double sign(double val)
 //flag:0正常;1错误
 void gaussj(double *a,int n,double *b,int &flag)
 {
-	int i,j,k,l,ll,irow,icol;
+	int i,j,k,l,ll,irow=0,icol=0;	/* [FIX G-25] */
 	double big,pivinv,dum;
     //int ipiv[50], indxr[50], indxc[50];
 	int *ipiv=new int[n];
@@ -78,6 +78,9 @@ void gaussj(double *a,int n,double *b,int &flag)
 						{
 							//cout<<"singular matrix";
 							flag=1;
+							delete []indxc;	/* [FIX G-11a] */
+							delete []indxr;
+							delete []ipiv;
 							return;
 						}
 					}
@@ -103,6 +106,9 @@ void gaussj(double *a,int n,double *b,int &flag)
 		{
 			//cout<< "singular matrix.";
 			flag=1;
+			delete []indxc;	/* [FIX G-11b] */
+			delete []indxr;
+			delete []ipiv;
 			return;
 		}
         pivinv=1.0/(a[icol*n+icol]);
@@ -126,7 +132,7 @@ void gaussj(double *a,int n,double *b,int &flag)
             }
         }
 	}	
-    for(l=n-1;l<=0;l--)
+    for(l=n-1;l>=0;l--)	/* [FIX G-04] back-substitution must descend to 0 */
 	{
         if(indxr[l]!=indxc[l])
 		{
@@ -134,7 +140,7 @@ void gaussj(double *a,int n,double *b,int &flag)
 			{
                 dum=a[k*n+indxr[l]];
                 a[k*n+indxr[l]]=a[k*n+indxc[l]];
-                a[k*n+indxr[l]]=dum;
+                a[k*n+indxc[l]]=dum;	/* [FIX G-04] restore into indxc, not indxr */
             }
         }
     }
@@ -382,6 +388,7 @@ void nlfit(double *pA, double *pAbsErr, int cnum, double *pX, double *pY, int le
 //no:序号
 double remain(double *pA,int cnum,double *pX,double *pY,int no)
 {
+	if(cnum<4)return 0;	/* [FIX G-12] default model needs 4 coefficients */
 	double a1,a2,a3,a4;
 	double val,x,y;
 
@@ -419,6 +426,8 @@ double remain(double *pA,int cnum,double *pX,double *pY,int no)
 //no:数据序号
 void derivative(double *pA,double *pDiff,int cnum,double *pX,int no)
 {
+	if(cnum<4)return;	/* [FIX G-12] guard short coefficient vector */
+	for(int q=4;q<cnum;++q)pDiff[q]=0;	/* [FIX G-12] zero unused derivatives */
 	double a1,a2,a3,a4;
 	double x,tmp;
 

@@ -1,4 +1,10 @@
 #include "g_checkbox.h"
+#include "../../Basic/Renderring/RenderActions.h"	/* [DX-P6B-include] */
+using NsCChart::LineToGuarded;	/* [DX-P6B-include] */
+using NsCChart::PolylineGuarded;	/* [DX-P6B-include] */
+using NsCChart::PieGuarded;	/* [DX-P6B-include] */
+
+namespace NsMyGrid{
 
 HPEN CGridCheckBox::m_hBorder = NULL;
 HPEN CGridCheckBox::m_hValue = NULL;
@@ -33,9 +39,9 @@ void CGridCheckBox::Draw(HDC hdc, const RECT& rc, bool bCheck)
 	{
 		hOldPen = (HPEN) SelectObject(hdc, m_hValue);
 		MoveToEx(hdc, rc1.left, rc1.top, NULL);
-		LineTo(hdc, rc1.right, rc1.bottom);
+		if(!LineToGuarded(hdc, rc1.right, rc1.bottom)) LineTo(hdc, rc1.right, rc1.bottom) /* [DX-P6B-line] */;
 		MoveToEx(hdc, rc1.right, rc1.top, NULL);
-		LineTo(hdc, rc1.left, rc1.bottom);
+		if(!LineToGuarded(hdc, rc1.left, rc1.bottom)) LineTo(hdc, rc1.left, rc1.bottom) /* [DX-P6B-line] */;
 		SelectObject(hdc, m_hBorder);
 	}
 	else
@@ -44,10 +50,10 @@ void CGridCheckBox::Draw(HDC hdc, const RECT& rc, bool bCheck)
 	}
 
 	MoveToEx(hdc, rc1.left, rc1.top, NULL);
-	LineTo(hdc, rc1.right, rc1.top);
-	LineTo(hdc, rc1.right, rc1.bottom);
-	LineTo(hdc, rc1.left, rc1.bottom);
-	LineTo(hdc, rc1.left, rc1.top);
+	if(!LineToGuarded(hdc, rc1.right, rc1.top)) LineTo(hdc, rc1.right, rc1.top) /* [DX-P6B-line] */;
+	if(!LineToGuarded(hdc, rc1.right, rc1.bottom)) LineTo(hdc, rc1.right, rc1.bottom) /* [DX-P6B-line] */;
+	if(!LineToGuarded(hdc, rc1.left, rc1.bottom)) LineTo(hdc, rc1.left, rc1.bottom) /* [DX-P6B-line] */;
+	if(!LineToGuarded(hdc, rc1.left, rc1.top)) LineTo(hdc, rc1.left, rc1.top) /* [DX-P6B-line] */;
 
 	SelectObject(hdc, hOldPen);
 }
@@ -58,4 +64,6 @@ void CGridCheckBox::GetRange(const RECT& rcCell, RECT* prcRange)
 	int l = rcCell.left + (rcCell.right - rcCell.left) / 2 - n / 2;
 	int t = rcCell.top + (rcCell.bottom - rcCell.top) / 2 - n / 2;
 	SetRect(prcRange, l, t, l + n, t + n);
+}
+
 }

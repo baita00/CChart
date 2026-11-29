@@ -141,7 +141,7 @@ literal:
     case 'A': /* The day of week, using the locale's form. */
     case 'a':
       LEGAL_ALT(0);
-      for (i = 0; i < 7; i++) {
+      for (i = 0; i < 7; ++i) {
         /* Full name. */
         len = strlen(day[i]);
         if (strncmp(day[i], bp, len) == 0)
@@ -165,7 +165,7 @@ literal:
     case 'b':
     case 'h':
       LEGAL_ALT(0);
-      for (i = 0; i < 12; i++) {
+      for (i = 0; i < 12; ++i) {
         /* Full name. */
         len = strlen(mon[i]);
         if (strncmp(mon[i], bp, len) == 0)
@@ -371,7 +371,7 @@ void yunshouhu_time2date(time_t time, const char *format, char *date)
   if(date)
     {
 #if defined(_MSC_VER) && (_MSC_VER>=1300)
-	  struct tm tm;
+	  struct tm tm = {0};
 	  localtime_s(&tm, &time);
 	  strcpy_s(date, 32, ARDRONE_DEFAULT_DATE);
       strftime(date, ARDRONE_DATE_MAXSIZE, format ? format : ARDRONE_FILE_DATE_FORMAT, &tm);
@@ -386,7 +386,7 @@ void yunshouhu_time2date(time_t time, const char *format, char *date)
  
 void yunshouhu_date2time(char *date, const char *format, time_t *time)
 {
-  struct tm tm;
+  struct tm tm = {0};
  
   if(date != NULL)
     {
@@ -467,7 +467,11 @@ TCHAR*	_tcsptime(const TCHAR *buf, const TCHAR *fmt, struct tm *tm)
 	memset(fmt1, 0, (len+1)*sizeof(char));
 	if(!fmt)
 	{
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+		memcpy_s(fmt1, len, ARDRONE_FILE_DATE_FORMAT, len);
+#else
 		memcpy(fmt1, ARDRONE_FILE_DATE_FORMAT, len);
+#endif
 	}
 	else
 	{

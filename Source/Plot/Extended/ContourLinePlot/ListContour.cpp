@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -30,6 +30,7 @@
 #include <fstream>
 #include <iomanip>
 #include "../../Basic/MyString.h"
+#include "../../Basic/Global.h"
 
 using namespace NsCChart;
 
@@ -47,6 +48,38 @@ CListContour::~CListContour()
 	CleanMemory();
 }
 
+void	CListContour::CopySettings(const CListContour *src)
+{
+	CContour::CopySettings(src);
+	CopyStripLists(src); //[FIX Q5] deduplicated: one shared H3 deep-copy helper
+}
+
+void	CListContour::CopyAll(const CListContour *src)
+{
+	CContour::CopyAll(src);
+	CopyStripLists(src); //[FIX Q5] deduplicated: one shared H3 deep-copy helper
+}
+
+//[FIX Q5] shared deep copy of the strip lists (was duplicated inline in CopySettings/CopyAll)
+void	CListContour::CopyStripLists(const CListContour *src)
+{
+	//[FIX H3] deep copy strips: shallow copy shares CLineStrip* -> double-free/use-after-free
+	CleanMemory();
+	m_vStripLists.resize(src->m_vStripLists.size());
+	{
+		CLineStripList::const_iterator posSrc;
+		size_t iPlane;
+		for(iPlane=0; iPlane<src->m_vStripLists.size(); ++iPlane)
+		{
+			for(posSrc=src->m_vStripLists[iPlane].begin(); posSrc!=src->m_vStripLists[iPlane].end(); ++posSrc)
+			{
+				CLineStrip *pNewStrip = new CLineStrip(*(*posSrc));
+				m_vStripLists[iPlane].push_back(pNewStrip);
+			}
+		}
+	}
+}
+
 void CListContour::Generate()
 {
 	// generate line strips
@@ -60,43 +93,8 @@ void CListContour::InitMemory()
 	CleanMemory();
 	CContour::InitMemory();
 	m_vStripLists.resize(GetNPlanes());
-/*	CContour::InitMemory();
-	
-	CLineStripList::iterator pos;
-	CLineStrip* pStrip;
-	if (!m_vStripLists.empty())
-	{
-		UINT i;
-		// reseting lists*/
-		/*ASSERT(m_vStripLists.size() == GetNPlanes());
-		for (i=0;i<GetNPlanes();i++)
-		{
-			for (pos = m_vStripLists[i].begin(); pos!=m_vStripLists[i].end() ; pos++)
-			{
-				pStrip=(*pos);
-				ASSERT(pStrip);
-
-				pStrip->clear();
-				delete pStrip;
-			}
-			m_vStripLists[i].clear();
-		}*/
-/*		for (i=0;i<m_vStripLists.size();i++)
-		{
-			for (pos = m_vStripLists[i].begin(); pos!=m_vStripLists[i].end() ; pos++)
-			{
-				pStrip=(*pos);
-				ASSERT(pStrip);
-
-				pStrip->clear();
-				delete pStrip;
-			}
-			m_vStripLists[i].clear();
-		}
-		m_vStripLists.resize(GetNPlanes());
-	}
-	else
-		m_vStripLists.resize(GetNPlanes());*/
+	m_vStripEnds.resize(GetNPlanes()); //[FIX Q4] per-plane endpoint buckets
+// [FIX Q5] removed a dead commented-out legacy block (old InitMemory variants)
 }
 
 void CListContour::CleanMemory()
@@ -109,8 +107,8 @@ void CListContour::CleanMemory()
 
 	// reseting lists
 	//ASSERT(m_vStripLists.size() == GetNPlanes());
-	//for (i=0;i<GetNPlanes();i++)
-	for (i=0;i<m_vStripLists.size();i++)
+	//for (i=0;i<GetNPlanes();++i)
+	for (i=0;i<m_vStripLists.size();++i)
 	{
 		for (pos=m_vStripLists[i].begin(); pos!=m_vStripLists[i].end();pos++)
 		{
@@ -121,6 +119,83 @@ void CListContour::CleanMemory()
 		}
 		m_vStripLists[i].clear();
 	}
+	// new adding
+	m_vStripLists.clear();
+	//[FIX Q4] endpoint buckets hold strip pointers -> must not outlive the strips
+	m_vStripEnds.clear();
+	m_nStripSeq = 0;
+}
+
+//[FIX Q4] endpoint bucket maintenance (see ListContour.h)
+void CListContour::BucketAdd(CStripEndBuckets &mapEnds, UINT idx, CLineStrip* pStrip, bool bFront, unsigned int nSeq)
+{
+	StripEndRef r;
+	r.pStrip = pStrip; r.bFront = bFront; r.nSeq = nSeq;
+	mapEnds[idx].push_back(r);
+}
+
+void CListContour::BucketRemove(CStripEndBuckets &mapEnds, UINT idx, CLineStrip* pStrip, bool bFront)
+{
+	CStripEndBuckets::iterator it = mapEnds.find(idx);
+	if(it == mapEnds.end())return;
+	std::vector<StripEndRef> &v = it->second;
+	for(size_t k=0; k<v.size(); ++k)
+	{
+		if(v[k].pStrip == pStrip && v[k].bFront == bFront)
+		{
+			v.erase(v.begin() + k);
+			break;
+		}
+	}
+	if(v.empty())mapEnds.erase(it);
+}
+
+//[FIX C2] Q1: strip vertices carry exact crossing coordinates when the crossing
+//registry has them; falls back to nearest-node positions (legacy behaviour).
+bool CListContour::GetPreciseStripPoints(UINT iPlane, CLineStrip *pStrip, std::vector<std::pair<double,double> > &out)
+{
+	out.clear();
+	if (pStrip == NULL || pStrip->empty())
+		return false;
+	if (iPlane >= m_vStripLists.size() || iPlane >= m_vCrossPts.size())
+		return false;
+	out.reserve(pStrip->size());
+	CLineStrip::iterator itn;
+	int nPrev = -1;
+	for (CLineStrip::iterator it = pStrip->begin(); it != pStrip->end(); ++it)
+	{
+		int n = (int) (*it);
+		itn = it;
+		++itn;
+		int nNext = (itn != pStrip->end()) ? (int) (*itn) : -1;
+		double dDirX, dDirY;
+		if (nPrev >= 0 && nNext >= 0)
+		{
+			dDirX = GetXi(nNext) - GetXi(nPrev);
+			dDirY = GetYi(nNext) - GetYi(nPrev);
+		}
+		else if (nPrev >= 0)
+		{
+			dDirX = GetXi(n) - GetXi(nPrev);
+			dDirY = GetYi(n) - GetYi(nPrev);
+		}
+		else if (nNext >= 0)
+		{
+			dDirX = GetXi(nNext) - GetXi(n);
+			dDirY = GetYi(nNext) - GetYi(n);
+		}
+		else
+		{
+			dDirX = 1.0; dDirY = 0.0;
+		}
+		double x, y;
+		if (GetCrossPt((int) iPlane, n, dDirX, dDirY, x, y))
+			out.push_back(std::make_pair(x, y));
+		else
+			out.push_back(std::make_pair(GetXi(n), GetYi(n)));
+		nPrev = n;
+	}
+	return true;
 }
 
 void CListContour::ExportLine(int iPlane,int x1, int y1, int x2, int y2)
@@ -131,43 +206,85 @@ void CListContour::ExportLine(int iPlane,int x1, int y1, int x2, int y2)
 	// check that the two points are not at the beginning or end of the  some line strip
 	UINT i1=y1*(m_iColSec+1)+x1;
 	UINT i2=y2*(m_iColSec+1)+x2;
+	if(iPlane < 0 || iPlane >= (int)m_vStripEnds.size())return; //[FIX Q4] defensive guard
 	
 	CLineStrip* pStrip;
 	
 	CLineStripList::iterator pos;
+	//[FIX Q4] O(1) endpoint-bucket match replaces the O(S) scan over all strips.
+	//Candidates = strips having i1/i2 at their front/back, tried in descending
+	//creation order (== m_vStripLists order, which is built by insert-at-begin);
+	//per-strip condition order (i1front, i1back, i2front, i2back) is unchanged,
+	//so the produced strip lists are bit-identical to the old linear scan.
 	bool added=false;
-	for(pos=m_vStripLists[iPlane].begin(); pos!=m_vStripLists[iPlane].end() && !added; pos++)
 	{
-		pStrip=(*pos);
-		//ASSERT(pStrip);
-		// check if points are appendable to this strip
-		if (i1==pStrip->front())
+		std::vector<StripEndRef> cands;
+		CStripEndBuckets::iterator itE;
+		itE = m_vStripEnds[iPlane].find(i1);
+		if(itE != m_vStripEnds[iPlane].end())cands.insert(cands.end(), itE->second.begin(), itE->second.end());
+		itE = m_vStripEnds[iPlane].find(i2);
+		if(itE != m_vStripEnds[iPlane].end())cands.insert(cands.end(), itE->second.begin(), itE->second.end());
+		// sort by descending creation seq (small n -> insertion sort), dedup by pointer
+		for(size_t a=1; a<cands.size(); ++a)
 		{
-			pStrip->insert(pStrip->begin(),i2);
-			return;
+			StripEndRef r = cands[a];
+			size_t b = a;
+			while(b > 0 && cands[b-1].nSeq < r.nSeq){ cands[b] = cands[b-1]; --b; }
+			cands[b] = r;
 		}
-		if (i1==pStrip->back())
+		size_t nc = 0;
+		for(size_t a=0; a<cands.size(); ++a)
 		{
-			pStrip->insert(pStrip->end(),i2);
-			return;
+			bool bDup=false;
+			for(size_t b=0; b<nc; ++b)if(cands[b].pStrip==cands[a].pStrip){ bDup=true; break; }
+			if(!bDup)cands[nc++] = cands[a];
 		}
-		if (i2==pStrip->front())
+		cands.resize(nc);
+		for(size_t a=0; a<cands.size() && !added; ++a)
 		{
-			pStrip->insert(pStrip->begin(),i1);
-			return;
+			pStrip=cands[a].pStrip;
+			// check if points are appendable to this strip
+			if (i1==pStrip->front())
+			{
+				pStrip->insert(pStrip->begin(),i2);
+				BucketRemove(m_vStripEnds[iPlane],i1,pStrip,true);
+				BucketAdd(m_vStripEnds[iPlane],i2,pStrip,true,cands[a].nSeq);
+				added=true;
+			}
+			else if (i1==pStrip->back())
+			{
+				pStrip->insert(pStrip->end(),i2);
+				BucketRemove(m_vStripEnds[iPlane],i1,pStrip,false);
+				BucketAdd(m_vStripEnds[iPlane],i2,pStrip,false,cands[a].nSeq);
+				added=true;
+			}
+			else if (i2==pStrip->front())
+			{
+				pStrip->insert(pStrip->begin(),i1);
+				BucketRemove(m_vStripEnds[iPlane],i2,pStrip,true);
+				BucketAdd(m_vStripEnds[iPlane],i1,pStrip,true,cands[a].nSeq);
+				added=true;
+			}
+			else if (i2==pStrip->back())
+			{
+				pStrip->insert(pStrip->end(),i1);
+				BucketRemove(m_vStripEnds[iPlane],i2,pStrip,false);
+				BucketAdd(m_vStripEnds[iPlane],i1,pStrip,false,cands[a].nSeq);
+				added=true;
+			}
 		}
-		if (i2==pStrip->back())
-		{
-			pStrip->insert(pStrip->end(),i1);
-			return;
-		}
+	}	// segment was not part of any line strip, creating new one
+	//[FIX Q4] register the new strip's endpoints in the buckets
+	if(!added)
+	{
+		pStrip=new CLineStrip;
+		pStrip->insert(pStrip->begin(),i1);
+		pStrip->insert(pStrip->end(),i2);
+		m_vStripLists[iPlane].insert(m_vStripLists[iPlane].begin(),pStrip);
+		++m_nStripSeq;
+		BucketAdd(m_vStripEnds[iPlane],i1,pStrip,true,m_nStripSeq);
+		BucketAdd(m_vStripEnds[iPlane],i2,pStrip,false,m_nStripSeq);
 	}
-	
-	// segment was not part of any line strip, creating new one
-	pStrip=new CLineStrip;
-	pStrip->insert(pStrip->begin(),i1);
-	pStrip->insert(pStrip->end(),i2);
-	m_vStripLists[iPlane].insert(m_vStripLists[iPlane].begin(),pStrip);
 }
 
 bool CListContour::ForceMerge(CLineStrip* pStrip1, CLineStrip* pStrip2) 
@@ -201,6 +318,7 @@ bool CListContour::ForceMerge(CLineStrip* pStrip1, CLineStrip* pStrip2)
 		for (pos=pStrip2->begin(); pos!=pStrip2->end();pos++)
 		{
 			index=(*pos);
+			if(pos == pStrip2->begin())continue; //[FIX Q5] drop the welded duplicate endpoint (pStrip2 front ~ pStrip1 back)
 			//ASSERT(index>=0);
 			pStrip1->insert(pStrip1->end(),index);
 		}
@@ -213,6 +331,7 @@ bool CListContour::ForceMerge(CLineStrip* pStrip1, CLineStrip* pStrip2)
 		for (rpos=pStrip2->rbegin(); rpos!=pStrip2->rend();rpos++)
 		{
 			index=(*rpos);
+			if(rpos == pStrip2->rbegin())continue; //[FIX Q5] drop the welded duplicate endpoint (pStrip2 back ~ pStrip1 front)
 			//ASSERT(index>=0);
 			pStrip1->insert(pStrip1->begin(),index);
 		}
@@ -225,6 +344,7 @@ bool CListContour::ForceMerge(CLineStrip* pStrip1, CLineStrip* pStrip2)
 		for (rpos=pStrip2->rbegin(); rpos!=pStrip2->rend();rpos++)
 		{
 			index=(*rpos);
+			if(rpos == pStrip2->rbegin())continue; //[FIX Q5] drop the welded duplicate endpoint (pStrip2 back ~ pStrip1 back)
 			//ASSERT(index>=0);
 			pStrip1->insert(pStrip1->end(),index);
 		}
@@ -237,6 +357,7 @@ bool CListContour::ForceMerge(CLineStrip* pStrip1, CLineStrip* pStrip2)
 		for (pos=pStrip2->begin(); pos!=pStrip2->end();pos++)
 		{
 			index=(*pos);
+			if(pos == pStrip2->begin())continue; //[FIX Q5] drop the welded duplicate endpoint (pStrip2 front ~ pStrip1 front)
 			//ASSERT(index>=0);
 			pStrip1->insert(pStrip1->begin(),index);
 		}
@@ -252,7 +373,10 @@ bool CListContour::MergeStrips(CLineStrip* pStrip1, CLineStrip* pStrip2)
 	CLineStrip::iterator pos;
 	CLineStrip::reverse_iterator rpos;
 	if (pStrip2->empty())
+	{
+		CGlobal::SetLastError(_TEXT("The line strip is empty."));
 		return false;
+	}
 	
 	int index;
 
@@ -328,10 +452,10 @@ void CListContour::CompactStrips()
 	
 	const double weldDist = 10*(m_dDx*m_dDx+m_dDy*m_dDy);
 
-	int a=GetNPlanes();
-	int b=(int)m_vStripLists.size();
+//	int a=GetNPlanes();
+//	int b=(int)m_vStripLists.size();
 	//ASSERT(m_vStripLists.size() == GetNPlanes());
-	for (i=0;i<GetNPlanes();i++)
+	for (i=0;i<GetNPlanes();++i)
 	{
 		again=true;
 		while(again)
@@ -341,26 +465,64 @@ void CListContour::CompactStrips()
 			again=false;
 			// building compacted list
 			//ASSERT(newList.empty());
+			//[FIX Q4] local endpoint buckets give O(1) MergeStrips candidate lookup
+			//(replaces the O(newList) scan). Candidates = strips already in newList
+			//whose front/back equals pStrip's front/back, tried in descending
+			//insertion seq (== newList order, built by insert-at-begin) -> identical
+			//merge decisions to the linear scan, bit-identical output.
+			CStripEndBuckets mapEnds;
+			unsigned int nSeq = 0;
 			for (pos=m_vStripLists[i].begin(); pos!=m_vStripLists[i].end();pos++)
 			{
 				pStrip=(*pos);
-				for (pos2=newList.begin(); pos2!=newList.end();pos2++)
+				std::vector<StripEndRef> cands;
+				CStripEndBuckets::iterator itE;
+				itE = mapEnds.find(pStrip->front());
+				if(itE != mapEnds.end())cands.insert(cands.end(), itE->second.begin(), itE->second.end());
+				itE = mapEnds.find(pStrip->back());
+				if(itE != mapEnds.end())cands.insert(cands.end(), itE->second.begin(), itE->second.end());
+				for(size_t a=1; a<cands.size(); ++a)
 				{
-					pStripBase=(*pos2);
+					StripEndRef r = cands[a];
+					size_t b = a;
+					while(b > 0 && cands[b-1].nSeq < r.nSeq){ cands[b] = cands[b-1]; --b; }
+					cands[b] = r;
+				}
+				size_t nc = 0;
+				for(size_t a=0; a<cands.size(); ++a)
+				{
+					bool bDup=false;
+					for(size_t b=0; b<nc; ++b)if(cands[b].pStrip==cands[a].pStrip){ bDup=true; break; }
+					if(!bDup)cands[nc++] = cands[a];
+				}
+				cands.resize(nc);
+				for(size_t a=0; a<cands.size(); ++a)
+				{
+					pStripBase=cands[a].pStrip;
+					UINT oldF = pStripBase->front();
+					UINT oldB = pStripBase->back();
 					changed=MergeStrips(pStripBase,pStrip);
 					if (changed)
+					{
 						again=true;
+						BucketRemove(mapEnds,oldF,pStripBase,true);
+						BucketRemove(mapEnds,oldB,pStripBase,false);
+						BucketAdd(mapEnds,pStripBase->front(),pStripBase,true,cands[a].nSeq);
+						BucketAdd(mapEnds,pStripBase->back(),pStripBase,false,cands[a].nSeq);
+					}
 					if (pStrip->empty())
 						break;
 				}
 				if (pStrip->empty())
 					delete pStrip;
 				else
+				{
+					++nSeq;
 					newList.insert(newList.begin(),pStrip);
-			}
-			
-			
-			// deleting old list
+					BucketAdd(mapEnds,pStrip->front(),pStrip,true,nSeq);
+					BucketAdd(mapEnds,pStrip->back(),pStrip,false,nSeq);
+				}
+			}			// deleting old list
 			m_vStripLists[i].clear();
 			// Copying all
 			for (pos2=newList.begin(); pos2 != newList.end(); pos2++)
@@ -401,7 +563,7 @@ void CListContour::CompactStrips()
 		double x,y;
 
 		// First let's find the open and closed lists in m_vStripLists
-		for(pos2 = m_vStripLists[i].begin(), j=0, count=0; pos2 != m_vStripLists[i].end(); pos2++, j++) 
+		for(pos2 = m_vStripLists[i].begin(), j=0, count=0; pos2 != m_vStripLists[i].end(); ++pos2, ++j) 
 		{
 			pStrip = (*pos2);
 
@@ -432,7 +594,7 @@ void CListContour::CompactStrips()
 		{ 
 			// Merge the open strips into NewList
 			pos = m_vStripLists[i].begin();
-			for(j=0;j<Nstrip;j++) 
+			for(j=0;j<Nstrip;++j) 
 			{
 				if (closed[j] == false ) 
 				{
@@ -491,10 +653,18 @@ void CListContour::CompactStrips()
 					} 
 					else 
 					{
-						//TRACE(_T("unpaird open strip at 1!"));
+						_TRACE(_T("unpaird open strip at 1!\n"));
+						CGlobal::SetLastError(_TEXT("unpaird open strip at 1!"));
 						//exit(0);
-						MessageBox(NULL, _T("unpaird open strip at 1!"), _T("Error"), MB_OK);
-						return;
+						//MessageBox(NULL, _T("unpaird open strip at 1!"), _T("Error"), MB_OK);
+						{ //[FIX H5][FIX Q3] free the strips still held by newList, then isolate the
+							//fault to this plane only (was: return, which aborted every remaining plane)
+							CLineStripList::iterator posDel;
+							for(posDel=newList.begin(); posDel!=newList.end(); ++posDel)delete *posDel;
+							newList.clear();
+							continue;
+						}
+						//break;
 					}
 				}
 			} // while(newList.size()>1);
@@ -505,17 +675,25 @@ void CListContour::CompactStrips()
 				pStripBase = newList.front();
 				if (OnBoundary(pStripBase)) 
 				{
-					//TRACE(_T("# open strip ends on boundary, continue.\n"));
+					_TRACE(_T("# open strip ends on boundary, continue.\n"));
 					m_vStripLists[i].insert(m_vStripLists[i].begin(),pStripBase);
 					newList.pop_front();
 				} 
 				else 
 				{
-					//TRACE(_T("unpaird open strip at 2!"));
+					_TRACE(_T("unpaird open strip at 2!\n"));
+					CGlobal::SetLastError(_TEXT("unpaird open strip at 2!"));
 					DumpPlane(i);
-					MessageBox(NULL, _T("unpaird open strip at 2!"), _T("Error"), MB_OK);
+					//MessageBox(NULL, _T("unpaird open strip at 2!"), _T("Error"), MB_OK);
 					//exit(0);
-					return;
+					{ //[FIX H5][FIX Q3] free the strips still held by newList, then isolate the
+						//fault to this plane only (was: return, which aborted every remaining plane)
+						CLineStripList::iterator posDel;
+						for(posDel=newList.begin(); posDel!=newList.end(); ++posDel)delete *posDel;
+						newList.clear();
+						continue;
+					}
+					//break;
 				}
 			}
 			
@@ -525,7 +703,7 @@ void CListContour::CompactStrips()
 		else if (count == 1) 
 		{
 			pos = m_vStripLists[i].begin();
-			for(j=0;j<Nstrip;j++) 
+			for(j=0;j<Nstrip;++j) 
 			{
 				if (closed[j] == false ) 
 				{
@@ -536,15 +714,17 @@ void CListContour::CompactStrips()
 			}
 			if (OnBoundary(pStripBase)) 
 			{
-				//TRACE(_T("# open strip ends on boundary, continue.\n"));
+				_TRACE(_T("# open strip ends on boundary, continue.\n"));
 			} 
 			else 
 			{
-				//TRACE(_T("unpaird open strip at 3!"));
+				_TRACE(_T("unpaird open strip at 3!\n"));
+				CGlobal::SetLastError(_TEXT("unpaird open strip at 3!"));
 				DumpPlane(i);
-				MessageBox(NULL, _T("unpaird open strip at 3!"), _T("Error"), MB_OK);
+				//MessageBox(NULL, _T("unpaird open strip at 3!"), _T("Error"), MB_OK);
 				//exit(0);
-				return;
+				continue; //[FIX Q3] isolate the fault to this plane (was: return, aborting every remaining plane)
+				//break;
 			}
 		}
 
@@ -557,18 +737,21 @@ bool CListContour::OnBoundary(CLineStrip* pStrip)
 {
 	bool e1,e2;
 
+	//[FIX M5] tolerance compare: exact == fails on right/top boundary due to rounding
+	double epsX = 1e-9*fabs(m_pLimits[1]-m_pLimits[0]) + 1e-12;
+	double epsY = 1e-9*fabs(m_pLimits[3]-m_pLimits[2]) + 1e-12;
 	int index = pStrip->front();
 	double x = GetXi(index), y = GetYi(index);
-	if (x==m_pLimits[0] || x == m_pLimits[1] || 
-		y == m_pLimits[2] || y == m_pLimits[3])
+	if (fabs(x-m_pLimits[0])<=epsX || fabs(x-m_pLimits[1])<=epsX || 
+		fabs(y-m_pLimits[2])<=epsY || fabs(y-m_pLimits[3])<=epsY)
 		e1 = true;
 	else 
 		e1 = false;
 	
 	index = pStrip->back();
 	x = GetXi(index); y = GetYi(index);
-	if (x==m_pLimits[0] || x == m_pLimits[1] || 
-		y == m_pLimits[2] || y == m_pLimits[3])
+	if (fabs(x-m_pLimits[0])<=epsX || fabs(x-m_pLimits[1])<=epsX || 
+		fabs(y-m_pLimits[2])<=epsY || fabs(y-m_pLimits[3])<=epsY)
 		e2 = true;
 	else 
 		e2 = false;
@@ -587,7 +770,7 @@ void CListContour::DumpPlane(UINT iPlane) const
 	
 	//TRACE(_T("Number of strips : %d\r\n"),m_vStripLists[iPlane].size());
 	//TRACE(_T("i np start end xstart ystart xend yend\r\n"));
-	for (pos = m_vStripLists[iPlane].begin(), i=0; pos != m_vStripLists[iPlane].end(); pos++, i++)
+	for (pos = m_vStripLists[iPlane].begin(), i=0; pos != m_vStripLists[iPlane].end(); pos++, ++i)
 	{
 		pStrip=*pos;
 		//ASSERT(pStrip);
@@ -661,7 +844,8 @@ bool CListContour::PrintContour(char *fname)
 
 	if (!file) 
 	{ 
-		//TRACE(_T("cannot open output file.\n")); 
+		_TRACE(_T("cannot open output file.\n")); 
+		CGlobal::SetLastError(_TEXT("cannot open output file."));
 		return false; 
 	}
 
@@ -672,14 +856,27 @@ bool CListContour::PrintContour(char *fname)
 	CLineStrip::iterator pos2;
 	CLineStripList::iterator pos;
 	
-	for(i=0;i<GetNPlanes();i++) {
+	for(i=0;i<GetNPlanes();++i) {
 		for(pos = m_vStripLists[i].begin();pos!=m_vStripLists[i].end();pos++) 
 		{
 			pStrip = (*pos);
-			for(pos2 = pStrip->begin();pos2!=pStrip->end();pos2++) 
+			//[FIX Q1b] export exact crossing coordinates when the crossing registry
+			//has them; strips without registry entries (e.g. copied lists from an
+			//archive without regeneration) fall back to nearest-node positions
+			//(legacy behaviour, identical output).
+			std::vector<std::pair<double,double> > vPts;
+			if (GetPreciseStripPoints(i, pStrip, vPts))
 			{
-				index = (*pos2);
-				file << GetXi(index)<<"\t"<<GetYi(index)<<"\n";
+				for (size_t k = 0; k < vPts.size(); ++k)
+					file << vPts[k].first <<"\t"<< vPts[k].second <<"\n";
+			}
+			else
+			{
+				for(pos2 = pStrip->begin();pos2!=pStrip->end();pos2++) 
+				{
+					index = (*pos2);
+					file << GetXi(index)<<"\t"<<GetYi(index)<<"\n";
+				}
 			}
 			file<<"\n";
 		}

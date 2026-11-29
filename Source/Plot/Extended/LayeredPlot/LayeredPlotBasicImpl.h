@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -27,6 +27,12 @@
 #include "../../Basic/PlotUtility.h"
 #include "../../Basic/MyMemDC.h"
 
+namespace NsCChart{
+	
+	extern void	MyDefScreen( void *plot, HDC hDC, const RECT &plotRect, void *pPara );
+	
+}
+
 Declare_Namespace_CChart
 
 template<class PlotLayerImplIT>
@@ -37,6 +43,11 @@ class CLayeredPlotBasicImpl :	public CLayeredPlot<PlotLayerImplIT>,
 public:
 	CLayeredPlotBasicImpl();
 	virtual ~CLayeredPlotBasicImpl();
+
+	//void		CopySettings(const CLayeredPlotBasicImpl<PlotLayerImplIT> *src);
+	//void		CopyAll(const CLayeredPlotBasicImpl<PlotLayerImplIT> *src);
+	DECLARE_SETTING_FUNCS(CLayeredPlotBasicImpl<PlotLayerImplIT>);
+	DECLARE_MYSERIAL(CLayeredPlotBasicImpl<PlotLayerImplIT>);
 
 	bool		IsEmpty();
 	bool		NeedDrawing();
@@ -53,36 +64,80 @@ public:
 	int			GetPlotDataCount( void ) const;
 	CPlotDataImpl<DataPoint2D>	*GetAbsPlotData( int which );
 	int			GetVisiblePlotDataCount();
+	int			GetShownPlotDataCount();
+	CPlotDataImpl<DataPoint2D>	*GetAbsVisiblePlotData( int which );
+	CPlotDataImpl<DataPoint2D>	*GetAbsShownPlotData( int which );
+
+	inline	int			GetPlotDataCountByLevel(int nLevel)
+	{
+		if(nLevel==0)return GetPlotDataCount();
+		else if(nLevel==1)return GetVisiblePlotDataCount();
+		else return GetShownPlotDataCount();
+	}
+	CPlotDataImpl<DataPoint2D>	*GetAbsPlotDataByLevel(int nIndex, int nLevel)
+	{
+		if(nLevel==0)return GetAbsPlotData(nIndex);
+		else if(nLevel==1)return GetAbsVisiblePlotData(nIndex);
+		else return GetAbsShownPlotData(nIndex);
+	}
+
+	int				GetMaxPlotDataLength()
+	{
+		int nPlots = GetPlotCount();
+		int maxlen=0, len;;
+		for( int i=0; i<nPlots; ++i)
+		{
+			len = GetSubPlot(i)->GetMaxPlotDataLength();
+			if(len>maxlen)maxlen = len;
+		}
+		return maxlen;
+	}
 
 	CAxisImpl	*AddAxis( int nLayerIdx, int location );
 	CAxisImpl	*GetAxis( int nLayerIdx, int location );
 
 public:
-	virtual	void		FinalDraw( HDC hDC, RECT destRect );
+	virtual	void		FinalDraw( HDC hDC, const RECT &destRect );
 
 protected:
-	virtual	void		DrawBasic( HDC hDC, RECT destRect )=0;
+	virtual	void		DrawBasic( HDC hDC, const RECT &destRect )=0;
 
 public:
 	virtual	CPlotData<DataPoint2D>	*GetPlotDataByTitle( tstring title );
 	void		DeleteAllData();
 	double		GetValueFromX(double x, int which, int nIndex);
 
-	virtual tstring		GetAbsDataTitle( int which );
-	virtual tstring		GetAbsDataAppendix( int which );
+	virtual const	tstring		&GetAbsDataTitle( int which );
+	virtual const	tstring		&GetAbsDataAppendix( int which );
 
-	virtual	bool		IsNoDataPlot(){return false;};
+	virtual const	tstring		&GetAbsVisibleDataTitle( int which );
+	virtual const	tstring		&GetAbsVisibleDataAppendix( int which );
+
+	virtual const	tstring		&GetAbsShownDataTitle( int which );
+	virtual const	tstring		&GetAbsShownDataAppendix( int which );
+
+	virtual	bool		IsDatalessPlot(){return false;};
+	inline	int			GetMaxMarkerSize(){return 0;}
 
 public:	
 	virtual	void		SetLRAxis();
 	virtual	SIZE		GetAxisSize( HDC hDC, int location )=0;
 	virtual	SIZE		GetAxisPaddingSize( HDC hDC , int location )=0;
-	virtual	RECT		GetPlotRect( HDC hDC, RECT clientRect)=0;
+//	virtual	RECT		GetPlotRect( HDC hDC, const RECT &clientRect)=0;
 
-	RECT		AddtionalPlotRectAdjust(HDC hDC, RECT plotRect);
+	RECT		AddtionalPlotRectAdjust(HDC hDC, const RECT &plotRect);
 
 public:
 	int			GetLocalIdx(int which, int &idxOfLayer, int &idxInLayer);
+	int			GetLocalIdxVisible(int which, int &idxOfLayer, int &idxInLayer);
+	int			GetLocalIdxShown(int which, int &idxOfLayer, int &idxInLayer);
+
+	int			GetLocalIdxByLevel(int which, int &idxOfLayer, int &idxInLayer, int nLevel)
+	{
+		if(nLevel==0)return GetLocalIdx(which, idxOfLayer, idxInLayer);
+		else if(nLevel==1)return GetLocalIdxVisible(which, idxOfLayer, idxInLayer);
+		else return GetLocalIdxShown(which, idxOfLayer, idxInLayer);
+	}
 
 	virtual	int			RegionIdentify(HDC hDC,POINT point)=0;
 
@@ -116,10 +171,13 @@ public:
 	int			LightByPoint( HDC hDC, POINT point, int &idxOfLayer, int &idxInLayer );
 	int			SelectByPoint( HDC hDC, POINT point, int &idxOfLayer, int &idxInLayer );
 	
-	int			GetNeareastPlotData( HDC hDC, POINT point, int &idxOfLayer, int &idxInLayer );
+	int			GetNearestPlotData( HDC hDC, POINT point, int &idxOfLayer, int &idxInLayer );
 		
-	virtual	RECT		GetLayerAxisRect( int idxOfLayer, int location, HDC hDC, RECT plotRect )=0;
-	virtual	int			GetIdxOfLayerByPointInAxisRegion( HDC hDC, RECT plotRect, POINT point )=0;
+	virtual	RECT		GetLayerAxisRect( int idxOfLayer, int location, HDC hDC, const RECT &plotRect )=0;
+	virtual	int			GetIdxOfLayerByPointInAxisRegion( HDC hDC, const RECT &plotRect, POINT point )=0;
+
+	bool		IsReactData(){return this->m_bReactData;}
+	void		SetReactData(bool react){this->m_bReactData = react;}
 
 public:
 	void		SetColor(tstring name, COLORREF color);
@@ -134,13 +192,10 @@ public:
 	int			GetVisibleAxisCount();
 protected:
 	int			m_nTopLayer;
+	bool		m_bReactData;
 public:
-	int			GetTop(){return m_nTopLayer;}
-	void		SetTop(int nToyLayer){m_nTopLayer = nToyLayer;}
-
-public:
-	void		MyLock();
-	void		MyUnlock();
+	int			GetTop(){return this->m_nTopLayer;}
+	void		SetTop(int nToyLayer){this->m_nTopLayer = nToyLayer;}
 };
 
 template<class PlotLayerImplIT>
@@ -149,7 +204,10 @@ CLayeredPlotBasicImpl<PlotLayerImplIT>::CLayeredPlotBasicImpl()
 	CAxisImpl *axis;
 	axis = CPlotImpl::AddAxis(kLocationBottom);
 
-	m_nTopLayer = -1;
+	this->m_nTopLayer = -1;
+	this->m_bReactData = true;
+
+	this->m_fcnDefScreen = MyDefScreen;
 }
 
 template<class PlotLayerImplIT>
@@ -159,12 +217,44 @@ CLayeredPlotBasicImpl<PlotLayerImplIT>::~CLayeredPlotBasicImpl()
 }
 
 template<class PlotLayerImplIT>
+void	CLayeredPlotBasicImpl<PlotLayerImplIT>::CopySettings(const CLayeredPlotBasicImpl<PlotLayerImplIT> *src)
+{
+	CLayeredPlot<PlotLayerImplIT>::CopySettings(src);
+	CPlotImpl::CopySettings(src);
+	CLegendImpl<CLayeredPlotBasicImpl<PlotLayerImplIT> >::CopySettings(src);
+	DECLARE_MEMBER_SET(TopLayer, n);
+	DECLARE_MEMBER_SET(ReactData, b);
+}
+
+template<class PlotLayerImplIT>
+void	CLayeredPlotBasicImpl<PlotLayerImplIT>::CopyAll(const CLayeredPlotBasicImpl<PlotLayerImplIT> *src)
+{
+	CLayeredPlot<PlotLayerImplIT>::CopyAll(src);
+	CPlotImpl::CopyAll(src);
+	CLegendImpl<CLayeredPlotBasicImpl<PlotLayerImplIT> >::CopyAll(src);
+	DECLARE_MEMBER_SET(TopLayer, n);
+	DECLARE_MEMBER_SET(ReactData, b);
+}
+
+template<class PlotLayerImplIT>
+void	CLayeredPlotBasicImpl<PlotLayerImplIT>::Serialize(CMyArchive &ar)
+{
+	DECLARE_SERIAL_HEADER(ForLayerdPlotBasicImpl);
+
+	CLayeredPlot<PlotLayerImplIT>::Serialize(ar);
+	CPlotImpl::Serialize(ar);
+	CLegendImpl<CLayeredPlotBasicImpl<PlotLayerImplIT> >::Serialize(ar);
+	DECLARE_SERIAL_MEMBER(TopLayer, n);
+	DECLARE_SERIAL_MEMBER(ReactData, b);
+}
+
+template<class PlotLayerImplIT>
 bool	CLayeredPlotBasicImpl<PlotLayerImplIT>::IsEmpty()
 {
-	if(m_vpLayers.size()<=0)return true;
-	for(int i=0;i<(int)m_vpLayers.size();i++)
+	if(this->m_vpLayers.size()<=0)return true;
+	for(int i=0;i<(int)this->m_vpLayers.size();++i)
 	{
-		if(!m_vpLayers[i]->IsEmpty())return false;
+		if(!this->m_vpLayers[i]->IsEmpty())return false;
 	}
 	return true;
 }
@@ -173,9 +263,9 @@ template<class PlotLayerImplIT>
 bool	CLayeredPlotBasicImpl<PlotLayerImplIT>::NeedDrawing()
 {
 	if(IsEmpty())return false;
-	for(int i=0;i<(int)m_vpLayers.size();i++)
+	for(int i=0;i<(int)this->m_vpLayers.size();++i)
 	{
-		if(m_vpLayers[i]->NeedDrawing())return true;
+		if(this->m_vpLayers[i]->NeedDrawing())return true;
 	}
 	return false;
 }
@@ -184,14 +274,14 @@ template<class PlotLayerImplIT>
 CAxisImpl*	CLayeredPlotBasicImpl<PlotLayerImplIT>::AddAxis( int nLayerIdx, int location )
 {
 	if( nLayerIdx<0 || nLayerIdx>=this->GetLayerCount() )return NULL;
-	return ((CPlotLayerImplI *)m_vpLayers[nLayerIdx])->AddAxis( location );
+	return ((CPlotLayerImplI *)this->m_vpLayers[nLayerIdx])->AddAxis( location );
 }
 
 template<class PlotLayerImplIT>
 CAxisImpl*	CLayeredPlotBasicImpl<PlotLayerImplIT>::GetAxis( int nLayerIdx, int location )
 {
 	if( nLayerIdx<0 || nLayerIdx>=this->GetLayerCount() )return NULL;
-	return ((CPlotLayerImplI *)m_vpLayers[nLayerIdx])->GetAxis( location );
+	return ((CPlotLayerImplI *)this->m_vpLayers[nLayerIdx])->GetAxis( location );
 }
 
 template<class PlotLayerImplIT>
@@ -204,14 +294,66 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetLocalIdx(int which, int &idxOfLa
 		return -1;
 	}
 	int count=0,cntOfLayer,dataID;
-	for(int i=0;i<GetLayerCount();i++)
+	for(int i=0;i<GetLayerCount();++i)
 	{
-		cntOfLayer=m_vpLayers[i]->GetPlotDataCount();
+		cntOfLayer=this->m_vpLayers[i]->GetPlotDataCount();
 		if(count<=which && count+cntOfLayer>which)
 		{
 			idxOfLayer=i;
 			idxInLayer=which-count;
-			dataID=((CPlotLayerImplI *)m_vpLayers[idxOfLayer])->GetDataID(idxInLayer);
+			dataID=((CPlotLayerImplI *)this->m_vpLayers[idxOfLayer])->GetDataID(idxInLayer);
+			return dataID;
+		}
+		count+=cntOfLayer;
+	}
+	return -1;
+}
+
+template<class PlotLayerImplIT>
+int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetLocalIdxVisible(int which, int &idxOfLayer, int &idxInLayer)
+{
+	if(which<0 || which>=GetVisiblePlotDataCount())
+	{
+		idxOfLayer=-1;
+		idxInLayer=-1;
+		return -1;
+	}
+	int count=0,cntOfLayer,dataID;
+	for(int i=0;i<GetLayerCount();++i)
+	{
+		cntOfLayer=this->m_vpLayers[i]->GetVisiblePlotDataCount();
+		if(count<=which && count+cntOfLayer>which)
+		{
+			idxOfLayer=i;
+			idxInLayer=which-count;
+			idxInLayer = ((CPlotLayerImplI *)this->m_vpLayers[idxOfLayer])->GetIndexFromVisible(idxInLayer);
+			dataID=((CPlotLayerImplI *)this->m_vpLayers[idxOfLayer])->GetDataID(idxInLayer);
+			return dataID;
+		}
+		count+=cntOfLayer;
+	}
+	return -1;
+}
+
+template<class PlotLayerImplIT>
+int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetLocalIdxShown(int which, int &idxOfLayer, int &idxInLayer)
+{
+	if(which<0 || which>=GetShownPlotDataCount())
+	{
+		idxOfLayer=-1;
+		idxInLayer=-1;
+		return -1;
+	}
+	int count=0,cntOfLayer,dataID;
+	for(int i=0;i<GetLayerCount();++i)
+	{
+		cntOfLayer=this->m_vpLayers[i]->GetShownPlotDataCount();
+		if(count<=which && count+cntOfLayer>which)
+		{
+			idxOfLayer=i;
+			idxInLayer=which-count;
+			idxInLayer = ((CPlotLayerImplI *)this->m_vpLayers[idxOfLayer])->GetIndexFromShown(idxInLayer);
+			dataID=((CPlotLayerImplI *)this->m_vpLayers[idxOfLayer])->GetDataID(idxInLayer);
 			return dataID;
 		}
 		count+=cntOfLayer;
@@ -223,9 +365,9 @@ template<class PlotLayerImplIT>
 int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetPlotDataCount( void ) const
 {
 	int count = 0;
-	for(int i=0; i<(int)m_vpLayers.size(); i++)
+	for(int i=0; i<(int)this->m_vpLayers.size(); ++i)
 	{
-		count+=m_vpLayers[i]->GetPlotDataCount();
+		count+=this->m_vpLayers[i]->GetPlotDataCount();
 	}
 	return count;
 }
@@ -233,16 +375,16 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetPlotDataCount( void ) const
 template<class PlotLayerImplIT>
 CPlotDataImpl<DataPoint2D>	*CLayeredPlotBasicImpl<PlotLayerImplIT>::GetAbsPlotData( int which )
 {
-	if(which<0 || which>GetPlotDataCount())return NULL;
+	if(which<0 || which>=GetPlotDataCount())return NULL; //[FIX Y5]
 	int count = 0, cnt0=0;
-	for(int i=0; i<(int)m_vpLayers.size(); i++)
+	for(int i=0; i<(int)this->m_vpLayers.size(); ++i)
 	{
-		count+=m_vpLayers[i]->GetPlotDataCount();
+		count+=this->m_vpLayers[i]->GetPlotDataCount();
 		if(which>=cnt0 && which<count)
 		{
-			return m_vpLayers[i]->GetAbsPlotData(which-cnt0);
+			return this->m_vpLayers[i]->GetAbsPlotData(which-cnt0);
 		}
-		cnt0+=m_vpLayers[i]->GetPlotDataCount();
+		cnt0+=this->m_vpLayers[i]->GetPlotDataCount();
 	}
 	return NULL;
 }
@@ -251,20 +393,65 @@ template<class PlotLayerImplIT>
 int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetVisiblePlotDataCount(  )
 {
 	int count = 0;
-	for(int i=0; i<(int)m_vpLayers.size(); i++)
+	for(int i=0; i<(int)this->m_vpLayers.size(); ++i)
 	{
-		count+=m_vpLayers[i]->GetVisiblePlotDataCount();
+		count+=this->m_vpLayers[i]->GetVisiblePlotDataCount();
 	}
 	return count;
+}
+
+template<class PlotLayerImplIT>
+int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetShownPlotDataCount(  )
+{
+	int count = 0;
+	for(int i=0; i<(int)this->m_vpLayers.size(); ++i)
+	{
+		count+=this->m_vpLayers[i]->GetShownPlotDataCount();
+	}
+	return count;
+}
+
+template<class PlotLayerImplIT>
+CPlotDataImpl<DataPoint2D>	*CLayeredPlotBasicImpl<PlotLayerImplIT>::GetAbsVisiblePlotData( int which )
+{
+	if(which<0 || which>=GetVisiblePlotDataCount())return NULL; //[FIX Y5]
+	int count = 0, cnt0=0;
+	for(int i=0; i<(int)this->m_vpLayers.size(); ++i)
+	{
+		count+=this->m_vpLayers[i]->GetVisiblePlotDataCount();
+		if(which>=cnt0 && which<count)
+		{
+			return this->m_vpLayers[i]->GetAbsVisiblePlotData(which-cnt0);
+		}
+		cnt0+=this->m_vpLayers[i]->GetVisiblePlotDataCount();
+	}
+	return NULL;
+}
+
+template<class PlotLayerImplIT>
+CPlotDataImpl<DataPoint2D>	*CLayeredPlotBasicImpl<PlotLayerImplIT>::GetAbsShownPlotData( int which )
+{
+	if(which<0 || which>=GetShownPlotDataCount())return NULL; //[FIX Y5]
+	int count = 0, cnt0=0;
+	for(int i=0; i<(int)this->m_vpLayers.size(); ++i)
+	{
+		count+=this->m_vpLayers[i]->GetShownPlotDataCount();
+		if(which>=cnt0 && which<count)
+		{
+			return this->m_vpLayers[i]->GetAbsShownPlotData(which-cnt0);
+		}
+		cnt0+=this->m_vpLayers[i]->GetShownPlotDataCount();
+	}
+	return NULL;
 }
 
 template<class PlotLayerImplIT>
 void	CLayeredPlotBasicImpl<PlotLayerImplIT>::SetColor(tstring name, COLORREF color)
 {
 	int i, j;
-	for(j=0; j<GetLayerCount(); j++)
+	for(j=0; j<GetLayerCount(); ++j)
 	{
-		for(i=0; i<GetLayer(j)->GetPlotDataCount(); i++)
+		for(i=0; i<GetLayer(j)->GetPlotDataCount(); ++i)
 		{
 			if(GetLayer(j)->GetAbsDataTitle(i)==name)
 			{
@@ -279,9 +466,9 @@ template<class PlotLayerImplIT>
 void	CLayeredPlotBasicImpl<PlotLayerImplIT>::SetLineStyle(tstring name, int style)
 {
 	int i, j;
-	for(j=0; j<GetLayerCount(); j++)
+	for(j=0; j<GetLayerCount(); ++j)
 	{
-		for(i=0; i<GetLayer(j)->GetPlotDataCount(); i++)
+		for(i=0; i<GetLayer(j)->GetPlotDataCount(); ++i)
 		{
 			if(GetLayer(j)->GetAbsDataTitle(i)==name)
 			{
@@ -296,9 +483,9 @@ template<class PlotLayerImplIT>
 void	CLayeredPlotBasicImpl<PlotLayerImplIT>::SetLineSize(tstring name, int size)
 {
 	int i, j;
-	for(j=0; j<GetLayerCount(); j++)
+	for(j=0; j<GetLayerCount(); ++j)
 	{
-		for(i=0; i<GetLayer(j)->GetPlotDataCount(); i++)
+		for(i=0; i<GetLayer(j)->GetPlotDataCount(); ++i)
 		{
 			if(GetLayer(j)->GetAbsDataTitle(i)==name)
 			{
@@ -315,15 +502,15 @@ void	CLayeredPlotBasicImpl<PlotLayerImplIT>::GetSubPlotRanges()
 	double xrng[2],yrng[2];
 	
 	int i;
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	for(i=0;i<(int)this->m_vpLayers.size();++i)
 	{
-		if(!m_vpLayers[i]->NeedDrawing())continue;
+		if(!this->m_vpLayers[i]->NeedDrawing())continue;
 		
-		if(m_vpLayers[i]->IsRangeUpdateNeeded())
+		if(this->m_vpLayers[i]->IsRangeUpdateNeeded())
 		{
 			
-			m_vpLayers[i]->GetPlotRange( xrng, yrng );
-			m_vpLayers[i]->SetLastPlotRange( xrng, yrng );
+			this->m_vpLayers[i]->GetPlotRange( xrng, yrng );
+			this->m_vpLayers[i]->SetLastPlotRange( xrng, yrng );
 		}
 	}
 }
@@ -338,11 +525,11 @@ void	CLayeredPlotBasicImpl<PlotLayerImplIT>::GetDataRange1D( int whichDim, doubl
 	bool bX=(whichDim==0)?true:false;
 	
 	int i;
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	for(i=0;i<(int)this->m_vpLayers.size();++i)
 	{
-		if(!m_vpLayers[i]->NeedDrawing())continue;
+		if(!this->m_vpLayers[i]->NeedDrawing())continue;
 
-		m_vpLayers[i]->GetDataRange1D( whichDim, rng );
+		this->m_vpLayers[i]->GetDataRange1D( whichDim, rng );
 
 		if(bX?IsXLogarithm():IsYLogarithm())
 		{
@@ -367,11 +554,11 @@ void	CLayeredPlotBasicImpl<PlotLayerImplIT>::GetPlotRange1D( int whichDim, doubl
 	bool bX=(whichDim==0)?true:false;
 	
 	int i;
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	for(i=0;i<(int)this->m_vpLayers.size();++i)
 	{
-		if(!m_vpLayers[i]->NeedDrawing())continue;
+		if(!this->m_vpLayers[i]->NeedDrawing())continue;
 		
-		m_vpLayers[i]->GetPlotRange1D( whichDim, rng );
+		this->m_vpLayers[i]->GetPlotRange1D( whichDim, rng );
 		
 		if(bX?IsXLogarithm():IsYLogarithm())
 		{
@@ -385,94 +572,16 @@ void	CLayeredPlotBasicImpl<PlotLayerImplIT>::GetPlotRange1D( int whichDim, doubl
 		}
 	}
 }
-/*
-template<class PlotLayerImplIT>
-void	CLayeredPlotBasicImpl<PlotLayerImplIT>::GetPlotRange( double xRange[2], double yRange[2] )
-{
-	xRange[0]=-fMaxVal;
-	xRange[1]=fMaxVal;
-	yRange[0]=-fMaxVal;
-	yRange[1]=fMaxVal;
 
-	if(!NeedDrawing())
-	{
-		xRange[0]=yRange[0]=0.0;
-		xRange[1]=yRange[1]=50.0;
-		return;
-	}
-	
-	double xrng[2],yrng[2];
-
-	GetSubPlotRanges();
-	GetDataRange(true, xRange);
-	GetDataRange(false, yRange);
-
-	int nTicks,nMinorTicks;
-	if(IsRangeUpdateNeeded())
-	{
-		GetOptimalRange(xRange, xrng, &nTicks, &nMinorTicks, true, true, false, false, false, false);
-		memcpy(xRange, xrng, 2*sizeof(double));
-	}
-	else
-	{
-		GetXRange(xRange);
-		nTicks = GetXTickCount();
-		nMinorTicks = GetXMinorTickCount();
-	}
-
-	int i;
-	for(i=0; i<(int)m_vpLayers.size(); i++)
-	{
-		if(!m_vpLayers[i]->NeedDrawing())continue;
-		m_vpLayers[i]->SetXRange(xRange[0],xRange[1]);
-		m_vpLayers[i]->SetLastXPlotRange(xRange);
-	}
-
-	if(!m_bFloatXTicks)
-	{
-		SetXRange( xRange[0],xRange[1] );
-		SetLastXPlotRange(xRange);
-
-		SetXTickCount(nTicks);
-		SetXMinorTickCount(nMinorTicks);
-	}
-	else
-	{
-		int nTicks;
-		double tickMin, tickMax;
-		RegulateTicks(xRange[0], xRange[1], nTicks, tickMin, tickMax);
-		SetXRange( xRange[0],xRange[1] );
-		SetLastXPlotRange(xRange);
-		SetXTickCount(nTicks-2);
-		SetXTickMin(tickMin);
-		SetXTickMax(tickMax);
-
-	}
-
-	int nGridLayer = m_nGridBindLayer;
-	if(nGridLayer<0)nGridLayer=0;
-	if(nGridLayer>=(int)m_vpLayers.size())nGridLayer=(int)m_vpLayers.size()-1;
-	m_vpLayers[nGridLayer]->GetLastPlotRange( xrng, yrng );
-	SetYRange(yrng[0], yrng[1]);
-	SetLastYPlotRange(yrng);
-	SetYTickCount(m_vpLayers[nGridLayer]->GetYTickCount());
-	SetYMinorTickCount(m_vpLayers[nGridLayer]->GetYMinorTickCount());
-	memcpy(yRange, yrng, 2*sizeof(double));
-
-	memcpy(m_pfXPlotRange, xRange, 2*sizeof(double));
-	memcpy(m_pfYPlotRange, yRange, 2*sizeof(double));
-	SetLastPlotRange(xRange, yRange);
-}
-*/
 template<class PlotLayerImplIT>
 bool	CLayeredPlotBasicImpl<PlotLayerImplIT>::IsRangeUpdateNeeded()
 {
 	if(CPlotImpl::IsRangeUpdateNeeded())return true;
 
 	int i;
-	for(i=0; i<(int)m_vpLayers.size(); i++)
+	for(i=0; i<(int)this->m_vpLayers.size(); ++i)
 	{
-		if(m_vpLayers[i]->IsRangeUpdateNeeded())return true;
+		if(this->m_vpLayers[i]->IsRangeUpdateNeeded())return true;
 	}
 	return false;
 }
@@ -481,7 +590,7 @@ template<class PlotLayerImplIT>
 int		CLayeredPlotBasicImpl<PlotLayerImplIT>::AddCurve(double *pX, double *pY, int nLen, int nLayerIdx)
 {
 	if(nLayerIdx < 0 || nLayerIdx >= GetLayerCount() )return -1;
-	int dataID = ((CPlotLayerImplI*)m_vpLayers[nLayerIdx])->AddCurve(pX,pY,nLen);
+	int dataID = ((CPlotLayerImplI*)this->m_vpLayers[nLayerIdx])->AddCurve(pX,pY,nLen);
 
 	double xRange[2],yRange[2];
 	GetPlotRange(xRange,yRange);
@@ -514,14 +623,14 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::AddPoint( double x, double y, int n
 template<class PlotLayerImplIT>
 void	CLayeredPlotBasicImpl<PlotLayerImplIT>::SetLRAxis()
 {
-	ResizePlots(2);
+	this->ResizePlots(2);
 	
 	CAxisImpl *axis;
-	GetLayer(0)->DeleteAxisByLocation(kLocationRight);
-	axis = GetLayer(0)->AddAxis(kLocationLeft);
+	this->GetLayer(0)->DeleteAxisByLocation(kLocationRight);
+	axis = this->GetLayer(0)->AddAxis(kLocationLeft);
 	
-	GetLayer(1)->DeleteAxisByLocation(kLocationLeft);
-	axis = GetLayer(1)->AddAxis(kLocationRight);
+	this->GetLayer(1)->DeleteAxisByLocation(kLocationLeft);
+	axis = this->GetLayer(1)->AddAxis(kLocationRight);
 }
 /*
 template<class PlotLayerImplIT>
@@ -547,12 +656,12 @@ SIZE	CLayeredPlotBasicImpl<PlotLayerImplIT>::GetAxisSize( HDC hDC, int location 
 		break;
 	case kLocationLeft:
 	case kLocationRight:
-		for(i=0;i<GetLayerCount();i++)
+		for(i=0;i<GetLayerCount();++i)
 		{
-			if(!m_vpLayers[i]->NeedDrawing())continue;
+			if(!this->m_vpLayers[i]->NeedDrawing())continue;
 			SIZE tmp={0,0};
 			maxPaddingSize=tmp;
-			axis=m_vpLayers[i]->GetAxisByLocation(location);
+			axis=this->m_vpLayers[i]->GetAxisByLocation(location);
 			if(axis)
 			{
 				dispSize = axis->GetMinDisplaySize( hDC );
@@ -591,10 +700,10 @@ SIZE	CLayeredPlotBasicImpl<PlotLayerImplIT>::GetAxisPaddingSize( HDC hDC, int lo
 		break;
 	case kLocationLeft:
 	case kLocationRight:
-		for(i=0;i<GetLayerCount();i++)
+		for(i=0;i<GetLayerCount();++i)
 		{
-			if(!m_vpLayers[i]->NeedDrawing())continue;
-			axis=m_vpLayers[i]->GetAxisByLocation(location);
+			if(!this->m_vpLayers[i]->NeedDrawing())continue;
+			axis=this->m_vpLayers[i]->GetAxisByLocation(location);
 			if(axis)
 			{
 				paddingSize = axis->GetPaddingSize( hDC );
@@ -636,15 +745,15 @@ RECT	CLayeredPlotBasicImpl<PlotLayerImplIT>::GetPlotRect( HDC hDC, RECT clientRe
 	
 	// then left axis
 	sizeRect.cx = sizeRect.cy = 0;
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	for(i=0;i<(int)this->m_vpLayers.size();++i)
 	{
-		if(!m_vpLayers[i]->NeedDrawing())continue;
-		axis = m_vpLayers[i]->GetAxisByLocation(kLocationLeft);
+		if(!this->m_vpLayers[i]->NeedDrawing())continue;
+		axis = this->m_vpLayers[i]->GetAxisByLocation(kLocationLeft);
 		if(axis)
 		{
 			if(axis->IsVisible())
 			{
-				sizeTmp=m_vpLayers[i]->GetAxisSize( hDC, kLocationLeft );
+				sizeTmp=this->m_vpLayers[i]->GetAxisSize( hDC, kLocationLeft );
 				sizeRect.cx+=sizeTmp.cx;
 			}
 		}
@@ -654,16 +763,16 @@ RECT	CLayeredPlotBasicImpl<PlotLayerImplIT>::GetPlotRect( HDC hDC, RECT clientRe
 	
 	// then right axis
 	sizeRect.cx = sizeRect.cy = 0;
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	for(i=0;i<(int)this->m_vpLayers.size();++i)
 	{
-		if(!m_vpLayers[i]->NeedDrawing())continue;
-		axis = m_vpLayers[i]->GetAxisByLocation(kLocationRight);
+		if(!this->m_vpLayers[i]->NeedDrawing())continue;
+		axis = this->m_vpLayers[i]->GetAxisByLocation(kLocationRight);
 		
 		if(axis)
 		{
 			if(axis->IsVisible())
 			{
-				sizeTmp=m_vpLayers[i]->GetAxisSize( hDC, kLocationRight );
+				sizeTmp=this->m_vpLayers[i]->GetAxisSize( hDC, kLocationRight );
 				sizeRect.cx+=sizeTmp.cx;
 			}
 		}
@@ -674,10 +783,10 @@ RECT	CLayeredPlotBasicImpl<PlotLayerImplIT>::GetPlotRect( HDC hDC, RECT clientRe
 	SIZE paddingSize;
 	bool exist;
 	exist = false;
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	for(i=0;i<(int)this->m_vpLayers.size();++i)
 	{
-		if(!m_vpLayers[i]->NeedDrawing())continue;
-		if( m_vpLayers[i]->GetAxisByLocation(kLocationRight) )
+		if(!this->m_vpLayers[i]->NeedDrawing())continue;
+		if( this->m_vpLayers[i]->GetAxisByLocation(kLocationRight) )
 		{
 			exist = true;
 			break;
@@ -690,10 +799,10 @@ RECT	CLayeredPlotBasicImpl<PlotLayerImplIT>::GetPlotRect( HDC hDC, RECT clientRe
 	}
 	// the left padding size
 	exist = false;
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	for(i=0;i<(int)this->m_vpLayers.size();++i)
 	{
-		if(!m_vpLayers[i]->NeedDrawing())continue;
-		if( m_vpLayers[i]->GetAxisByLocation(kLocationLeft) )
+		if(!this->m_vpLayers[i]->NeedDrawing())continue;
+		if( this->m_vpLayers[i]->GetAxisByLocation(kLocationLeft) )
 		{
 			exist = true;
 			break;
@@ -717,25 +826,35 @@ RECT	CLayeredPlotBasicImpl<PlotLayerImplIT>::GetPlotRect( HDC hDC, RECT clientRe
 }
 */
 template<class PlotLayerImplIT>
-RECT	CLayeredPlotBasicImpl<PlotLayerImplIT>::AddtionalPlotRectAdjust(HDC hDC, RECT plotRect)
+RECT	CLayeredPlotBasicImpl<PlotLayerImplIT>::AddtionalPlotRectAdjust(HDC hDC, const RECT &plotRect)
 {
 	return CLegendImpl<CLayeredPlotBasicImpl>::AdjustByLegend(hDC, plotRect);
 }
 
 template<class PlotLayerImplIT>
-void	CLayeredPlotBasicImpl<PlotLayerImplIT>::FinalDraw( HDC hDC, RECT destRect)
+void	CLayeredPlotBasicImpl<PlotLayerImplIT>::FinalDraw( HDC hDC, const RECT &destRect )
 {
+	if(!hDC)
+	{
+		CGlobal::SetLastError(_TEXT("Drawing HDC is null."));
+		return;
+	}
+
+	Declare_MemDC(hDC, hdc);
+
 	if(GetLayerCount()==0)
 	{
-		DrawBkgnd( hDC);
+		//DrawBkgnd( hdc);
+		DrawDefScreen(hdc, destRect);
+		CGlobal::SetLastError(_TEXT("There is no plot layers for drawing."));
 		return;
 	}
 	int i;
-	if(m_bUniteLayerColor)
+	if(this->m_bUniteLayerColor)
 	{
-		for(i=0; i<GetLayerCount(); i++)
+		for(i=0; i<GetLayerCount(); ++i)
 		{
-			m_vpLayers[i]->UniteToColor(m_pColorTable[i%m_nColorsInTable]);
+			this->m_vpLayers[i]->UniteToColor(this->m_pColorTable[i%this->m_nColorsInTable]);
 		}
 	}
 
@@ -747,25 +866,11 @@ void	CLayeredPlotBasicImpl<PlotLayerImplIT>::FinalDraw( HDC hDC, RECT destRect)
 		SetLastPlotRange(xRange, yRange);
 	}
 
-	HDC hdc;
-	CMyMemDC memdc;
-	if(!m_bDoubleBuffer)
-	{
-		hdc = hDC;
-	}
-	else
-	{
-		memdc->CreateMemDC(hDC, NULL, &destRect);
-		hdc = memdc;
-	}
-
-//	EnterCriticalSection(&m_csPlot);
-
 	DrawBasic(hdc, destRect);
 	//if there is no data, doing nothing
 	if(!NeedDrawing())
 	{
-//		LeaveCriticalSection(&m_csPlot);
+		CGlobal::SetLastError(_TEXT("Do not need drawing now."));
 		return;
 	}
 
@@ -774,154 +879,58 @@ void	CLayeredPlotBasicImpl<PlotLayerImplIT>::FinalDraw( HDC hDC, RECT destRect)
 
 	
 	// Draw each layer,only draw curve
-	for(i=0;i<(int)m_vpLayers.size();i++)
+	for(i=0;i<(int)this->m_vpLayers.size();++i)
 	{
-		if(!m_vpLayers[i]->NeedDrawing())continue;
-		m_vpLayers[i]->FinalDraw( hdc, plotRect );
-		m_vpLayers[i]->SetLastClientRect(destRect);
-		m_vpLayers[i]->SetLastPlotRect(plotRect);
-		//m_vpLayers[i]->GetPlotRange(xRange, yRange);
-		//m_vpLayers[i]->DrawData( hDC, plotRect, xRange, yRange );
+		if(!this->m_vpLayers[i]->NeedDrawing())continue;
+		this->m_vpLayers[i]->FinalDraw( hdc, plotRect );
+		this->m_vpLayers[i]->SetLastClientRect(destRect);
+		this->m_vpLayers[i]->SetLastPlotRect(plotRect);
 	}
 
 	// Legend should be drawn after the datasets have drawn for the setting of line color etc
 	// Draw Legend
-	if(IsLegendShow())DrawLegend(hdc);
+	if(IsLegendShow())this->DrawLegend(hdc);
 
 	// Header and footnote
-	if(m_bShowHeadernote)
+	if(this->m_bHeadernoteShow)
 	{
 		DrawHeadernote(hdc);
 	}
-	if(m_bShowFootnote)
+	if(this->m_bFootnoteShow)
 	{
 		DrawFootnote(hdc);
 	}
 	
 	// User drawing actions
-	if(m_fcnUserDrawing)
+	if(this->m_fcnUserDrawing)
 	{
-		(*m_fcnUserDrawing)(this, hdc, destRect, plotRect, m_pParaUserDrawing);
+		(*this->m_fcnUserDrawing)(this, hdc, destRect, plotRect, this->m_pParaUserDrawing);
 	}
 
 	// User update actions
-	if(m_fcnUserUpdate)
+	if(this->m_fcnUserUpdate)
 	{
-		(*m_fcnUserUpdate)(this, m_pParaUserUpdate);
+		(*this->m_fcnUserUpdate)(this, this->m_pParaUserUpdate);
 	}
-	for(i=0; i<(int)m_vFcnUserUpdate.size(); i++)
+	for(i=0; i<(int)this->m_vFcnUserUpdate.size(); ++i)
 	{
-		if(m_vFcnUserUpdate[i].fcn)
+		if(this->m_vFcnUserUpdate[i].fcn)
 		{
-			(*m_vFcnUserUpdate[i].fcn)(this, m_vFcnUserUpdate[i].pPara);
+			(*this->m_vFcnUserUpdate[i].fcn)(this, this->m_vFcnUserUpdate[i].pPara);
 		}
 	}
-
-//	LeaveCriticalSection(&m_csPlot);
 
 	SetLastClientRect(destRect);
 	SetLastPlotRect(plotRect);
 }
-/*
-template<class PlotLayerImplIT>
-void	CLayeredPlotBasicImpl<PlotLayerImplIT>::DrawBasic( HDC hDC, RECT destRect )
-{
-	int i;
-	
-	// Get number of left axis and right axis
-	CAxisImpl *axis=NULL;
 
-	// get plot rect
-	RECT plotRect=GetPlotRect(hDC,destRect);
-	SetLastClientRect(destRect);
-	SetLastPlotRect(plotRect);
-
-	// Erase the background using parent function
-	EraseBkgnd( hDC );
-
-	// First Draw Frame
-	DrawFrame(hDC);
-
-	// Draw the grids using the parent function
-	DrawGrids( hDC );
-
-	// The draw title
-	//RECT titleRect = GetTitleRect( hDC, destRect, plotRect);
-	if(GetTop()<0 || m_bShowParentTitle)
-	{
-		DrawTitle(hDC);
-	}
-	else if(GetTop()<GetLayerCount())
-	{
-		tstring title = GetTitle();
-		SetTitle(GetLayer(GetTop())->GetTitle());
-		DrawTitle(hDC);
-		SetTitle(title);
-	}
-
-	// then bottom and top axis;
-	axis=GetAxisByLocation(kLocationBottom);
-	if(axis)
-	{
-		axis->OnDraw(hDC);
-	}
-	axis=GetAxisByLocation(kLocationTop);
-	if(axis)
-	{
-		axis->OnDraw(hDC);
-	}
-	// then left and right axis;
-	SIZE axisSize;
-	RECT newRect=plotRect;
-	
-	for(i=0;i<(int)m_vpLayers.size();i++)
-	{
-//		if(!m_vpLayers[i]->NeedDrawing())continue;
-
-		axis=m_vpLayers[i]->GetAxisByLocation(kLocationLeft);
-		{
-			if(axis)
-			{
-				if(axis->IsVisible())
-				{
-					m_vpLayers[i]->SetLastClientRect(destRect);
-					m_vpLayers[i]->SetLastPlotRect(newRect);
-					axis->OnDraw(hDC);
-					
-					axisSize=m_vpLayers[i]->GetAxisSize( hDC, kLocationLeft );
-					newRect.left-=axisSize.cx;
-				}
-				
-			}
-		}
-		
-		axis=m_vpLayers[i]->GetAxisByLocation(kLocationRight);
-		{
-			if(axis)
-			{
-				if(axis->IsVisible())
-				{
-					m_vpLayers[i]->SetLastClientRect(destRect);
-					m_vpLayers[i]->SetLastPlotRect(newRect);
-					axis->OnDraw(hDC);
-					
-					axisSize=m_vpLayers[i]->GetAxisSize( hDC, kLocationRight );
-					newRect.right+=axisSize.cx;
-				}
-				
-			}
-		}
-		m_vpLayers[i]->SetLastPlotRect(plotRect);
-	}
-}
-*/
 template<class PlotLayerImplIT>
 CPlotData<DataPoint2D>	*CLayeredPlotBasicImpl<PlotLayerImplIT>::GetPlotDataByTitle( tstring title )
 {
 	CPlotData<DataPoint2D>	*pDataSet = 0;
-	for(int i=0; i<GetLayerCount(); i++)
+	for(int i=0; i<GetLayerCount(); ++i)
 	{
-		pDataSet = GetLayer(i)->GetPlotDataByTitle(title);
+		pDataSet = this->GetLayer(i)->GetPlotDataByTitle(title);
 		if(pDataSet)return pDataSet;
 	}
 	return 0;
@@ -930,7 +939,7 @@ CPlotData<DataPoint2D>	*CLayeredPlotBasicImpl<PlotLayerImplIT>::GetPlotDataByTit
 template<class PlotLayerImplIT>
 void	CLayeredPlotBasicImpl<PlotLayerImplIT>::DeleteAllData()
 {
-	for(int i=0; i<GetLayerCount(); i++)
+	for(int i=0; i<GetLayerCount(); ++i)
 	{
 		GetLayer(i)->DeleteAllData();
 	}
@@ -945,32 +954,92 @@ double	CLayeredPlotBasicImpl<PlotLayerImplIT>::GetValueFromX(double x, int which
 }
 
 template<class PlotLayerImplIT>
-tstring		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetAbsDataTitle( int which )
+const	tstring		&CLayeredPlotBasicImpl<PlotLayerImplIT>::GetAbsDataTitle( int which )
 {
 	int dataID, idxOfLayer, idxInlayer;
 	dataID = GetLocalIdx(which, idxOfLayer, idxInlayer);
 	if(dataID<0)
 	{
-		return _TEXT("");
+		return CGlobal::m_strNull;
 	}
 	else
 	{
-		return GetLayer(idxOfLayer)->GetAbsDataTitle(idxInlayer);
+		return this->GetLayer(idxOfLayer)->GetAbsDataTitle(idxInlayer);
 	}
 }
 
 template<class PlotLayerImplIT>
-tstring		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetAbsDataAppendix( int which )
+const	tstring		&CLayeredPlotBasicImpl<PlotLayerImplIT>::GetAbsDataAppendix( int which )
 {
 	int dataID, idxOfLayer, idxInlayer;
 	dataID = GetLocalIdx(which, idxOfLayer, idxInlayer);
 	if(dataID<0)
 	{
-		return _TEXT("");
+		return CGlobal::m_strNull;
 	}
 	else
 	{
-		return GetLayer(idxOfLayer)->GetAbsDataAppendix(idxInlayer);
+		return this->GetLayer(idxOfLayer)->GetAbsDataAppendix(idxInlayer);
+	}
+}
+
+template<class PlotLayerImplIT>
+const	tstring		&CLayeredPlotBasicImpl<PlotLayerImplIT>::GetAbsVisibleDataTitle( int which )
+{
+	int dataID, idxOfLayer, idxInlayer;
+	dataID = GetLocalIdxVisible(which, idxOfLayer, idxInlayer);
+	if(dataID<0)
+	{
+		return CGlobal::m_strNull;
+	}
+	else
+	{
+		return this->GetLayer(idxOfLayer)->GetAbsDataTitle(idxInlayer);
+	}
+}
+
+template<class PlotLayerImplIT>
+const	tstring		&CLayeredPlotBasicImpl<PlotLayerImplIT>::GetAbsVisibleDataAppendix( int which )
+{
+	int dataID, idxOfLayer, idxInlayer;
+	dataID = GetLocalIdxVisible(which, idxOfLayer, idxInlayer);
+	if(dataID<0)
+	{
+		return CGlobal::m_strNull;
+	}
+	else
+	{
+		return this->GetLayer(idxOfLayer)->GetAbsDataAppendix(idxInlayer);
+	}
+}
+
+template<class PlotLayerImplIT>
+const	tstring		&CLayeredPlotBasicImpl<PlotLayerImplIT>::GetAbsShownDataTitle( int which )
+{
+	int dataID, idxOfLayer, idxInlayer;
+	dataID = GetLocalIdxShown(which, idxOfLayer, idxInlayer);
+	if(dataID<0)
+	{
+		return CGlobal::m_strNull;
+	}
+	else
+	{
+		return this->GetLayer(idxOfLayer)->GetAbsDataTitle(idxInlayer);
+	}
+}
+
+template<class PlotLayerImplIT>
+const	tstring		&CLayeredPlotBasicImpl<PlotLayerImplIT>::GetAbsShownDataAppendix( int which )
+{
+	int dataID, idxOfLayer, idxInlayer;
+	dataID = GetLocalIdxShown(which, idxOfLayer, idxInlayer);
+	if(dataID<0)
+	{
+		return CGlobal::m_strNull;
+	}
+	else
+	{
+		return this->GetLayer(idxOfLayer)->GetAbsDataAppendix(idxInlayer);
 	}
 }
 
@@ -979,9 +1048,9 @@ bool	CLayeredPlotBasicImpl<PlotLayerImplIT>::IsAxisLighted()
 {
 	if(CPlotImpl::IsAxisLighted())return true;
 	
-	for(int i=0;i<GetLayerCount();i++)
+	for(int i=0;i<GetLayerCount();++i)
 	{
-		if(m_vpLayers[i]->IsAxisLighted())return true;
+		if(this->m_vpLayers[i]->IsAxisLighted())return true;
 	}
 	
 	return false;
@@ -992,9 +1061,9 @@ void	CLayeredPlotBasicImpl<PlotLayerImplIT>::UnlightAllAxis()
 {
 	CPlotImpl::UnlightAllAxis();
 	
-	for(int i=0;i<GetLayerCount();i++)
+	for(int i=0;i<GetLayerCount();++i)
 	{
-		m_vpLayers[i]->UnlightAllAxis();
+		this->m_vpLayers[i]->UnlightAllAxis();
 	}
 	
 }
@@ -1004,9 +1073,9 @@ bool	CLayeredPlotBasicImpl<PlotLayerImplIT>::IsAxisSelected()
 {
 	if(CPlotImpl::IsAxisSelected())return true;
 	
-	for(int i=0;i<GetLayerCount();i++)
+	for(int i=0;i<GetLayerCount();++i)
 	{
-		if(m_vpLayers[i]->IsAxisSelected())return true;
+		if(this->m_vpLayers[i]->IsAxisSelected())return true;
 	}
 	
 	return false;
@@ -1017,9 +1086,9 @@ void	CLayeredPlotBasicImpl<PlotLayerImplIT>::UnselectAllAxis()
 {
 	CPlotImpl::UnselectAllAxis();
 	
-	for(int i=0;i<GetLayerCount();i++)
+	for(int i=0;i<GetLayerCount();++i)
 	{
-		m_vpLayers[i]->UnselectAllAxis();
+		this->m_vpLayers[i]->UnselectAllAxis();
 	}
 	
 }
@@ -1040,7 +1109,7 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::RegionIdentify(HDC hDC,POINT point)
 		return kXYRegionTitle;
 	//top and bottom axis region
 	CAxisImpl *axis;
-	for(int i=0;i<CPlotImpl::GetAxesCount();i++)
+	for(int i=0;i<CPlotImpl::GetAxesCount();++i)
 	{
 		axis=CPlotImpl::GetAxis(i);
 		theRect=axis->GetPlotRect(hDC);
@@ -1087,7 +1156,7 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::LightByPoint( HDC hDC, POINT point,
 		return -1;
 	}
 	
-	int n=LegendRegionIdentify(hDC,point);
+	int n=this->LegendRegionIdentify(hDC,point);
 	int dataID;
 	if(n>=0)
 	{
@@ -1099,11 +1168,11 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::LightByPoint( HDC hDC, POINT point,
 		goto LightCurveByPoint;
 	}
 	
-	dataID= GetNeareastPlotData( hDC, point, idxOfLayer, idxInLayer );
+	dataID= GetNearestPlotData( hDC, point, idxOfLayer, idxInLayer );
 LightCurveByPoint:
 	if(dataID>=0)
 	{
-		((CPlotLayerImplI *)m_vpLayers[idxOfLayer])->SetLighted(dataID,true);
+		((CPlotLayerImplI *)this->m_vpLayers[idxOfLayer])->SetLighted(dataID,true);
 		return dataID;
 	}
 	else
@@ -1125,7 +1194,7 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::SelectByPoint( HDC hDC, POINT point
 		return -1;
 	}
 	
-	int n=LegendRegionIdentify(hDC,point);
+	int n=this->LegendRegionIdentify(hDC,point);
 	int dataID;
 	if(n>=0)
 	{
@@ -1137,12 +1206,12 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::SelectByPoint( HDC hDC, POINT point
 		goto SelectCurveByPoint;
 	}
 	
-	dataID = GetNeareastPlotData( hDC, point, idxOfLayer, idxInLayer );
+	dataID = GetNearestPlotData( hDC, point, idxOfLayer, idxInLayer );
 	
 SelectCurveByPoint:
 	if(dataID>=0)
 	{
-		((CPlotLayerImplI *)m_vpLayers[idxOfLayer])->SetSelected(dataID,!((CPlotLayerImplI *)m_vpLayers[idxOfLayer])->IsSelected(dataID));
+		((CPlotLayerImplI *)this->m_vpLayers[idxOfLayer])->SetSelected(dataID,!((CPlotLayerImplI *)this->m_vpLayers[idxOfLayer])->IsSelected(dataID));
 		return dataID;
 	}
 	else
@@ -1155,16 +1224,16 @@ SelectCurveByPoint:
 }
 
 template<class PlotLayerImplIT>
-int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetNeareastPlotData( HDC hDC, POINT point, int &idxOfLayer, int &idxInLayer )
+int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetNearestPlotData( HDC hDC, POINT point, int &idxOfLayer, int &idxInLayer )
 {
 	int dataID;
-	for(int i=0;i<GetLayerCount();i++)
+	for(int i=0;i<GetLayerCount();++i)
 	{
-		dataID=m_vpLayers[i]->GetNeareastPlotData(hDC,point);
+		dataID=this->m_vpLayers[i]->GetNearestPlotData(hDC,point);
 		if(dataID>=0)
 		{
 			idxOfLayer=i;
-			idxInLayer=((CPlotLayerImplI *)m_vpLayers[idxOfLayer])->GetIndex(dataID);
+			idxInLayer=((CPlotLayerImplI *)this->m_vpLayers[idxOfLayer])->GetIndex(dataID);
 			if(idxInLayer>=0)return dataID;
 		}
 	}
@@ -1181,32 +1250,32 @@ RECT	CLayeredPlotBasicImpl<PlotLayerImplIT>::GetLayerAxisRect( int idxOfLayer, i
 	RECT axisRect={0,0,0,0};
 	RECT newRect=plotRect;
 	
-	if(!m_vpLayers[idxOfLayer]->NeedDrawing())return axisRect;
+	if(!this->m_vpLayers[idxOfLayer]->NeedDrawing())return axisRect;
 	if(location==kLocationBottom || location==kLocationTop)return axisRect;
 	
-	for(int i=0;i<idxOfLayer;i++)
+	for(int i=0;i<idxOfLayer;++i)
 	{
-		if(!m_vpLayers[i]->NeedDrawing())continue;
+		if(!this->m_vpLayers[i]->NeedDrawing())continue;
 		
-		axis=m_vpLayers[i]->GetAxisByLocation(kLocationLeft);
+		axis=this->m_vpLayers[i]->GetAxisByLocation(kLocationLeft);
 		{
 			if(axis)
 			{
-				axisSize=m_vpLayers[i]->GetAxisSize( hDC, kLocationLeft );
+				axisSize=this->m_vpLayers[i]->GetAxisSize( hDC, kLocationLeft );
 				newRect.left-=axisSize.cx;
 			}
 		}
-		axis=m_vpLayers[i]->GetAxisByLocation(kLocationRight);
+		axis=this->m_vpLayers[i]->GetAxisByLocation(kLocationRight);
 		{
 			if(axis)
 			{
-				axisSize=m_vpLayers[i]->GetAxisSize( hDC, kLocationRight );
+				axisSize=this->m_vpLayers[i]->GetAxisSize( hDC, kLocationRight );
 				newRect.right+=axisSize.cx;
 			}
 		}
 	}
 	
-	axis=m_vpLayers[idxOfLayer]->GetAxisByLocation(location);
+	axis=this->m_vpLayers[idxOfLayer]->GetAxisByLocation(location);
 	{
 		if(axis)
 		{
@@ -1238,7 +1307,7 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIdxOfLayerByPointInAxisRegion(HD
 	RECT axisRect;
 	if( region==kXYRegionLeft )
 	{
-		for(i=0;i<GetLayerCount();i++)
+		for(i=0;i<GetLayerCount();++i)
 		{
 			axisRect=GetLayerAxisRect(i,kLocationLeft,hDC,plotRect);
 			if(IsRectEmpty(&axisRect))continue;
@@ -1250,7 +1319,7 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIdxOfLayerByPointInAxisRegion(HD
 	}
 	else if( region==kXYRegionRight )
 	{
-		for(i=0;i<GetLayerCount();i++)
+		for(i=0;i<GetLayerCount();++i)
 		{
 			axisRect=GetLayerAxisRect(i,kLocationRight,hDC,plotRect);
 			if(IsRectEmpty(&axisRect))continue;
@@ -1266,38 +1335,38 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIdxOfLayerByPointInAxisRegion(HD
 template<class PlotLayerImplIT>
 bool	CLayeredPlotBasicImpl<PlotLayerImplIT>::IsPlotDataLighted()
 {
-	for(int i=0;i<GetLayerCount();i++)
-		if(m_vpLayers[i]->IsPlotDataLighted())return true;
+	for(int i=0;i<GetLayerCount();++i)
+		if(this->m_vpLayers[i]->IsPlotDataLighted())return true;
 	return false;
 }
 
 template<class PlotLayerImplIT>
 bool	CLayeredPlotBasicImpl<PlotLayerImplIT>::IsPlotDataSelected()
 {
-	for(int i=0;i<GetLayerCount();i++)
-		if(m_vpLayers[i]->IsPlotDataSelected())return true;
+	for(int i=0;i<GetLayerCount();++i)
+		if(this->m_vpLayers[i]->IsPlotDataSelected())return true;
 	return false;
 }
 
 template<class PlotLayerImplIT>
 void	CLayeredPlotBasicImpl<PlotLayerImplIT>::UnlightAllPlotData()
 {
-	for(int i=0;i<GetLayerCount();i++)
-		m_vpLayers[i]->UnlightAllPlotData();
+	for(int i=0;i<GetLayerCount();++i)
+		this->m_vpLayers[i]->UnlightAllPlotData();
 }
 
 template<class PlotLayerImplIT>
 void	CLayeredPlotBasicImpl<PlotLayerImplIT>::SelectAllPlotData(bool bSel)
 {
-	for(int i=0;i<GetLayerCount();i++)
-		m_vpLayers[i]->SelectAllPlotData(bSel);
+	for(int i=0;i<GetLayerCount();++i)
+		this->m_vpLayers[i]->SelectAllPlotData(bSel);
 }
 
 /*
 bool	CLayeredPlotBasicImpl::IsLayerSelected()
 {
 	bool bSel = false;
-	for(int i=0; i<GetLayersCount(); i++)
+	for(int i=0; i<GetLayersCount(); ++i)
 	{
 		if(GetLayer(i)->IsPlotSelected())
 		{
@@ -1328,17 +1397,17 @@ bool	CLayeredPlotBasicImpl<PlotLayerImplIT>::CheckLogSafety(bool bX)
 	int i;
 	if(bX)
 	{
-		for(i=0; i<GetLayerCount(); i++)
+		for(i=0; i<GetLayerCount(); ++i)
 		{
-			if(GetLayer(i)->IsXLogarithm() != CPlotImpl::IsXLogarithm())return false;
-			if(GetLayer(i)->IsXLogarithm() && !GetLayer(i)->CheckLogSafety(bX))return false;
+			if(this->GetLayer(i)->IsXLogarithm() != CPlotImpl::IsXLogarithm())return false;
+			if(this->GetLayer(i)->IsXLogarithm() && !this->GetLayer(i)->CheckLogSafety(bX))return false;
 		}
 	}
 	else
 	{
-		for(i=0; i<GetLayerCount(); i++)
+		for(i=0; i<GetLayerCount(); ++i)
 		{
-			if(GetLayer(i)->IsYLogarithm() && !GetLayer(i)->CheckLogSafety(bX))return false;
+			if(this->GetLayer(i)->IsYLogarithm() && !this->GetLayer(i)->CheckLogSafety(bX))return false;
 		}
 	}
 	return true;
@@ -1350,12 +1419,12 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetAxesCount( )
 	CPlotImpl *pPlot;
 	int location;
 	int i, j, count = 0;
-	for(i=0; i<=GetLayerCount(); i++)
+	for(i=0; i<=GetLayerCount(); ++i)
 	{
 		if(i == GetLayerCount())
 		{
 			pPlot = this;
-			for(j=0; j<CPlotImpl::GetAxesCount(); j++)
+			for(j=0; j<CPlotImpl::GetAxesCount(); ++j)
 			{
 				location = pPlot->GetAxis(j)->GetLocation();
 				if(location == kLocationBottom || location == kLocationTop
@@ -1368,7 +1437,7 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetAxesCount( )
 		else
 		{
 			pPlot = GetLayer(i);
-			for(j=0; j<pPlot->GetAxesCount(); j++)
+			for(j=0; j<pPlot->GetAxesCount(); ++j)
 			{
 				location = pPlot->GetAxis(j)->GetLocation();
 				if(location == kLocationLeft || location == kLocationRight
@@ -1389,12 +1458,12 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetVisibleAxisCount( )
 	CPlotImpl *pPlot;
 	int location;
 	int i, j, count = 0;
-	for(i=0; i<=GetLayerCount(); i++)
+	for(i=0; i<=GetLayerCount(); ++i)
 	{
 		if(i == GetLayerCount())
 		{
 			pPlot = this;
-			for(j=0; j<CPlotImpl::GetAxesCount(); j++)
+			for(j=0; j<CPlotImpl::GetAxesCount(); ++j)
 			{
 				if(!pPlot->GetAxis(j)->IsVisible())continue;
 				
@@ -1408,8 +1477,8 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetVisibleAxisCount( )
 		}
 		else
 		{
-			pPlot = GetLayer(i);
-			for(j=0; j<pPlot->GetAxesCount(); j++)
+			pPlot = this->GetLayer(i);
+			for(j=0; j<pPlot->GetAxesCount(); ++j)
 			{
 				if(!pPlot->GetAxis(j)->IsVisible())continue;
 				
@@ -1434,7 +1503,7 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIndexOfLightedAxis(int &idxOfLay
 
 	CPlotImpl *pPlot;
 	int i, j;
-	for(i=0; i<=GetLayerCount(); i++)
+	for(i=0; i<=GetLayerCount(); ++i)
 	{
 		if(i==GetLayerCount())
 		{
@@ -1444,7 +1513,7 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIndexOfLightedAxis(int &idxOfLay
 		{
 			pPlot = GetLayer(i);
 		}
-		for(j=0; j<pPlot->GetAxesCount(); j++)
+		for(j=0; j<pPlot->GetAxesCount(); ++j)
 		{
 			if(pPlot->GetAxis(j)->IsLighted())
 			{
@@ -1465,7 +1534,7 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIndexOfSelectedAxis(int &idxOfLa
 	
 	CPlotImpl *pPlot;
 	int i, j;
-	for(i=0; i<=GetLayerCount(); i++)
+	for(i=0; i<=GetLayerCount(); ++i)
 	{
 		if(i==GetLayerCount())
 		{
@@ -1473,9 +1542,9 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIndexOfSelectedAxis(int &idxOfLa
 		}
 		else
 		{
-			pPlot = GetLayer(i);
+			pPlot = this->GetLayer(i);
 		}
-		for(j=0; j<pPlot->GetAxesCount(); j++)
+		for(j=0; j<pPlot->GetAxesCount(); ++j)
 		{
 			if(pPlot->GetAxis(j)->IsSelected())
 			{
@@ -1495,15 +1564,15 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIndexOfLightedPlotData(int &idxO
 	idxInLayer = -1;
 	
 	int i, j;
-	for(i=0; i<GetLayerCount(); i++)
+	for(i=0; i<GetLayerCount(); ++i)
 	{
-		for(j=0; j<GetLayer(i)->GetPlotDataCount(); j++)
+		for(j=0; j<this->GetLayer(i)->GetPlotDataCount(); ++j)
 		{
-			if(GetLayer(i)->IsLighted(j))
+			if(this->GetLayer(i)->IsLighted(j))
 			{
 				idxOfLayer = i;
 				idxInLayer = j;
-				return GetLayer(i)->GetDataID(j);
+				return this->GetLayer(i)->GetDataID(j);
 			}
 		}
 	}
@@ -1517,15 +1586,15 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIndexOfSelectedPlotData(int &idx
 	idxInLayer = -1;
 	
 	int i, j;
-	for(i=0; i<GetLayerCount(); i++)
+	for(i=0; i<GetLayerCount(); ++i)
 	{
-		for(j=0; j<GetLayer(i)->GetPlotDataCount(); j++)
+		for(j=0; j<this->GetLayer(i)->GetPlotDataCount(); ++j)
 		{
-			if(GetLayer(i)->IsSelected(j))
+			if(this->GetLayer(i)->IsSelected(j))
 			{
 				idxOfLayer = i;
 				idxInLayer = j;
-				return GetLayer(i)->GetDataID(j);
+				return this->GetLayer(i)->GetDataID(j);
 			}
 		}
 	}
@@ -1540,7 +1609,7 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIndexOfFirstVisibleAxis(int &idx
 	
 	int i, j;
 	int location;
-	for(j=0; j<CPlotImpl::GetAxesCount(); j++)
+	for(j=0; j<CPlotImpl::GetAxesCount(); ++j)
 	{
 		location = CPlotImpl::GetAxis(j)->GetLocation();
 		if(CPlotImpl::GetAxis(j)->IsVisible())
@@ -1556,9 +1625,9 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIndexOfFirstVisibleAxis(int &idx
 			}
 		}
 	}
-	for(i=0; i<GetLayerCount(); i++)
+	for(i=0; i<GetLayerCount(); ++i)
 	{
-		for(j=0; j<GetLayer(i)->GetAxesCount(); j++)
+		for(j=0; j<GetLayer(i)->GetAxesCount(); ++j)
 		{
 			location = GetLayer(i)->GetAxis(j)->GetLocation();
 			if(GetLayer(i)->GetAxis(j)->IsVisible())
@@ -1631,9 +1700,9 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIndexOfFirstVisiblePlotData(int 
 	idxInLayer = -1;
 	
 	int i, j;
-	for(i=0; i<GetLayerCount(); i++)
+	for(i=0; i<GetLayerCount(); ++i)
 	{
-		for(j=0; j<GetLayer(i)->GetPlotDataCount(); j++)
+		for(j=0; j<GetLayer(i)->GetPlotDataCount(); ++j)
 		{
 			if(GetLayer(i)->IsVisible(GetLayer(i)->GetDataID(j)))
 			{
@@ -1677,7 +1746,7 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIndexOfNextVisibleAxis(int &idxO
 		idxInLayer = -1;
 		return idxInLayer;
 	}
-	else if(idxOfLayer == GetLayerCount()-1 && idxInLayer == GetLayer(idxOfLayer)->GetIndexOfLastVisibleAxis())
+	else if(GetLayerCount()>0 && idxOfLayer == GetLayerCount()-1 && idxInLayer == this->GetLayer(idxOfLayer)->GetIndexOfLastVisibleAxis()) //[FIX Y1]
 	{
 		idxOfLayer = -1;
 		idxInLayer = -1;
@@ -1706,31 +1775,31 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIndexOfNextVisibleAxis(int &idxO
 					}
 					
 				}
-				j++;
+				++j;
 			}
 		}
 		i = ( idxOfLayer<0 || idxOfLayer == GetLayerCount() )?0:idxOfLayer;
 		j = (idxOfLayer == GetLayerCount())?0:(idxInLayer<0?0:idxInLayer+1);
 		while(i<GetLayerCount())
 		{
-			while(j < GetLayer(i)->GetAxesCount())
+			while(j < this->GetLayer(i)->GetAxesCount())
 			{
-				location = GetLayer(i)->GetAxis(j)->GetLocation();
+				location = this->GetLayer(i)->GetAxis(j)->GetLocation();
 				if(location == kLocationLeft
 					|| location == kLocationRight
 					|| location == kLocationCenterVL
 					|| location == kLocationCenterVR)
 				{
-					if(GetLayer(i)->GetAxis(j)->IsVisible())
+					if(this->GetLayer(i)->GetAxis(j)->IsVisible())
 					{
 						idxOfLayer = i;
 						idxInLayer = j;
 						return idxInLayer;
 					}
 				}
-				j++;
+				++j;
 			}
-			i++;
+			++i;
 			j=0;
 		}
 		idxOfLayer = -1;
@@ -1748,7 +1817,7 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIndexOfPrevVisibleAxis(int &idxO
 		idxInLayer = -1;
 		return idxInLayer;
 	}
-	else if(idxOfLayer == 0 && idxInLayer == GetLayer(idxOfLayer)->GetIndexOfFirstVisibleAxis())
+	else if(GetLayerCount()>0 && idxOfLayer == 0 && idxInLayer == this->GetLayer(idxOfLayer)->GetIndexOfFirstVisibleAxis()) //[FIX Y1]
 	{
 		idxOfLayer = -1;
 		idxInLayer = -1;
@@ -1762,18 +1831,18 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIndexOfPrevVisibleAxis(int &idxO
 		if(idxOfLayer != GetLayerCount())
 		{
 			i = idxOfLayer<0 ?0:idxOfLayer;
-			j = idxInLayer<0?GetLayer(idxOfLayer)->GetAxesCount()-1:idxInLayer-1;
+			j = idxInLayer<0?this->GetLayer(i)->GetAxesCount()-1:idxInLayer-1; //[FIX Y1] was GetLayer(idxOfLayer) (NULL when idxOfLayer<0)
 			while(i>=0)
 			{
 				while(j>=0)
 				{
-					location = GetLayer(i)->GetAxis(j)->GetLocation();
+					location = this->GetLayer(i)->GetAxis(j)->GetLocation();
 					if(location == kLocationLeft
 						|| location == kLocationRight
 						|| location == kLocationCenterVL
 						|| location == kLocationCenterVR)
 					{
-						if(GetLayer(i)->GetAxis(j)->IsVisible())
+						if(this->GetLayer(i)->GetAxis(j)->IsVisible())
 						{
 							idxOfLayer = i;
 							idxInLayer = j;
@@ -1784,7 +1853,7 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIndexOfPrevVisibleAxis(int &idxO
 				}
 				i--;
 				if(i>=0)
-					j = GetLayer(i)->GetAxesCount()-1;
+					j = this->GetLayer(i)->GetAxesCount()-1;
 			}
 		}
 		
@@ -1815,13 +1884,7 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIndexOfPrevVisibleAxis(int &idxO
 template<class PlotLayerImplIT>
 int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIndexOfNextVisiblePlotData(int &idxOfLayer, int &idxInLayer)
 {
-	if(idxOfLayer >= GetPlotDataCount())
-	{
-		idxOfLayer = -1;
-		idxInLayer = -1;
-		return idxInLayer;
-	}
-	else if(idxOfLayer == GetPlotDataCount()-1 && idxInLayer == GetLayer(idxOfLayer)->GetIndexOfLastVisiblePlotData())
+	if(idxOfLayer >= GetLayerCount()) //[FIX Y1] was GetPlotDataCount() (wrong dimension)
 	{
 		idxOfLayer = -1;
 		idxInLayer = -1;
@@ -1834,17 +1897,17 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIndexOfNextVisiblePlotData(int &
 		j = idxInLayer<0?0:idxInLayer+1;
 		while(i<GetLayerCount())
 		{
-			while(j<GetLayerCount())
+			while(j<this->GetLayer(i)->GetPlotDataCount()) //[FIX Y1] was GetLayerCount()
 			{
-				if(GetLayer(i)->IsVisible(j))
+				if(this->GetLayer(i)->IsVisible(this->GetLayer(i)->GetDataID(j))) //[FIX Y1] was IsVisible(j)
 				{
 					idxOfLayer = i;
 					idxInLayer = j;
 					return idxInLayer;
 				}
-				j++;
+				++j;
 			}
-			i++;
+			++i;
 			j=0;
 		}
 		idxOfLayer = -1;
@@ -1856,13 +1919,7 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIndexOfNextVisiblePlotData(int &
 template<class PlotLayerImplIT>
 int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIndexOfPrevVisiblePlotData(int &idxOfLayer, int &idxInLayer)
 {
-	if(idxOfLayer >= GetPlotDataCount())
-	{
-		idxOfLayer = -1;
-		idxInLayer = -1;
-		return idxInLayer;
-	}
-	else if(idxOfLayer == 0 && idxInLayer == GetLayer(idxOfLayer)->GetIndexOfFirstVisiblePlotData())
+	if(idxOfLayer >= GetLayerCount()) //[FIX Y1] was GetPlotDataCount() (wrong dimension)
 	{
 		idxOfLayer = -1;
 		idxInLayer = -1;
@@ -1872,12 +1929,12 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIndexOfPrevVisiblePlotData(int &
 	{
 		int i, j;
 		i = idxOfLayer<0?GetLayerCount()-1:idxOfLayer;
-		j = idxInLayer<0?GetLayer(i)->GetPlotDataCount()-1:idxInLayer-1;
-		while(i<GetLayerCount())
+		j = idxInLayer<0?this->GetLayer(i)->GetPlotDataCount()-1:idxInLayer-1;
+		while(i>=0) //[FIX Y1] was while(i<GetLayerCount()): never ended for negative i
 		{
-			while(j<GetLayerCount())
+			while(j>=0) //[FIX Y1] was while(j<GetLayerCount()): unbounded below -> hang
 			{
-				if(GetLayer(i)->IsVisible(j))
+				if(this->GetLayer(i)->IsVisible(this->GetLayer(i)->GetDataID(j))) //[FIX Y1] was IsVisible(j)
 				{
 					idxOfLayer = i;
 					idxInLayer = j;
@@ -1887,7 +1944,7 @@ int		CLayeredPlotBasicImpl<PlotLayerImplIT>::GetIndexOfPrevVisiblePlotData(int &
 			}
 			i--;
 			if(i>=0)
-				j = GetLayer(i)->GetPlotDataCount()-1;
+				j = this->GetLayer(i)->GetPlotDataCount()-1;
 		}
 		idxOfLayer = -1;
 		idxInLayer = -1;
@@ -1913,9 +1970,9 @@ bool	CLayeredPlotBasicImpl<PlotLayerImplIT>::SelectAxis(int &idxOfLayer, int &id
 	}
 	else
 	{
-		if(idxInLayer>=0 && idxInLayer<GetLayer(idxOfLayer)->GetAxesCount())
+		if(idxInLayer>=0 && idxInLayer<this->GetLayer(idxOfLayer)->GetAxesCount())
 		{
-			GetLayer(idxOfLayer)->GetAxis(idxInLayer)->SetSelected(bSel);
+			this->GetLayer(idxOfLayer)->GetAxis(idxInLayer)->SetSelected(bSel);
 			return true;
 		}
 		return false;
@@ -1925,38 +1982,18 @@ bool	CLayeredPlotBasicImpl<PlotLayerImplIT>::SelectAxis(int &idxOfLayer, int &id
 template<class PlotLayerImplIT>
 bool	CLayeredPlotBasicImpl<PlotLayerImplIT>::SelectPlotData(int &idxOfLayer, int &idxInLayer, bool bSel)
 {
-	if(idxOfLayer<0 || idxOfLayer>GetLayerCount())
+	if(idxOfLayer<0 || idxOfLayer>=GetLayerCount()) //[FIX Y1] was >GetLayerCount(): GetLayer(count) is NULL
 	{
 		return false;
 	}
 	else
 	{
-		if(idxInLayer>=0 && idxInLayer<GetLayer(idxOfLayer)->GetPlotDataCount())
+		if(idxInLayer>=0 && idxInLayer<this->GetLayer(idxOfLayer)->GetPlotDataCount())
 		{
-			GetLayer(idxOfLayer)->SetSelected(GetLayer(idxOfLayer)->GetDataID(idxInLayer),bSel);
+			this->GetLayer(idxOfLayer)->SetSelected(this->GetLayer(idxOfLayer)->GetDataID(idxInLayer),bSel);
 			return true;
 		}
 		return false;
-	}
-}
-
-template<class PlotLayerImplIT>
-void	CLayeredPlotBasicImpl<PlotLayerImplIT>::MyLock()
-{
-	int i;
-	for(i=0; i<GetLayerCount(); i++)
-	{
-		GetLayer(i)->MyLock();
-	}
-}
-
-template<class PlotLayerImplIT>
-void	CLayeredPlotBasicImpl<PlotLayerImplIT>::MyUnlock()
-{
-	int i;
-	for(i=0; i<GetLayerCount(); i++)
-	{
-		GetLayer(i)->MyUnlock();
 	}
 }
 

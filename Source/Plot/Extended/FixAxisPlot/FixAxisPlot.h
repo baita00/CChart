@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -21,6 +21,7 @@
 
 #include <windows.h>
 #include "../../Basic/CChartNameSpace.h"
+#include "../../Basic/MyArchive.h"
 
 Declare_Namespace_CChart
 
@@ -30,28 +31,19 @@ public:
 	CFixAxisPlot();
 	virtual ~CFixAxisPlot();
 
-	void				SetDefaults( );
+	void		SetDefaults( );
+
+	DECLARE_SETTING_FUNCS(CFixAxisPlot);
+	DECLARE_MYSERIAL(CFixAxisPlot);
 
 protected:
-	bool				m_bDualX;
-	bool				m_bDualY;
-
-	int					m_nMajorDivsX;
-	int					m_nMajorDivsY;
-	int					m_nMinorDivsX;
-	int					m_nMinorDivsY;
-
-	bool				m_bShowYScaleOnly;
-
-public:
-	inline	bool		IsDualX() { return m_bDualX; }
-	inline	void		SetDualX( bool set ) { m_bDualX = set; }
-	inline	bool		IsDualY() { return m_bDualY; }
-	inline	void		SetDualY( bool set ) { m_bDualY = set; }
-
-	inline	bool		IsShowYScaleOnly() { return m_bShowYScaleOnly; }
-	inline	void		SetShowYScaleOnly( bool only ) { m_bShowYScaleOnly = only; }
-
+	DECLARE_FIELD_BOOL_V(bool, DualX, b);
+	DECLARE_FIELD_BOOL_V(bool, DualY, b);
+	DECLARE_FIELD_GENE(int, MajorDivsX, n);
+	DECLARE_FIELD_GENE(int, MajorDivsY, n);
+	DECLARE_FIELD_GENE(int, MinorDivsX, n);
+	DECLARE_FIELD_GENE(int, MinorDivsY, n);
+	DECLARE_FIELD_BOOL_V(bool, ShowYScaleOnly, b);
 };
 
 Declare_Namespace_End

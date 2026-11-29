@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -67,7 +67,7 @@ void	CSplitReactStatus<PlotImplT>::UnlightAll()
 
 	pT->SetLightTitle(false);
 	int i;
-	for(i=0; i<pT->GetPlotCount(); i++)
+	for(i=0; i<pT->GetPlotCount(); ++i)
 	{
 		if(pT->GetReactStatus(i))pT->GetReactStatus(i)->UnlightAll();
 	}
@@ -81,9 +81,9 @@ void	CSplitReactStatus<PlotImplT>::UnselectAll()
 
 	pT->SetSelectTitle(false);
 	int i;
-	for(i=0; i<pT->GetPlotCount(); i++)
+	for(i=0; i<pT->GetPlotCount(); ++i)
 	{
-		pT->GetSubPlot(i)->SetPlotSelected(false);
+		if(pT->GetSubPlot(i))pT->GetSubPlot(i)->SetPlotSelected(false); //[FIX S7]
 		if(pT->GetReactStatus(i))pT->GetReactStatus(i)->UnselectAll();
 	}
 }

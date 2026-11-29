@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -26,32 +26,26 @@
 
 Declare_Namespace_CChart
 
-class CMultiPlot : public CSplitPlotBase
+class CMultiPlot : public CSplitPlotBase, public CSplitCommon<CMultiPlot>
 {
 public:
 	CMultiPlot();
 	virtual ~CMultiPlot();
 
 	void	SetDefaults();
+
+	DECLARE_SETTING_FUNCS(CMultiPlot);
+	DECLARE_MYSERIAL(CMultiPlot);
 	
 public:
 	vector<CPlotImpl *>	m_vpPlots;
-	vector<CHandler *>	m_vpHandlers;
-	vector<CReactStatus *> m_vpReactStatus;
 
 public:
-	CPlotImpl		*GetSubPlot(int nIndex);
-	CHandler		*GetHandler(int nIndex);
-	CReactStatus	*GetReactStatus(int nIndex);
+	void			InitPlots(int nCount);
 
 public:
-	bool			IsSubPlotSelected();
-	int				GetIndexOfSelectedSubPlot();
-	
-public:
-	void			DeleteAll();
-	void			ResizePlots(int mode, int nRows, int nCols);
-	bool			SetSubPlot(CPlotImpl *pSubPlot, CHandler *pHandler, CReactStatus *pReactStatus, int nIndex);
+	CPlotImpl		*GetSubPlot(int nIndex);	
+	bool			SetSubPlot(CPlotImpl *pSubPlot, int nIndex);
 };
 
 Declare_Namespace_End

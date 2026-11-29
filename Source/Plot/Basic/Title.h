@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -24,6 +24,7 @@
 #include <windows.h>
 #include "MyString.h"
 #include "PlotUtility.h"
+#include "MyArchive.h"
 
 Declare_Namespace_CChart
 
@@ -35,104 +36,61 @@ public:
 
 protected:
 	void		SetDefaults();
+	void		DeleteUsedHandles();
+
+	DECLARE_SETTING_FUNCS(CTitle);
+	DECLARE_MYSERIAL(CTitle);
 
 protected:
-	bool		m_bTitleShow;
+	DECLARE_FIELD_BOOL_V(bool, TitleShow, b);
+	DECLARE_FIELD_GENE_CONSTREFER(tstring, Title, str);
+	DECLARE_FIELD_GENE(COLORREF, TitleColor, cr);
 
-	tstring		m_strTitle;
-	LOGFONT		m_lfTitleFont;
-	COLORREF	m_crTitleColor;
+	//LOGFONT		m_lfTitleFont;
+	DECLARE_FIELD_GENE_REFER(LOGFONT, TitleFont, lf);
 
-	int			m_nTitlePosition;
-	int			m_nTitleOrientation;
+	DECLARE_FIELD_GENE(int, TitlePosition, n);
+	DECLARE_FIELD_GENE(int, TitleOrientation, n);
 
-	bool		m_bTitleRectShow;
-	int			m_nTitleRectLineSize;
-	int			m_nTitleRectLineStyle;
+	DECLARE_FIELD_BOOL_V(bool, TitleRectShow, b);
+	DECLARE_FIELD_GENE(int, TitleRectLineSize, n);
+	DECLARE_FIELD_GENE(int, TitleRectLineStyle, n);
 
-	int			m_nTitleBrushType;
-	COLORREF	m_crTitleBgColor;
-	int			m_nTitleHatchStyle;
-	COLORREF	m_crTitleHatchColor;
-	HBITMAP		m_hTitlePattern;
+	DECLARE_FIELD_GENE(int, TitleBrushType, n);
+	DECLARE_FIELD_GENE(COLORREF, TitleBgColor, cr);
+	DECLARE_FIELD_GENE(int, TitleHatchStyle, n);
+	DECLARE_FIELD_GENE(COLORREF, TitleHatchColor, cr);
+	DECLARE_FIELD_PATTERN(TitlePattern);
 	
-	bool		m_bTitleBorderShow;
-	COLORREF	m_crTitleBorderColor;
-	int			m_nTitleBorderSize;
-	int			m_nTitleBorderStyle;
+	DECLARE_FIELD_BOOL_V(bool, TitleBorderShow, b);
+	DECLARE_FIELD_GENE(COLORREF, TitleBorderColor, cr);
+	DECLARE_FIELD_GENE(int, TitleBorderSize, n);
+	DECLARE_FIELD_GENE(int, TitleBorderStyle, n);
 	
-	int			m_nTitleAlignment;
+	DECLARE_FIELD_GENE(int, TitleAlignment, n);
+	DECLARE_FIELD_GENE(int, TitleGap, n);
 
-	int			m_nTitleGap;
+	DECLARE_FIELD_BOOL_V(bool, LightTitle, b);
+	DECLARE_FIELD_BOOL_V(bool, SelectTitle, b);
+	DECLARE_FIELD_BOOL_V(bool, ReactTitle, b);
+	DECLARE_FIELD_GENE(int, TitleSLShow, n);
 
-	bool		m_bLightTitle;
-	bool		m_bSelectTitle;
-	int			m_nTitleSLShow;
-
-	bool		m_bReactTitle;
+	DECLARE_FIELD_BOOL_V(bool, ForceUpdateTitle, b);
 
 public:
-	inline		bool		IsTitleShow(){ return m_bTitleShow; }
-	inline		void		SetTitleShow(bool bShow){ m_bTitleShow = bShow; }
-	inline		bool		IsTitleRealyShow( void ) { return m_bTitleShow && m_strTitle != _TEXT(""); }
+	inline		bool		IsTitleRealyShow( void ) { return this->m_bTitleShow && this->m_strTitle != _TEXT(""); }
 
-	inline		tstring		GetTitle(){ return m_strTitle; }
-	inline		void		SetTitle(tstring strTitle){ m_strTitle = strTitle; }
-	inline		LOGFONT		&GetTitleFont(){ return m_lfTitleFont; }
-	inline		void		SetTitleFont(LOGFONT lfFont){ m_lfTitleFont = lfFont; }
-	inline		int			GetTitleHeight(){ return m_lfTitleFont.lfHeight; }
-	inline		void		SetTitleHeight(int height){ m_lfTitleFont.lfHeight = height; }
-	inline		tstring		GetTitleFaceName(){ return m_lfTitleFont.lfFaceName; }
+	inline		int			GetTitleHeight(){ return this->m_lfTitleFont.lfHeight; }
+	inline		void		SetTitleHeight(int height){ this->m_lfTitleFont.lfHeight = height; }
+	inline		tstring		GetTitleFaceName(){ return this->m_lfTitleFont.lfFaceName; }
 	inline		void		SetTitleFaceName(tstring facename)
 	{
 #if defined(_MSC_VER) && (_MSC_VER>=1300)
-		_tcscpy_s(m_lfTitleFont.lfFaceName, 32, facename.c_str());
+		_tcscpy_s(this->m_lfTitleFont.lfFaceName, 32, facename.c_str());
 #else
-		_tcscpy(m_lfTitleFont.lfFaceName, facename.c_str());
+		_tcscpy(this->m_lfTitleFont.lfFaceName, facename.c_str());
 #endif
 	}
-	inline		COLORREF	GetTitleColor(){ return m_crTitleColor; }
-	inline		void		SetTitleColor(COLORREF crColor){ m_crTitleColor = crColor; }
-	inline		int			GetTitlePosition(){ return m_nTitlePosition; }
-	inline		void		SetTitlePosition(int nPos){ m_nTitlePosition = nPos; }
-	inline		int			GetTitleOrientation(){ return m_nTitleOrientation; }
-	inline		void		SetTitleOrientation(int nOri){ m_nTitleOrientation = nOri; }
-
-	inline		int			GetTitleBrushType( void ){ return m_nTitleBrushType; }
-	inline		void		SetTitleBrushType( int type ){ m_nTitleBrushType = type; }
-	inline		COLORREF	GetTitleBgColor( void ){ return m_crTitleBgColor; }
-	inline		void		SetTitleBgColor( COLORREF color ){ m_crTitleBgColor = color; }
-	inline		int			GetTitleHatchStyle( void ){ return m_nTitleHatchStyle; }
-	inline		void		SetTitleHatchStyle( int style ){ m_nTitleHatchStyle = style; }
-	inline		COLORREF	GetTitleHatchColor( void ){ return m_crTitleHatchColor; }
-	inline		void		SetTitleHatchColor( COLORREF color ){ m_crTitleHatchColor = color; }
-	inline		HBITMAP		GetTitlePattern( void ){ return m_hTitlePattern; }
-	inline		void		SetTitlePattern( HBITMAP pattern ){ if(m_hTitlePattern)DeleteObject(m_hTitlePattern); m_hTitlePattern = CopyHBitmap(pattern); }
-	
-	inline		bool		IsTitleBorderShow( void ){ return m_bTitleBorderShow; }
-	inline		void		SetTitleBorderShow( bool show ){ m_bTitleBorderShow = show; }
-	inline		COLORREF	GetTitleBorderColor( void ){ return m_crTitleBorderColor; }
-	inline		void		SetTitleBorderColor( COLORREF color ){ m_crTitleBorderColor = color; }
-	inline		int			GetTitleBorderSize( void ){ return m_nTitleBorderSize; }
-	inline		void		SetTitleBorderSize( int size ){ m_nTitleBorderSize = size; }
-	inline		int			GetTitleBorderStyle( void ){ return m_nTitleBorderStyle; }
-	inline		void		SetTitleBorderStyle( int style ){ m_nTitleBorderStyle = style; }
-
-	inline		int			GetTitleAlignment(){ return m_nTitleAlignment; }
-	inline		void		SetTitleAlignment(int nAlignment){ m_nTitleAlignment = nAlignment; }
-	inline		int			GetTitleGap(){ return m_nTitleGap; }
-	inline		void		SetTitleGap(int nGap){ m_nTitleGap = nGap; }
-
-	inline		int			GetTitleSLShow( void ){ return m_nTitleSLShow; }
-	inline		void		SetTitleSLShow( int nShow ){ m_nTitleSLShow = nShow; }
-
-	inline		bool		IsSelectTitle() { return m_bSelectTitle; }
-	inline		void		SetSelectTitle( bool select ) { m_bSelectTitle = select; }
-	inline		bool		IsLightTitle() { return m_bLightTitle; }
-	inline		void		SetLightTitle( bool light ) { m_bLightTitle=light; }
-
-	inline		bool		IsReactTitle() { return m_bReactTitle; }
-	inline		void		SetReactTitle( bool react ) { m_bReactTitle=react; }
 };
 
 Declare_Namespace_End

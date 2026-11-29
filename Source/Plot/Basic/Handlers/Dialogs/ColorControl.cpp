@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -21,6 +21,7 @@
 #include <tchar.h>
 #include "ColorControl.h"
 #include "../../Global.h"
+#include "../../Renderring/RenderActions.h"	/* [DX-FULLSWAP-P4H-include] */
 
 Declare_Namespace_CChart
 
@@ -51,8 +52,7 @@ LRESULT CALLBACK ColorControlProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM
 	RECT rt;
 
 	COLORREF color,*pcolor;
-	HBRUSH hb;
-	
+	/* [DX-FULLSWAP-P4H-unused] */
 	switch (message) 
 	{
 	case WM_CREATE:
@@ -71,9 +71,7 @@ LRESULT CALLBACK ColorControlProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM
 #else
 		color=(COLORREF)GetWindowLongPtr(hWnd,GWLP_USERDATA);
 #endif
-		hb=CreateSolidBrush(color);
-		FillRect(hdc, &rt, hb);
-		DeleteObject(hb);
+		FillRct(hdc, rt, color);	/* [DX-FULLSWAP-P4H-call] */
 		DrawEdge(hdc, &rt, EDGE_SUNKEN, BF_RECT);
 
 		EndPaint(hWnd, &ps);

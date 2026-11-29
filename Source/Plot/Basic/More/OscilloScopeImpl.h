@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -68,47 +68,47 @@ void	COscilloScopeImpl<PlotImplT>::DrawCursor( HDC hDC, RECT plotRect )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 
-	if(!m_bShowHCursor && !m_bShowVCursor)return;
+	if(!this->m_bShowHCursor && !this->m_bShowVCursor)return;
 
 	double xRange[2],yRange[2];
 	pT->GetLastPlotRange(xRange,yRange);
 
-	if(m_fCursorX<xRange[0] || m_fCursorX>xRange[1] || m_fCursorY<yRange[0] || m_fCursorY>yRange[1])return;
+	if(this->m_fCursorX<xRange[0] || this->m_fCursorX>xRange[1] || this->m_fCursorY<yRange[0] || this->m_fCursorY>yRange[1])return;
 	
 	HPEN		hPen, hOldPen;
-	hPen=CreatePen( m_nCursorStyle, m_nCursorSize, m_crCursorColor );
+	hPen=CreatePen( this->m_nCursorStyle, this->m_nCursorSize, this->m_crCursorColor );
 	hOldPen = (HPEN)SelectObject( hDC, hPen );
 
 	double data[2];
 	POINT point;
-	data[0]=m_fCursorX;
-	data[1]=m_fCursorY;
+	data[0]=this->m_fCursorX;
+	data[1]=this->m_fCursorY;
 
 	pT->DataToLP(data,&point);
 	
 	// Bound to a curve
-	if(m_bHoldCursorToCurve && m_nIndexToHoldCursor>=0 
-		&& m_nIndexToHoldCursor < pT->GetPlotDataCount() )
+	if(this->m_bHoldCursorToCurve && this->m_nIndexToHoldCursor>=0 
+		&& this->m_nIndexToHoldCursor < pT->GetPlotDataCount() )
 	{
 		double dt[2];
-		if(pT->GetNeareastDataPoint(pT->GetDataID(m_nIndexToHoldCursor), hDC, point, dt)>=0)
+		if(pT->GetNeareastDataPoint(pT->GetDataID(this->m_nIndexToHoldCursor), hDC, point, dt)>=0)
 		{
 			data[1]=dt[1];
 			pT->DataToLP(data,&point);
 		}
 	}	
 
-	if(m_bShowHCursor)
+	if(this->m_bShowHCursor)
 	{
 		MoveToEx(hDC,plotRect.left,point.y,NULL);
 		LineTo(hDC,plotRect.right,point.y);
 	}
-	if(m_bShowVCursor)
+	if(this->m_bShowVCursor)
 	{
 		MoveToEx(hDC, point.x,plotRect.bottom,NULL);
 		LineTo(hDC, point.x,plotRect.top);
 	}
-	if(m_bShowHCursor || m_bShowVCursor)
+	if(this->m_bShowHCursor || this->m_bShowVCursor)
 	{
 		Rectangle(hDC, point.x - 5, point.y - 5, point.x + 5, point.y + 5);
 	}
@@ -123,28 +123,31 @@ void	COscilloScopeImpl<PlotImplT>::DrawSelZone( HDC hDC, RECT plotRect )
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 
 	bool xDraw=true,yDraw=true;
-	if( !m_bEnableXZone )xDraw=false;
+	if( !this->m_bEnableXZone )xDraw=false;
 //	if(m_fXZoneLower>m_fXZoneUpper)xDraw=false;
-	if( !m_bEnableYZone )yDraw=false;
+	if( !this->m_bEnableYZone )yDraw=false;
 //	if(m_fYZoneLower>m_fYZoneUpper)yDraw=false;
 
-	if(m_fXZoneUpper<m_fXZoneLower)swap(m_fXZoneLower, m_fXZoneUpper);
-	if(m_fYZoneUpper<m_fYZoneLower)swap(m_fYZoneLower, m_fYZoneUpper);
+	/* [FIX M7] normalize into LOCAL copies; drawing must not mutate members */
+	double xZoneLower=this->m_fXZoneLower, xZoneUpper=this->m_fXZoneUpper;
+	double yZoneLower=this->m_fYZoneLower, yZoneUpper=this->m_fYZoneUpper;
+	if(xZoneUpper<xZoneLower)swap(xZoneLower, xZoneUpper);
+	if(yZoneUpper<yZoneLower)swap(yZoneLower, yZoneUpper);
 
 	double xRange[2],yRange[2];
 	pT->GetLastPlotRange(xRange, yRange);
-	if(m_fXZoneLower>xRange[1] || m_fXZoneUpper<xRange[0])xDraw=false;
-	if(m_fXZoneLower<xRange[0] && m_fXZoneUpper>xRange[1])xDraw=false;
-	if(m_fYZoneLower>yRange[1] || m_fYZoneUpper<yRange[0])yDraw=false;
-	if(m_fYZoneLower<yRange[0] && m_fYZoneUpper>yRange[1])yDraw=false;
+	if(xZoneLower>xRange[1] || xZoneUpper<xRange[0])xDraw=false;
+	if(xZoneLower<xRange[0] && xZoneUpper>xRange[1])xDraw=false;
+	if(yZoneLower>yRange[1] || yZoneUpper<yRange[0])yDraw=false;
+	if(yZoneLower<yRange[0] && yZoneUpper>yRange[1])yDraw=false;
 
 	if(!xDraw && !yDraw)return;
 
 	HPEN		hPen1, hOldPen;
-	hPen1=CreatePen( PS_SOLID, m_nZoneEdgeWidth, pT->GetLightColor() );
+	hPen1=CreatePen( PS_SOLID, this->m_nZoneEdgeWidth, pT->GetLightColor() );
 	
 	HBRUSH		hBrush, hOldBrush;
-	hBrush=CreateSolidBrush( m_crZoneColor );
+	hBrush=CreateSolidBrush( this->m_crZoneColor );
 	hOldBrush = (HBRUSH)SelectObject( hDC, hBrush );
 
 	int xlow,xupp,ylow,yupp;
@@ -153,57 +156,57 @@ void	COscilloScopeImpl<PlotImplT>::DrawSelZone( HDC hDC, RECT plotRect )
 	if(xDraw)
 	{
 		data[1]=0.0;
-		data[0]=m_fXZoneLower;	
+		data[0]=xZoneLower;	
 		pT->DataToLP(data,&point);
 		xlow=point.x;
-		data[0]=m_fXZoneUpper;
+		data[0]=xZoneUpper;
 		pT->DataToLP(data,&point);
 		xupp=point.x;
 
-		if(m_fXZoneLower>xRange[0] && m_fXZoneUpper<xRange[1])
+		if(xZoneLower>xRange[0] && xZoneUpper<xRange[1])
 		{
 			RECT lightRect = plotRect;
 			lightRect.left = xlow;
 			lightRect.right = xupp;
 			//Rectangle(hDC,lightRect.left,lightRect.top,lightRect.right,lightRect.bottom);
 			Graphics graph(hDC);
-			Color fillcolor(m_nZoneAlpha, GetRValue(m_crZoneColor), GetGValue(m_crZoneColor), GetBValue(m_crZoneColor));
+			Color fillcolor(this->m_nZoneAlpha, GetRValue(this->m_crZoneColor), GetGValue(this->m_crZoneColor), GetBValue(this->m_crZoneColor));
 			SolidBrush brush(fillcolor);
-			graph.FillRectangle(&brush, lightRect.left, lightRect.top, Width(lightRect), Height(lightRect));
+			graph.FillRectangle(&brush, (INT)lightRect.left, (INT)lightRect.top, (INT)Width(lightRect), (INT)Height(lightRect));
 		}
 	}
 	if(yDraw)
 	{
 		data[0]=0.0;
-		data[1]=m_fYZoneLower;
+		data[1]=yZoneLower;
 		pT->DataToLP(data,&point);
 		ylow=point.y;
-		data[1]=m_fYZoneUpper;
+		data[1]=yZoneUpper;
 		pT->DataToLP(data,&point);
 		yupp=point.y;
 
-		if(m_fYZoneLower>yRange[0] && m_fYZoneUpper<yRange[1])
+		if(yZoneLower>yRange[0] && yZoneUpper<yRange[1])
 		{
 			RECT lightRect = plotRect;
 			lightRect.top = yupp;
 			lightRect.bottom = ylow;
 			//Rectangle(hDC,lightRect.left,lightRect.top,lightRect.right,lightRect.bottom);
 			Graphics graph(hDC);
-			Color fillcolor(m_nZoneAlpha, GetRValue(m_crZoneColor), GetGValue(m_crZoneColor), GetBValue(m_crZoneColor));
+			Color fillcolor(this->m_nZoneAlpha, GetRValue(this->m_crZoneColor), GetGValue(this->m_crZoneColor), GetBValue(this->m_crZoneColor));
 			SolidBrush brush(fillcolor);
-			graph.FillRectangle(&brush, lightRect.left, lightRect.top, Width(lightRect), Height(lightRect));
+			graph.FillRectangle(&brush, (INT)lightRect.left, (INT)lightRect.top, (INT)Width(lightRect), (INT)Height(lightRect));
 		}
 	}
 
 	hOldPen = (HPEN)SelectObject( hDC, hPen1 );
 	if(xDraw)
 	{
-		if(m_fXZoneLower>xRange[0] && m_fXZoneLower<xRange[1])
+		if(xZoneLower>xRange[0] && xZoneLower<xRange[1])
 		{
 			MoveToEx(hDC,xlow,plotRect.top,NULL);
 			LineTo(hDC,xlow,plotRect.bottom);
 		}
-		if(m_fXZoneUpper>xRange[0] && m_fXZoneUpper<xRange[1])
+		if(xZoneUpper>xRange[0] && xZoneUpper<xRange[1])
 		{
 			MoveToEx(hDC,xupp,plotRect.top,NULL);
 			LineTo(hDC,xupp,plotRect.bottom);
@@ -211,12 +214,12 @@ void	COscilloScopeImpl<PlotImplT>::DrawSelZone( HDC hDC, RECT plotRect )
 	}
 	if(yDraw)
 	{
-		if(m_fYZoneLower>yRange[0] && m_fYZoneLower<yRange[1])
+		if(yZoneLower>yRange[0] && yZoneLower<yRange[1])
 		{			
 			MoveToEx(hDC,plotRect.left,ylow,NULL);
 			LineTo(hDC,plotRect.right,ylow);
 		}
-		if(m_fYZoneUpper>yRange[0] && m_fYZoneUpper<yRange[1])
+		if(yZoneUpper>yRange[0] && yZoneUpper<yRange[1])
 		{
 			MoveToEx(hDC,plotRect.left,yupp,NULL);
 			LineTo(hDC,plotRect.right,yupp);
@@ -234,22 +237,22 @@ void	COscilloScopeImpl<PlotImplT>::DrawTrigArrow( HDC hDC, RECT plotRect )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 
-	if(!m_bShowTrigArrow)return;
+	if(!this->m_bShowTrigArrow)return;
 
 	double xRange[2], yRange[2];
 	pT->GetLastPlotRange(xRange, yRange);
-	if(m_fTrigLevel >= yRange[1] || m_fTrigLevel <= yRange[0])
+	if(this->m_fTrigLevel >= yRange[1] || this->m_fTrigLevel <= yRange[0])
 		return;
 
 	double data[2];
 	data[0] = xRange[1];
-	data[1] = m_fTrigLevel;
+	data[1] = this->m_fTrigLevel;
 
 	POINT	point;
 	pT->DataToLP(data, &point);
 
 	// Draw the Arrow
-	HBRUSH hBrush = CreateSolidBrush(m_crTrigArrowColor);
+	HBRUSH hBrush = CreateSolidBrush(this->m_crTrigArrowColor);
 	HRGN hRgn;
 	POINT pPt[7];
 
@@ -280,8 +283,8 @@ void	COscilloScopeImpl<PlotImplT>::DrawDataSetZeroArrow( HDC hDC, RECT plotRect 
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 
-	if(!m_bShowZeroArrow)return;
-	for(int i=0; i<pT->GetPlotDataCount(); i++)
+	if(!this->m_bShowZeroArrow)return;
+	for(int i=0; i<pT->GetPlotDataCount(); ++i)
 	{
 		DrawSingleDataSetZeroArrow(hDC, plotRect, i);
 	}
@@ -291,6 +294,8 @@ template<class PlotImplT>
 void	COscilloScopeImpl<PlotImplT>::DrawSingleDataSetZeroArrow( HDC hDC, RECT plotRect, int which )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	/* [FIX M8] defensive guard: GetAbsPlotData returns NULL when out of range */
+	if(pT->GetAbsPlotData(which) == NULL)return;
 
 	double xRange[2], yRange[2];
 	pT->GetLastPlotRange(xRange, yRange);
@@ -316,8 +321,8 @@ void	COscilloScopeImpl<PlotImplT>::DrawSingleDataSetZeroArrow( HDC hDC, RECT plo
 	str = ostr.str();
 
 	double offsetx, offsety;
-	offsetx = pT->GetAbsPlotData(which)->fOffsetX;
-	offsety = pT->GetAbsPlotData(which)->fOffsetY;
+	offsetx = pT->GetAbsPlotData(which)->m_fOffsetX;
+	offsety = pT->GetAbsPlotData(which)->m_fOffsetY;
 	//Draw Left arrow
 	if(yRange[0] < offsety && yRange[1] > offsety)
 	{
@@ -460,14 +465,14 @@ bool	COscilloScopeImpl<PlotImplT>::HitZoneEdge(HDC hDC, POINT point, int &index)
 	double data[2];
 	POINT pt;
 
-	data[0] = m_fXZoneLower;
-	data[1] = m_fYZoneLower;
+	data[0] = this->m_fXZoneLower;
+	data[1] = this->m_fYZoneLower;
 	pT->DataToLP(data, &pt);
 	xL = pt.x;
 	yL = pt.y;
 
-	data[0] = m_fXZoneUpper;
-	data[1] = m_fYZoneUpper;
+	data[0] = this->m_fXZoneUpper;
+	data[1] = this->m_fYZoneUpper;
 	pT->DataToLP(data, &pt);
 	xH = pt.x;
 	yH = pt.y;
@@ -509,10 +514,12 @@ void	COscilloScopeImpl<PlotImplT>::SteppingPlotData(int dataID, bool bX, bool bI
 	double xRange[2], yRange[2];
 	pT->GetLastPlotRange(xRange, yRange);
 	double divider;
-	if(m_bSteppingHighPrecision)
-		divider = m_nSteppingPrecisionHigh;
+	if(this->m_bSteppingHighPrecision)
+		divider = this->m_nSteppingPrecisionHigh;
 	else
-		divider = m_nSteppingPrecisionLow;
+		divider = this->m_nSteppingPrecisionLow;
+	/* [FIX M6] archive can load 0 -> guard against division by zero */
+	if(divider <= 0)divider = 1;
 	
 	double thesign;
 	if(bInc)thesign = 1;
@@ -541,10 +548,12 @@ void	COscilloScopeImpl<PlotImplT>::SteppingCursor(bool bX, bool bInc)
 	double xRange[2], yRange[2];
 	pT->GetLastPlotRange(xRange, yRange);
 	double divider;
-	if(m_bSteppingHighPrecision)
-		divider = m_nSteppingPrecisionHigh;
+	if(this->m_bSteppingHighPrecision)
+		divider = this->m_nSteppingPrecisionHigh;
 	else
-		divider = m_nSteppingPrecisionLow;
+		divider = this->m_nSteppingPrecisionLow;
+	/* [FIX M6] archive can load 0 -> guard against division by zero */
+	if(divider <= 0)divider = 1;
 	
 	double thesign;
 	if(bInc)thesign = 1;
@@ -552,11 +561,11 @@ void	COscilloScopeImpl<PlotImplT>::SteppingCursor(bool bX, bool bInc)
 
 	if(bX)
 	{
-		m_fCursorX += thesign*(xRange[1]-xRange[0])/divider;
+		this->m_fCursorX += thesign*(xRange[1]-xRange[0])/divider;
 	}
 	else
 	{
-		m_fCursorY += thesign*(yRange[1]-yRange[0])/divider;
+		this->m_fCursorY += thesign*(yRange[1]-yRange[0])/divider;
 	}
 }
 
@@ -570,10 +579,12 @@ void	COscilloScopeImpl<PlotImplT>::SteppingZoneEdge(int nIndex, bool bInc)
 	double xRange[2], yRange[2];
 	pT->GetLastPlotRange(xRange, yRange);
 	double divider;
-	if(m_bSteppingHighPrecision)
-		divider = m_nSteppingPrecisionHigh;
+	if(this->m_bSteppingHighPrecision)
+		divider = this->m_nSteppingPrecisionHigh;
 	else
-		divider = m_nSteppingPrecisionLow;
+		divider = this->m_nSteppingPrecisionLow;
+	/* [FIX M6] archive can load 0 -> guard against division by zero */
+	if(divider <= 0)divider = 1;
 	
 	double thesign;
 	if(bInc)thesign = 1;
@@ -582,16 +593,16 @@ void	COscilloScopeImpl<PlotImplT>::SteppingZoneEdge(int nIndex, bool bInc)
 	switch(nIndex)
 	{
 	case 0:
-		m_fXZoneLower += thesign*(xRange[1]-xRange[0])/divider;
+		this->m_fXZoneLower += thesign*(xRange[1]-xRange[0])/divider;
 		break;
 	case 1:
-		m_fXZoneUpper += thesign*(xRange[1]-xRange[0])/divider;
+		this->m_fXZoneUpper += thesign*(xRange[1]-xRange[0])/divider;
 		break;
 	case 2:
-		m_fYZoneLower += thesign*(yRange[1]-yRange[0])/divider;
+		this->m_fYZoneLower += thesign*(yRange[1]-yRange[0])/divider;
 		break;
 	case 3:
-		m_fYZoneUpper += thesign*(yRange[1]-yRange[0])/divider;
+		this->m_fYZoneUpper += thesign*(yRange[1]-yRange[0])/divider;
 		break;
 	}
 }

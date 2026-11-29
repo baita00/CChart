@@ -2,6 +2,8 @@
 
 #define			GRID_EDITBOX_CLASSNAME			_TEXT("Grid_EditBox")
 
+namespace NsMyGrid{
+
 WNDPROC CGridEditBox::lpfnWndProc = 0;
 
 CGridEditBox::CGridEditBox()
@@ -269,3 +271,5 @@ void CGridEditBox::Hide()
 	::SetFocus(::GetParent(m_hWnd));
 }
 */
+
+}

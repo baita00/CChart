@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,14 +12,15 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
 #pragma once
 
 #include "../CChartNameSpace.h"
+#include "../MyArchive.h"
 #include "../MyString.h"
 #include <windows.h>
 
@@ -33,32 +34,23 @@ public:
 
 	void	SetDefaults();
 
+	DECLARE_SETTING_FUNCS(CTooltip);
+	DECLARE_MYSERIAL(CTooltip);
+
 public:
 	bool				m_bShowTooltip;
 	POINT				m_pointTooltip;
 	tstring				m_strTooltip;
 
 protected:
-	LOGFONT				m_lfTooltipFont;
-	COLORREF			m_crTooltip;
-	bool				m_bTooltipRectShow;
-	COLORREF			m_crTooltipRect;
-	int					m_nTooltipRectLineSize;
-	int					m_nTooltipRectLineStyle;
+	DECLARE_FIELD_GENE_REFER(LOGFONT, TooltipFont, lf);
+	DECLARE_FIELD_GENE(COLORREF, Tooltip, cr);
+	DECLARE_FIELD_BOOL_V(bool, TooltipRectShow, b);
+	DECLARE_FIELD_GENE(COLORREF, TooltipRect, cr);
+	DECLARE_FIELD_GENE(int, TooltipRectLineSize, n);
+	DECLARE_FIELD_GENE(int, TooltipRectLineStyle, n);
+	DECLARE_FIELD_GENE_CONSTREFER(tstring, TooltipTimeFmt, str);
 
-public:
-	inline	LOGFONT		&GetTooltipFont(){return m_lfTooltipFont;}
-	inline	void		SetTooltipFont(LOGFONT lf){m_lfTooltipFont = lf;}
-	inline	COLORREF	GetTooltipColor(){return m_crTooltip;}
-	inline	void		SetTooltipColor(COLORREF cr){m_crTooltip = cr;}
-	inline	bool		IsTooltipRectShow(){return m_bTooltipRectShow;}
-	inline	void		SetTooltipRectShow(bool show){m_bTooltipRectShow = show;}
-	inline	COLORREF	GetTooltipRectColor(){return m_crTooltipRect;}
-	inline	void		SetTooltipRectColor(COLORREF cr){m_crTooltipRect = cr;}
-	inline	int			GetTooltipRectLineSize(){return m_nTooltipRectLineSize;}
-	inline	void		SetTooltipRectLineSize(int linesize){m_nTooltipRectLineSize = linesize;}
-	inline	int			GetTooltipRectLineStyle(){return m_nTooltipRectLineStyle;}
-	inline	void		SetTooltipRectLineStyle(int linestyle){m_nTooltipRectLineStyle = linestyle;}
 };
 
 Declare_Namespace_End

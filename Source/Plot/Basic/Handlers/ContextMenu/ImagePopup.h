@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -58,34 +58,51 @@ int		InterpretImagePopupItem( PlotImplT *plot, HWND hWnd, int result )
 	
 	if( result == kMenuImage )
 	{
-		plot->MyLock();
-		CopyImageToClipBrd(hWnd);
-		plot->MyUnlock();
+		CGlobal::MyLock();
+		//CopyImageToClipBrd(hWnd);
+		HDC hDC, hMemDC;
+		HBITMAP hOldBm;
+		hDC = GetDC(hWnd);
+		hMemDC = CreateMemDC(hDC, hOldBm);
+		plot->OnDraw(hMemDC);
+		CopyImageToClipBrd(hMemDC, plot->GetRealRect());
+		ReleaseMemDC(hMemDC, hOldBm);
+		ReleaseDC(hWnd, hDC);
+		CGlobal::MyUnlock();
 		return kPopupNoAction;
 	}
 	else if( result == kMenuImage + 1 )
 	{
-		plot->MyLock();	
-		HBITMAP hBm = HBitmapFromWnd(hWnd);
+		CGlobal::MyLock();
+
+		HDC hDC, hMemDC;
+		HBITMAP hBm, hOldBm;
+		hDC = GetDC(hWnd);
+		hMemDC = CreateMemDC(hDC, hOldBm);
+		plot->OnDraw(hMemDC);
+		hBm = HBitmapFromDC(hMemDC, plot->GetRealRect());
+		ReleaseMemDC(hMemDC, hOldBm);
+		ReleaseDC(hWnd, hDC);
+		
 		if(!hBm)
 		{
-			plot->MyUnlock();
+			CGlobal::MyUnlock();
 			return kPopupNoAction;
 		}
 		if( !ShowFileDialog(hWnd, false, filename, fileext, filepath, _TEXT("Bitmap Files(*.bmp)\0*.BMP\0Png Files(*.png)\0*.PNG\0Jpeg Files(*.jpg)\0*.JPG\0Tiff Files(*.tif)\0*.TIF\0Gif Files(*.gif)\0*.GIF\0All Files(*.*)\0*.*\0\0")) )
 		{
 			DeleteObject(hBm);
-			plot->MyUnlock();
+			CGlobal::MyUnlock();
 			return kPopupNoAction;
 		}
 		SaveHBitmapToFile(hBm, filename, fileext);
 		DeleteObject(hBm);
-		plot->MyUnlock();
+		CGlobal::MyUnlock();
 		return kPopupNoAction;
 	}
 	else if( result == kMenuImage + 2 )
 	{
-		if( ShowPrintDialog(hWnd, false) )
+		if( ShowPrintDialog(hWnd, false, plot) )
 			return kPopupUpdate;
 		else
 			return kPopupNoAction;

@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,15 +12,13 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
 #pragma once
 #include <windows.h>
-//#include "DefAxisSettingDialogs.cpp"
-//class CXYPlotImplI;
 
 //bool DefAxisSettings( CXYPlotImplI *plot, HDC hDC, int location );
 
@@ -349,12 +347,17 @@ LRESULT CALLBACK ClassForDefAxisSettings<PlotImplT>::DefAxisSettingsFNew(HWND hW
 		SetWindowLong(hPage[9],  GWL_STYLE, style);
 
 		GetClientRect(GetDlgItem(hWnd, IDC_AXIS_SETTINGS_TAB), &rt);
-		rt.top += 20;
+		/*rt.top += 20;
 		rt.bottom -= 8;
 		rt.left += 8;
 		rt.right -= 8;
+		*/
+		rt.top += 21;
+		rt.bottom -= 1;
+		rt.left += 1;
+		rt.right -= 1;
 
-		for(i=0; i<nAxisPages; i++)
+		for(i=0; i<nAxisPages; ++i)
 		{
 			MoveWindow(hPage[i], rt.left, rt.top, rt.right-rt.left, rt.bottom-rt.top, TRUE);
 			if(i==curpage)
@@ -385,7 +388,7 @@ LRESULT CALLBACK ClassForDefAxisSettings<PlotImplT>::DefAxisSettingsFNew(HWND hW
 
 		return TRUE;
 	case WM_DESTROY:
-		for(i=0; i<nAxisPages; i++)
+		for(i=0; i<nAxisPages; ++i)
 		{
 			if(IsWindow(hPage[i]))
 				DestroyWindow(hPage[i]);
@@ -397,7 +400,7 @@ LRESULT CALLBACK ClassForDefAxisSettings<PlotImplT>::DefAxisSettingsFNew(HWND hW
 			num = SendDlgItemMessage(hWnd, IDC_AS_LISTAXES, CB_GETCURSEL, 0, 0);
 			if( SendDlgItemMessage(hWnd, IDC_AS_SAVE_WHEN_SWITCHING, BM_GETCHECK, 0, 0)==BST_CHECKED )
 			{
-				for(i=0; i<nAxisPages; i++)
+				for(i=0; i<nAxisPages; ++i)
 				{
 					SendMessage(hPage[i],	WM_COMMAND, IDOK, 0);
 				}
@@ -414,7 +417,7 @@ LRESULT CALLBACK ClassForDefAxisSettings<PlotImplT>::DefAxisSettingsFNew(HWND hW
 				num = SendDlgItemMessage(hWnd, IDC_AS_LISTAXES, CB_GETCURSEL, 0, 0);
 				if( SendDlgItemMessage(hWnd, IDC_AS_SAVE_WHEN_SWITCHING, BM_GETCHECK, 0, 0)==BST_CHECKED )
 				{
-					for(i=0; i<nAxisPages; i++)
+					for(i=0; i<nAxisPages; ++i)
 					{
 						SendMessage(hPage[i],	WM_COMMAND, IDOK, 0);
 					}
@@ -457,7 +460,7 @@ LRESULT CALLBACK ClassForDefAxisSettings<PlotImplT>::DefAxisSettingsFNew(HWND hW
 			case TCN_SELCHANGE:
 			// Apply Changes
 			curpage = TabCtrl_GetCurSel(GetDlgItem(hWnd, IDC_AXIS_SETTINGS_TAB));
-			for(i=0; i<nAxisPages; i++)
+			for(i=0; i<nAxisPages; ++i)
 			{
 				if(i!=curpage)
 					ShowWindow(hPage[i], SW_HIDE);
@@ -541,7 +544,7 @@ tstring	GetMainLabel( PlotImplT *plot, int index )
 template<class PlotImplT>
 void InitAllTabs(HWND *hPages, AxisSettingParam<PlotImplT> *para)
 {
-	for(int i=0; i<nAxisPages; i++)
+	for(int i=0; i<nAxisPages; ++i)
 	{
 		SendMessage(hPages[i], WM_INITDIALOG, 0, (LPARAM)para);
 	}

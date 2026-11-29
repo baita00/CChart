@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -32,9 +32,18 @@ public:
 
 public:
 	void				SetOptimalRange( double low, double high );
+	void				ConfineRange(double *range, const double *edgeRange);
 
-	void				SetRange( double *range ){memcpy(m_pfPlotRange, range, 2*sizeof(double));}
+	void				SetRange( double *range )
+	{
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+		memcpy_s(this->m_pfPlotRange, 2*sizeof(double), range, 2*sizeof(double));
+#else
+		memcpy(this->m_pfPlotRange, range, 2*sizeof(double));
+#endif
+	}
 	void				SetRange( double low, double high, bool bRangeSet=true );
+	void				SetRange( double low, double high, int nTicks, int nMinorTicks, bool bRangeSet=true );
 	void				SetRange( double low, double high, int nTicks, int nMinorTicks, double fTickMin, double fTickMax, bool bRangeSet);
 
 	bool				IsRangeChanged();

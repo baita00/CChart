@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -35,6 +35,16 @@ class CShareXLayerImpl :	public CShareXLayer,
 public:
 	CShareXLayerImpl(CShareXPlotImpl *pParent);
 	virtual ~CShareXLayerImpl();
+
+	void		CopySettings(const CShareXLayerImpl *src);
+	void		CopyAll(const CShareXLayerImpl *src);
+	void		Serialize(CMyArchive &ar);
+
+	void		operator=(const CShareXLayerImpl &rhs);
+
+	virtual	CPlotImpl		*ClonePlotImpl(){CShareXLayerImpl *plot = new CShareXLayerImpl(this->m_pParent); *plot=*this; return plot;}
+	virtual	CHandler		*GetChildHandler(){return 0;};
+	virtual	CReactStatus	*GetChildReactStatus(){return 0;};
 	
 	virtual	void		SetXRange( double low, double high);
 
@@ -49,8 +59,21 @@ public:
 	CShareXLayerImplI(CShareXPlotImpl *pParent):CShareXLayerImpl(pParent){};
 	virtual	~CShareXLayerImplI(){};
 
+	void		CopySettings(const CShareXLayerImplI *src);
+	void		CopyAll(const CShareXLayerImplI *src);
+	void		Serialize(CMyArchive &ar);
+
+	void		operator=(const CShareXLayerImplI &rhs);
+
+	virtual	CPlotImpl		*ClonePlotImpl(){CShareXLayerImplI *plot = new CShareXLayerImplI(this->m_pParent); *plot=*this; return plot;}
+	virtual	CHandler		*GetChildHandler(){return this;};
+	virtual	CReactStatus	*GetChildReactStatus(){return this;};
+
 public:
 	tstring				GetDescriptionByMousePos(HDC hDC, POINT point);
+
+public:
+	void		SetForceUpdateLegend(bool bForce){}//空函数，避免编译错误
 };
 
 void	InitPageParaSpecial(CShareXLayerImplI *plot, vPagePara &vPP);

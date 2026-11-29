@@ -5,6 +5,8 @@
 #include "resource.h"
 
 #include "../../../Source/Plot/PlotInterface.h"
+
+using namespace NsCChart;
 #ifdef _DEBUG
 #	if defined(_UNICODE) || defined(UNICODE)
 #		pragma comment(lib,"..\\..\\..\\Source\\Bin\\Plotdu.lib")

@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -39,30 +39,36 @@ public:
 	void		DrawLegend( HDC hDC );
 	int			LegendRegionIdentify(HDC hDC,POINT point);
 
-	tstring		GetLegendTitle(int index);
+	const	tstring		&GetLegendTitle(int index);
 
-	RECT		GetInitialPlotRect(HDC hDC, RECT chartRect);
+	void		CalcLegends();
+
+//	RECT		GetInitialPlotRect(HDC hDC, RECT chartRect);
 };
 
 template<class PlotImplT>
 CCloudLegendImpl<PlotImplT>::CCloudLegendImpl()
 {
-	m_nLineLength = 30;
-	m_nDragMarginSize = 5;
+	this->m_nLegendLineLength = 30;
+	this->m_nLegendDragMarginSize = 5;
 
-	m_nLegends = 6;
+	this->m_nLegends = 6;
+	this->m_bLegendFlag = true;
 
-	m_crBkgndColor = RGB(128, 192, 128);
+	this->m_crLegendBkgndColor = RGB(128, 192, 128);
 
 	if(CGlobal::m_bLoadDefPatterns)
 	{
 		HBITMAP hb = (HBITMAP)LoadImage(CGlobal::MyGetModuleHandle(), MAKEINTRESOURCE(IDB_LEGEND_PATTERN), IMAGE_BITMAP, 0, 0, LR_DEFAULTCOLOR);
 		if(hb)
 		{
-			SetLegendBkgndPattern(hb);
+			this->SetLegendBkgndPattern(hb);
 			DeleteObject(hb);
 		}
 	}
+
+	this->m_nLegendMarginSizeYInner = 0;
+	this->m_nLegendMarginSizeXOuter = 0;
 }
 
 template<class PlotImplT>
@@ -72,122 +78,11 @@ CCloudLegendImpl<PlotImplT>::~CCloudLegendImpl()
 }
 
 template<class PlotImplT>
-RECT	CCloudLegendImpl<PlotImplT>::GetInitialPlotRect(HDC hDC, RECT chartRect)
-{
-	PlotImplT* pT = static_cast<PlotImplT*>(this);
-	
-	RECT legendRect = {0,0,0,0};
-	if(!IsLegendShow())return legendRect;
-
-	// init
-	legendRect.bottom = (7*chartRect.top+chartRect.bottom)/8;
-	legendRect.top = chartRect.top;
-	legendRect.left = (chartRect.left+2*chartRect.right)/3;
-	legendRect.right = chartRect.right;
-
-	int nLegend = m_nLegends;
-	
-//	HFONT		hOldFont, hFont;
-	bool		keepGoing = true;
-	SIZE		legendSize,tmSize;
-	LOGFONT		logFont;
-	int			i;
-	tstring		strName;
-	
-	//adjust the font size
-	logFont = m_lfFont;
-	m_nRealLineLength = m_nLineLength;
-
-	while( keepGoing == true )
-	{
-		legendSize.cx = legendSize.cy = 0;
-		for(i = 0;i<nLegend;i++)
-		{
-			strName = pT->GetLegendTitle(i);
-			if(strName.empty())strName = CGlobal::GetStrUntitle();
-			//GetTextExtentPoint(hDC,strName.c_str(),strName.length(),&tmSize);
-			MyGetTextExtentPoint(hDC,&logFont,strName,DT_LEFT,&tmSize);
-			if(tmSize.cx>legendSize.cx)legendSize.cx = tmSize.cx;
-			legendSize.cy += tmSize.cy;
-		}
-		
-		if( legendSize.cx+m_nRealLineLength+2*m_nMarginSizeXOuter+m_nDragMarginSize > abs(legendRect.right-legendRect.left)
-			|| legendSize.cy+2*m_nMarginSizeYOuter> abs(legendRect.bottom-legendRect.top) )
-		{
-			if( legendSize.cx+m_nRealLineLength+2*m_nMarginSizeXOuter+m_nDragMarginSize > abs(legendRect.right-legendRect.left) )
-			{
-				if( legendSize.cx+m_nRealLineLength+2*m_nMarginSizeXOuter+m_nDragMarginSize > abs(chartRect.right-chartRect.left) )
-				{
-					if(logFont.lfHeight >=6 )
-						logFont.lfHeight--;
-					else
-						m_nRealLineLength--;
-				}
-				else
-				{
-					keepGoing = false;
-				}
-			}
-			if( legendSize.cy+2*m_nMarginSizeYOuter> abs(legendRect.bottom-legendRect.top) )
-			{
-				if( legendSize.cy+2*m_nMarginSizeYOuter> abs(chartRect.bottom-chartRect.top) )
-				{
-					if(logFont.lfHeight >=6 )
-						logFont.lfHeight--;
-					else
-						m_nRealLineLength--;
-				}
-				else
-				{
-					keepGoing = false;
-				}
-			}
-			
-		}
-		else
-		{
-			keepGoing = false;
-		}
-		
-		if( logFont.lfHeight <= 4 || m_nRealLineLength <= 10 ) keepGoing = false;
-	}
-	m_nRealFontHeight = logFont.lfHeight;
-
-	// actual size
-	legendRect.right = legendRect.left+legendSize.cx+m_nRealLineLength+2*m_nMarginSizeXOuter+m_nDragMarginSize;
-	legendRect.top = legendRect.bottom - legendSize.cy - 2*m_nMarginSizeYOuter;
-
-	m_bCanShow = true;
-	// if it is too large
-	if( abs(legendRect.right-legendRect.left)>abs(chartRect.right-chartRect.left) || abs(legendRect.bottom-legendRect.top)>abs(chartRect.bottom-chartRect.top) )
-	{
-		m_bCanShow = false;
-		RECT nullRect = {0,0,0,0};
-		return nullRect;
-	}
-
-	if(!m_bConfined)return legendRect;
-	
-	// if it is out of range
-	if(legendRect.right > chartRect.right)//over the right border
-	{
-		legendRect.right = chartRect.right;
-		legendRect.left = legendRect.right - legendSize.cx - m_nRealLineLength - 2*m_nMarginSizeXOuter - m_nDragMarginSize;
-	}
-	if(legendRect.top < chartRect.top)
-	{
-		legendRect.top = chartRect.top;
-		legendRect.bottom = legendRect.top + legendSize.cy + 2*m_nMarginSizeYOuter;
-	}
-	return legendRect;
-}
-
-template<class PlotImplT>
 int		CCloudLegendImpl<PlotImplT>::LegendRegionIdentify(HDC hDC,POINT point)
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 	
-	RECT legendRect = GetLegendRect(hDC, pT->GetLastPlotRect( ), pT->GetLastClientRect());
+	RECT legendRect = this->GetLegendRect(hDC, pT->GetLastPlotRect( ), pT->GetLastClientRect());
 	
 	if(!PtInRect(&legendRect,point) )
 		return -1;
@@ -196,31 +91,39 @@ int		CCloudLegendImpl<PlotImplT>::LegendRegionIdentify(HDC hDC,POINT point)
 }
 
 template<class PlotImplT>
-tstring	CCloudLegendImpl<PlotImplT>::GetLegendTitle(int index)
+const	tstring	&CCloudLegendImpl<PlotImplT>::GetLegendTitle(int index)
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
-	if(index<0 || index>=m_nLegends)return _TEXT("");
+	if(index<0 || index>this->m_nLegends)return CGlobal::m_strNull;
 	
 	double v1,v2,value;;
-	v1 = pT->GetMinValue();
-	v2 = pT->GetMaxValue();
+	//v1 = pT->GetMinValue();
+	//v2 = pT->GetMaxValue();
+	v1 = pT->GetMapRange()[0];
+	v2 = pT->GetMapRange()[1];
 
-	if( pT->IsExponential() && v1>0 )
+	if( pT->IsMapRangeLog10() )
+	{
+		//[FIX M17] stored range is already log10 domain: label directly, no double log10
+		value = pow(10.0, v1 + index*(v2 - v1)/(this->m_nLegends));
+	}
+	else if( pT->IsExponential() && v1>0 )
 	{
 		v1 = log10(v1);
 		v2 = log10(v2);
-		value = v1 + index*(v2 - v1)/(m_nLegends - 1);
+		value = v1 + index*(v2 - v1)/(this->m_nLegends);
 		value = pow(10.0, value);
 	}
 	else
 	{
-		value = v1 + index*(v2 - v1)/(m_nLegends - 1);
+		value = v1 + index*(v2 - v1)/(this->m_nLegends);
 	}
 	value = Round(value,2);
 
 	tostringstream ostr;
 	ostr<<value;
-	return ostr.str();
+	CGlobal::m_strAny = ostr.str();
+	return CGlobal::m_strAny;
 }
 
 template<class PlotImplT>
@@ -228,18 +131,23 @@ void	CCloudLegendImpl<PlotImplT>::DrawLegend( HDC hDC )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 	if(pT->IsEmpty())return;
-	if(!m_bLegendShow)return;
+	if(!this->m_bLegendShow)return;
 	
 	RECT legendRect = GetLegendRect(hDC, pT->GetLastPlotRect(), pT->GetLastClientRect());
-	if(!m_bCanShow)
+	if(!this->m_bCanShow)
 	{
-		m_bCanShow = true;
+		this->m_bCanShow = true;
 		return;
 	}
-	EraseLegendBkgnd(hDC, legendRect);
 	
-	int nLegend = m_nLegends;
+	int nLegend = this->m_nLegends+1;
 	int i;
+/*	double mapRange[2];
+	memcpy(mapRange, pT->GetMapRange(), 2*sizeof(double));
+	double optRange[2];
+	int nTicks, nMinorTicks;
+	GetOptimalRangeExact(mapRange, optRange, &nTicks, &nMinorTicks);
+	nLegend = nTicks+2;*/
 	
 	HFONT	hOldFont, hFont;
 	LOGFONT logFont;
@@ -247,53 +155,55 @@ void	CCloudLegendImpl<PlotImplT>::DrawLegend( HDC hDC )
 	tstring	strName;
 	
 	SetBkMode( hDC,TRANSPARENT );
-	logFont = m_lfFont;
-	logFont.lfHeight = m_nRealFontHeight;
+	logFont = this->m_lfLegendFont;
+	logFont.lfHeight = this->m_nRealFontHeight;
 	hFont = CreateFontIndirect(&logFont);
 	hOldFont = (HFONT)SelectObject(hDC,hFont);
 
 	//Draw the color rect
-	RECT	colorRect = legendRect;
-	//GetTextExtentPoint(hDC, CGlobal::GetStrUntitle(), _tcslen(_TEXT("Un")),&tmSize);
 	MyGetTextExtentPoint(hDC,&logFont, CGlobal::GetStrUntitle(), DT_LEFT,&tmSize);
-	colorRect.left = legendRect.left+m_nMarginSizeXOuter+m_nDragMarginSize;
-	colorRect.top = legendRect.top + m_nMarginSizeYOuter + tmSize.cy/2;
-	colorRect.right	= colorRect.left + m_nRealLineLength;
-	colorRect.bottom = legendRect.bottom - m_nMarginSizeYOuter - tmSize.cy/2;
+	legendRect.bottom += tmSize.cy;//一个修正，因少算了一行
 
-	TRIVERTEX        vert[2];
-	GRADIENT_RECT    gRect;
-	UINT r,g,b;
-	r=GetRValue(pT->GetColor2());
-	g=GetGValue(pT->GetColor2());
-	b=GetBValue(pT->GetColor2());
+	RECT	colorRect = legendRect;
+	colorRect.left = legendRect.left+this->m_nLegendMarginSizeXOuter+this->m_nLegendDragMarginSize;
+	colorRect.top = legendRect.top + this->m_nLegendMarginSizeYOuter + tmSize.cy/2;
+	colorRect.right	= colorRect.left + this->m_nRealLineLength;
+	colorRect.bottom = legendRect.bottom - this->m_nLegendMarginSizeYOuter - tmSize.cy/2;
 
-	vert [0] .x      = colorRect.left;
-	vert [0] .y      = colorRect.top;
-	vert [0] .Red    = r*256;
-	vert [0] .Green  = g*256;
-	vert [0] .Blue   = b*256;
-	vert [0] .Alpha  = 0x0000;
-	
-	r=GetRValue(pT->GetColor1());
-	g=GetGValue(pT->GetColor1());
-	b=GetBValue(pT->GetColor1());
+	EraseLegendBkgnd(hDC, legendRect);
+	if(!pT->IsMultiColor() || pT->GetMultiColorPoint().size()==0)
+	{
+		GradientRect(hDC, colorRect, kGradientT2B, pT->GetColor2(), pT->GetColor1());
+	}
+	else
+	{
+		double range[2];
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+		memcpy_s(range, 2*sizeof(double), pT->GetMapRange(), 2*sizeof(double));
+#else
+		memcpy(range, pT->GetMapRange(), 2*sizeof(double));
+#endif
+		RECT rt;
+		
+		rt = colorRect;
+		rt.top = Ipl_1D_Lin(pT->GetMultiColorPoint().front().val, range[0], range[1], colorRect.bottom, colorRect.top);
+		GradientRect(hDC, rt, kGradientT2B, pT->GetMultiColorPoint().front().color, pT->GetColor1());
 
-	vert [1] .x      = colorRect.right;
-	vert [1] .y      = colorRect.bottom;
-	vert [1] .Red    = r*256;
-	vert [1] .Green  = g*256;
-	vert [1] .Blue   = b*256;
-	vert [1] .Alpha  = 0x0000;
+		rt = colorRect;
+		rt.bottom = Ipl_1D_Lin(pT->GetMultiColorPoint().back().val, range[0], range[1], colorRect.bottom, colorRect.top);
+		GradientRect(hDC, rt, kGradientT2B, pT->GetColor2(), pT->GetMultiColorPoint().back().color);
 
-	gRect.UpperLeft  = 0;
-	gRect.LowerRight = 1;
-
-	GradientFill(hDC, vert, 4, &gRect, 1, GRADIENT_FILL_RECT_V);
+		for(int i=0; i<(int)pT->GetMultiColorPoint().size()-1; ++i)
+		{
+			rt.bottom = Ipl_1D_Lin(pT->GetMultiColorPoint()[i].val, range[0], range[1], colorRect.bottom, colorRect.top);
+			rt.top = Ipl_1D_Lin(pT->GetMultiColorPoint()[i+1].val, range[0], range[1], colorRect.bottom, colorRect.top);
+			GradientRect(hDC, rt, kGradientT2B, pT->GetMultiColorPoint()[i+1].color, pT->GetMultiColorPoint()[i].color);
+		}
+	}
 
 	// Draw title
 	SetTextColor( hDC,RGB(0,0,0) );
-	for(i = 0;i<nLegend;i++)
+	for(i = 0;i<nLegend;++i)
 	{
 		strName = GetLegendTitle(nLegend -1 - i);
 		if(strName.empty())strName = CGlobal::GetStrUntitle();
@@ -301,13 +211,32 @@ void	CCloudLegendImpl<PlotImplT>::DrawLegend( HDC hDC )
 		MyGetTextExtentPoint(hDC,&logFont,strName, DT_LEFT,&tmSize);
 
 		//Draw Title
-		TextOut(hDC,legendRect.left+m_nMarginSizeXOuter+m_nDragMarginSize+m_nRealLineLength,legendRect.top+i*tmSize.cy+m_nMarginSizeYOuter,strName.c_str(),(int)strName.length());
+		int x0 = legendRect.left+this->m_nLegendMarginSizeXOuter+this->m_nLegendDragMarginSize+this->m_nRealLineLength;
+		int y0 = legendRect.top+i*tmSize.cy+this->m_nLegendMarginSizeYOuter;
+		TextOut(hDC, x0, y0, strName.c_str(), (int)strName.length());
 		
 	}
 	SelectObject( hDC,hOldFont );
 	//SelectObject( hDC,hOldPen );
 	DeleteObject(hFont);
 	//DeleteObject(hBorderPen);
+}
+
+template<class PlotImplT>
+void	CCloudLegendImpl<PlotImplT>::CalcLegends( )
+{
+	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	double mapRange[2];
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+	memcpy_s(mapRange, 2*sizeof(double), pT->GetMapRange(), 2*sizeof(double));
+#else
+	memcpy(mapRange, pT->GetMapRange(), 2*sizeof(double));
+#endif
+	double optRange[2];
+	int nTicks, nMinorTicks;
+	GetOptimalRangeExact(mapRange, optRange, &nTicks, &nMinorTicks);
+	this->m_nLegends = nTicks+1;
+	if(this->m_nLegends<3)this->m_nLegends=3;
 }
 
 Declare_Namespace_End

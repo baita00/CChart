@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -21,8 +21,10 @@
 
 #include "../../../../Resources/PlotResources.h"
 #include "../ColorControl.h"
+#include "../../DefOperation.h"
 
 Declare_Namespace_CChart
+template<class PlotImplT> struct AxisSettingParam;
 
 template<class PlotImplT>
 void SetupDataForTitle(HWND hWnd, PlotImplT *plot, int location, LOGFONT &lfTitleFont)
@@ -35,7 +37,7 @@ void SetupDataForTitle(HWND hWnd, PlotImplT *plot, int location, LOGFONT &lfTitl
 	lfTitleFont = axis->GetTitleFont();
 	SendDlgItemMessage(hWnd, IDC_AS_TITLE_FONT, WM_SETTEXT, 0, (LPARAM)GetFontDescription( &axis->GetTitleFont() ).c_str());
 	SendDlgItemMessage(hWnd, IDC_AS_TITLE_SHOW, BM_SETCHECK, axis->IsShowTitle(), 0);
-	SendDlgItemMessage(hWnd, IDC_AS_TITLE_YVERTICLE, BM_SETCHECK, axis->IsYTitleVerticle(), 0);
+	SendDlgItemMessage(hWnd, IDC_AS_TITLE_YVERTICLE, BM_SETCHECK, axis->IsYTitleVertical(), 0);
 	
 	switch(CGlobal::m_nLangurage)
 	{
@@ -56,15 +58,15 @@ void SetupDataForTitle(HWND hWnd, PlotImplT *plot, int location, LOGFONT &lfTitl
 	case kLangChinese:
 		if(axis->IsXAxis())
 		{
-			SendMessage(GetDlgItem(hWnd,IDC_AS_TITLE_POSITION), CB_ADDSTRING, 0, (LPARAM)_TEXT("左"));
 			SendMessage(GetDlgItem(hWnd,IDC_AS_TITLE_POSITION), CB_ADDSTRING, 0, (LPARAM)_TEXT("中"));
 			SendMessage(GetDlgItem(hWnd,IDC_AS_TITLE_POSITION), CB_ADDSTRING, 0, (LPARAM)_TEXT("右"));
+			SendMessage(GetDlgItem(hWnd,IDC_AS_TITLE_POSITION), CB_ADDSTRING, 0, (LPARAM)_TEXT(""));
 		}
 		else
 		{
-			SendMessage(GetDlgItem(hWnd,IDC_AS_TITLE_POSITION), CB_ADDSTRING, 0, (LPARAM)_TEXT("上"));
 			SendMessage(GetDlgItem(hWnd,IDC_AS_TITLE_POSITION), CB_ADDSTRING, 0, (LPARAM)_TEXT("中"));
 			SendMessage(GetDlgItem(hWnd,IDC_AS_TITLE_POSITION), CB_ADDSTRING, 0, (LPARAM)_TEXT("下"));
+			SendMessage(GetDlgItem(hWnd,IDC_AS_TITLE_POSITION), CB_ADDSTRING, 0, (LPARAM)_TEXT(""));
 		}
 		break;
 	}
@@ -95,7 +97,7 @@ void SaveDataForTitle(HWND hWnd, PlotImplT *plot, int location, LOGFONT lfTitleF
 	check = SendDlgItemMessage(hWnd, IDC_AS_TITLE_SHOW, BM_GETCHECK, 0, 0);
 	axis->SetShowTitle(check==BST_CHECKED);
 	check = SendDlgItemMessage(hWnd, IDC_AS_TITLE_YVERTICLE, BM_GETCHECK, 0, 0);
-	axis->SetYTitleVerticle(check==BST_CHECKED);
+	axis->SetYTitleVertical(check==BST_CHECKED);
 	
 	num = SendDlgItemMessage(hWnd, IDC_AS_TITLE_POSITION, CB_GETCURSEL, 0, 0);
 	axis->SetTitlePosition(axis->IsXAxis()?(int)num-1:1-(int)num);

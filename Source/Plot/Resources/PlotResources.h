@@ -104,6 +104,14 @@
 #define IDD_XYSETTINGS_EXTRAFUNCTION_C  4131
 #define IDB_DEFSCREEN_IMAGE             4131
 #define IDD_XYSETTINGS_EXTRAFUNCTION    4132
+#define IDD_POINTCOMMENT_C              4133
+#define IDD_POINTCOMMENT                4134
+#define IDD_DATASETTINGS_BASELINE_C     4135
+#define IDB_MARKER_IMAGE                4136
+#define IDD_DATASETTINGS_BASELINE       4136
+#define IDB_OILMETER                    4138
+#define IDB_OILMETER_IMAGE              4138
+#define IDB_WATER_IMAGE                 4139
 #define IDC_AS_TITLE_FONT               4400
 #define IDC_AS_COLOR_LABEL_FONT         4401
 #define IDC_AS_LABEL_FONT               4402
@@ -178,6 +186,7 @@
 #define IDC_DS_LISTDATASETS             4519
 #define IDC_DS_SAVE_WHEN_SWITCHING      4520
 #define IDC_DS_MARKER_SHOW              4521
+#define IDC_DS_BASELINE_Y               4521
 #define IDC_DATA_SETTINGS_TAB           4522
 #define IDC_DATA_NEXT                   4523
 #define IDC_DATA_PREVIOUS               4524
@@ -340,14 +349,22 @@
 #define IDC_BUTTON_DELETESELECTEDPOINT  4710
 #define IDC_BUTTON_DELETELIGHTEDDATA    4711
 #define IDC_BUTTON_DELETESELECTEDDATA   4712
+#define IDC_POINTCOMMENT_INDEX          4713
+#define IDC_POINTCOMMENT_COMMENT        4714
+#define IDC_PS_RANGEZOOMTYPE            4715
+#define IDC_DS_BASELINE_SHOW            4717
+#define IDC_DS_XBASELINE_ENABLE         4718
+#define IDC_DS_YBASELINE_ENABLE         4719
+#define IDC_DS_BASELINE_X               4720
+#define IDC_PS_ENABLESCROLL             4722
 
 // Next default values for new objects
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        4133
+#define _APS_NEXT_RESOURCE_VALUE        4140
 #define _APS_NEXT_COMMAND_VALUE         33000
-#define _APS_NEXT_CONTROL_VALUE         4713
+#define _APS_NEXT_CONTROL_VALUE         4724
 #define _APS_NEXT_SYMED_VALUE           500
 #endif
 #endif

@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -50,33 +50,27 @@ template <class PlotImplT>
 void	CGridsImpl<PlotImplT>::DrawGrids( HDC hDC )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	
 	RECT plotRect = pT->GetLastPlotRect();
 
 	double		scale, range, theRange[2];
-	POINT		point, tickPoint;
+	POINT		pt1, pt2;
 	int			j, k;
 	double		position;
-	HPEN		hPen;
-	HPEN		hOldPen, hMinorPen;
 	int			startIdx, endIdx;
-
-	hPen = CreatePen( m_nMajorGridLineStyle, m_nMajorGridLineSize, m_crMajorGridColor );
-	hMinorPen = CreatePen( m_nMinorGridLineStyle, m_nMinorGridLineSize, m_crMinorGridColor );
-
-	hOldPen = (HPEN)SelectObject( hDC, hPen );
-
-	SetBkColor(hDC, pT->GetBkgndColor() );
-	SetBkMode(hDC, TRANSPARENT );
 
 	pT->GetYRange( theRange );
 	range = theRange[1] - theRange[0];
+
+	SetBkColor(hDC, pT->GetBkgndColor() );
+	SetBkMode(hDC, TRANSPARENT);
 	
-	if(m_bMajorHGrids == true || m_bMinorHGrids == true )
+	if(this->m_bMajorHGrids == true || this->m_bMinorHGrids == true )
 	{
 		scale = fabs(double(plotRect.bottom - plotRect.top)) / range;
-		if( m_bMajorHGrids == true )
+		if( this->m_bMajorHGrids == true )
 		{
-			if(!pT->IsFloatYTicks())
+			if(!pT->IsYFloatTicks())
 			{
 				startIdx = 1;
 				endIdx = pT->GetYTickCount();
@@ -100,23 +94,20 @@ void	CGridsImpl<PlotImplT>::DrawGrids( HDC hDC )
 					endIdx = pT->GetYTickCount()+1;
 				}
 			}
-			for( j = startIdx; j <= endIdx; j++ )
+			for( j = startIdx; j <= endIdx; ++j )
 			{
 				position = pT->GetMajorTickPosValue( 1, j );
-				SelectObject( hDC, hPen );
-				if(!pT->IsYOpposite())
-					point.y = (long)(plotRect.bottom - scale * (position - theRange[0]));
-				else
-					point.y = (long)(plotRect.top + scale * (position - theRange[0]));
-				point.x = plotRect.left;
-				MoveToEx(hDC, point.x,point.y, NULL );
-				point.x = plotRect.right;
-				LineTo( hDC,point.x,point.y );
+				pt1.y = GetPlotCord(position, plotRect, theRange, pT->IsYOpposite(), false, scale);
+				pt1.x = plotRect.left;
+
+				pt2 = pt1;
+				pt2.x = plotRect.right;
+				DrawLine(hDC, pt1, pt2, this->m_nMajorGridLineStyle, this->m_nMajorGridLineSize, this->m_crMajorGridColor);
 			}
 		}
-		if( m_bMinorHGrids == true )
+		if( this->m_bMinorHGrids == true )
 		{
-			if(!pT->IsFloatYTicks())
+			if(!pT->IsYFloatTicks())
 			{
 				startIdx = 0;
 				endIdx = pT->GetYTickCount();
@@ -141,23 +132,21 @@ void	CGridsImpl<PlotImplT>::DrawGrids( HDC hDC )
 					endIdx = pT->GetYTickCount()+1;
 				}
 			}
-			for( j = startIdx; j <= endIdx; j++ )
+			for( j = startIdx; j <= endIdx; ++j )
 			{				
 				double *minorPos = new double[pT->GetYMinorTickCount()+1];
 				pT->GetMinorTickPosValue(1, j, minorPos);
 				
-				SelectObject(hDC, hMinorPen );
-				for( k = 1; k < pT->GetYMinorTickCount(); k++ )
+				for( k = 1; k < pT->GetYMinorTickCount(); ++k )
 				{
 					if(minorPos[k]<theRange[0] || minorPos[k]>theRange[1])continue;
-					if(!pT->IsYOpposite())
-						tickPoint.y = plotRect.bottom - (long)((minorPos[k] - theRange[0]) * scale);
-					else
-						tickPoint.y = plotRect.top + (long)((minorPos[k] - theRange[0]) * scale);
-					tickPoint.x = plotRect.left;
-					MoveToEx( hDC,tickPoint.x,tickPoint.y,NULL );
-					tickPoint.x = plotRect.right;
-					LineTo( hDC,tickPoint.x,tickPoint.y );
+
+					pt1.y = GetPlotCord(minorPos[k], plotRect, theRange, pT->IsYOpposite(), false, scale);
+					pt1.x = plotRect.left;
+
+					pt2 = pt1;
+					pt2.x = plotRect.right;
+					DrawLine(hDC, pt1, pt2, this->m_nMinorGridLineStyle, this->m_nMinorGridLineSize, this->m_crMinorGridColor);
 				}
 				
 				delete []minorPos;
@@ -167,12 +156,12 @@ void	CGridsImpl<PlotImplT>::DrawGrids( HDC hDC )
 
 	pT->GetXRange( theRange );
 	range = theRange[1] - theRange[0];
-	if( m_bMajorVGrids == true || m_bMinorVGrids == true )
+	if( this->m_bMajorVGrids == true || this->m_bMinorVGrids == true )
 	{
 		scale = (double)(plotRect.right - plotRect.left) / range;
-		if( m_bMajorVGrids == true )
+		if( this->m_bMajorVGrids == true )
 		{
-			if(!pT->IsFloatXTicks())
+			if(!pT->IsXFloatTicks())
 			{
 				startIdx = 1;
 				endIdx = pT->GetXTickCount();
@@ -196,24 +185,22 @@ void	CGridsImpl<PlotImplT>::DrawGrids( HDC hDC )
 					endIdx = pT->GetXTickCount()+1;
 				}
 			}
-			for( j = startIdx; j <= endIdx; j++ )
+			for( j = startIdx; j <= endIdx; ++j )
 			{
 				position = pT->GetMajorTickPosValue( 0, j );
-				SelectObject( hDC, hPen );
-				
-				if(!pT->IsXOpposite())
-					point.x = (long)(plotRect.left + scale * (position - theRange[0]) );
-				else
-					point.x = (long)(plotRect.right - scale * (position - theRange[0]) );
-				point.y = plotRect.bottom;
-				MoveToEx(hDC, point.x, point.y, NULL );
-				point.y = plotRect.top;
-				LineTo( hDC, point.x, point.y );
+
+				pt1.x = GetPlotCord(position, plotRect, theRange, pT->IsXOpposite(), true, scale);
+				pt1.y = plotRect.bottom;
+
+				pt2 = pt1;
+				pt2.y = plotRect.top;
+
+				DrawLine(hDC, pt1, pt2, this->m_nMajorGridLineStyle, this->m_nMajorGridLineSize, this->m_crMajorGridColor);
 			}
 		}
-		if( m_bMinorVGrids == true )
+		if( this->m_bMinorVGrids == true )
 		{
-			if(!pT->IsFloatXTicks())
+			if(!pT->IsXFloatTicks())
 			{
 				startIdx = 0;
 				endIdx = pT->GetXTickCount();
@@ -237,34 +224,28 @@ void	CGridsImpl<PlotImplT>::DrawGrids( HDC hDC )
 					endIdx = pT->GetXTickCount()+1;
 				}
 			}
-			for( j = startIdx; j <= endIdx; j++ )
+			for( j = startIdx; j <= endIdx; ++j )
 			{
 				double *minorPos = new double[pT->GetXMinorTickCount()+1];
 				pT->GetMinorTickPosValue(0, j, minorPos);
 				
-				SelectObject( hDC,hMinorPen );
-				for( k = 1; k < pT->GetXMinorTickCount(); k++ )
+				for( k = 1; k < pT->GetXMinorTickCount(); ++k )
 				{
 					if(minorPos[k]<theRange[0] || minorPos[k]>theRange[1])continue;
 					
-					if(!pT->IsXOpposite())
-						tickPoint.x = plotRect.left + (long)((minorPos[k]-theRange[0]) * scale);
-					else
-						tickPoint.x = plotRect.right - (long)((minorPos[k]-theRange[0]) * scale);
-					tickPoint.y = plotRect.bottom;
-					MoveToEx( hDC, tickPoint.x,tickPoint.y, NULL );
-					tickPoint.y = plotRect.top;
-					LineTo( hDC,tickPoint.x,tickPoint.y );
+					pt1.x = GetPlotCord(minorPos[k], plotRect, theRange, pT->IsXOpposite(), true, scale);
+					pt1.y = plotRect.bottom;
+
+					pt2 = pt1;
+					pt2.y = plotRect.top;
+					DrawLine(hDC, pt1, pt2, this->m_nMinorGridLineStyle, this->m_nMinorGridLineSize, this->m_crMinorGridColor);
 				}
 				
 				delete []minorPos;
 			}
 		}
 	}
-
-	SelectObject( hDC, hOldPen );
-	DeleteObject( hPen );
-	DeleteObject( hMinorPen );
+	
 }
 
 Declare_Namespace_End

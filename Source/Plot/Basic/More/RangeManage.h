@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -21,18 +21,10 @@
 #include <windows.h>
 
 #include "../CChartNameSpace.h"
+#include "../MyArchive.h"
+#include "../MyDeclares.h"
 
 Declare_Namespace_CChart
-
-// range drag mode
-enum
-{
-	kRangeDragX,
-	kRangeDragY,
-	kRangeDragXY,
-	
-	kRangeDragCount
-};
 
 class CRangeManage
 {
@@ -42,29 +34,28 @@ public:
 protected:
 	void	SetDefaults();
 
-protected:
-	bool				m_bRangeDrag;
-	bool				m_bRangeDragging;
-	int					m_nRangeDragType;
+	DECLARE_SETTING_FUNCS(CRangeManage);
+	DECLARE_MYSERIAL(CRangeManage);
 
-	bool				m_bRangeZoomMode;
-	bool				m_bRangeZoomming;
+	DECLARE_FIELD_BOOL_V(bool, RangeZoomming, b);
+	DECLARE_FIELD_GENE(int, RangeZoomType, n);
+
+	DECLARE_FIELD_BOOL_V(bool, RangeDragging, b);
+	DECLARE_FIELD_GENE(int, RangeDragType, n);
+
+	DECLARE_FIELD_BOOL_V(bool, UpdateDragImmediately, b);
+
+	DECLARE_FIELD_BOOL_V(bool, ZoomScrollMode, b);
+	DECLARE_FIELD_BOOL_V(bool, NoShrinkScroll, b);
+	DECLARE_FIELD_GENE(int, XScrollCenterType, n);
+	DECLARE_FIELD_GENE(int, YScrollCenterType, n);
+	DECLARE_FIELD_GENE(double, XScrollRatio, f);
+	DECLARE_FIELD_GENE(double, YScrollRatio, f);
+	DECLARE_FIELD_GENE(double, XScrollCenterPos, f);
+	DECLARE_FIELD_GENE(double, YScrollCenterPos, f);
 
 public:
-	double				m_fXRange[2], m_fYRange[2];
-
-public:
-	inline	bool		IsRangeZoomMode(){return m_bRangeZoomMode;}
-	inline	void		SetRangeZoomMode(bool zoom){m_bRangeZoomMode = zoom;}
-	inline	bool		IsRangeZoomming(){return m_bRangeZoomming;}
-	inline	void		SetRangeZoomming(bool zoom){m_bRangeZoomming = zoom; if(zoom){m_bRangeDrag = false;}}
-	
-	inline	bool		IsRangeDrag(){return m_bRangeDrag;}
-	inline	void		SetRangeDrag(bool drag){m_bRangeDrag = drag; if(drag){m_bRangeZoomming = false;}}
-	inline	bool		IsRangeDragging(){return m_bRangeDragging;}
-	inline	void		SetRangeDragging(bool drag){m_bRangeDragging = drag;}
-	inline	int			GetRangeDragType(){return m_nRangeDragType;}
-	inline	void		SetRangeDragType(int mode){m_nRangeDragType = mode; }
+	double				m_fXRange[2], m_fYRange[2];	
 };
 
 Declare_Namespace_End

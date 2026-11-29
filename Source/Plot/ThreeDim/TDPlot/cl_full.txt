@@ -1,0 +1,19 @@
+用于 x64 的 Microsoft (R) C/C++ 优化编译器 19.44.35229 版
+版权所有(C) Microsoft Corporation。保留所有权利。
+
+TDGL.cpp
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.44.35207/include\vector(1224): warning C4530: 使用了 C++ 异常处理程序，但未启用展开语义。请指定 /EHsc
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.44.35207/include\vector(1224): note: 模板实例化上下文(最早的实例化上下文)为
+TDGL.cpp(373): note: 查看对正在编译的函数 模板 实例化“std::_Vector_iterator<std::_Vector_val<std::_Simple_types<_Ty>>> std::vector<_Ty,std::allocator<_Ty>>::insert<std::_Vector_iterator<std::_Vector_val<std::_Simple_types<_Ty>>>,0>(std::_Vector_const_iterator<std::_Vector_val<std::_Simple_types<_Ty>>>,_Iter,_Iter)”的引用
+        with
+        [
+            _Ty=NsCChart::TDVertex,
+            _Iter=std::_Vector_iterator<std::_Vector_val<std::_Simple_types<NsCChart::TDVertex>>>
+        ]
+TDGL.cpp(373): note: 请参阅 "NsCChart::CTDGL::End" 中对 "std::vector<NsCChart::TDVertex,std::allocator<NsCChart::TDVertex>>::insert" 的第一个引用
+C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.44.35207/include\vector(1282): note: 查看对正在编译的函数 模板 实例化“void std::vector<NsCChart::TDVertex,std::allocator<NsCChart::TDVertex>>::_Insert_counted_range<NsCChart::TDVertex*>(std::_Vector_const_iterator<std::_Vector_val<std::_Simple_types<_Ty>>>,_Iter,const unsigned __int64)”的引用
+        with
+        [
+            _Ty=NsCChart::TDVertex,
+            _Iter=NsCChart::TDVertex *
+        ]

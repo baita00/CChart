@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -22,7 +22,6 @@
 #include "PlotImpl.h"
 #include "XYPlot.h"
 #include "DataSetImpl.h"
-#pragma warning(disable:4786)
 #include "XYHandler.h"
 #include "DragStatus.h"
 #include "XYReactStatus.h"
@@ -40,6 +39,13 @@ public:
 	CXYPlotBasicImpl();
 	virtual ~CXYPlotBasicImpl();
 
+	DECLARE_SETTING_FUNCS_FULL(CXYPlotBasicImpl);
+	DECLARE_MYSERIAL(CXYPlotBasicImpl);
+public:
+	AxisStatus	*m_pAS;
+	void				GetRangeZoomFactor(double &xFact, double &yFact);
+	inline	bool		IsDatalessPlot(){return false;}
+
 protected:
 	void				ApproachNearestIdx( int curIdx,int &nIdx,double *data,int lo,int up,double dlM,double &dl0 );
 	void				ApproachNearestIdxByY( int curIdx,int &nIdx,double *data,int lo,int up,double dlM,double &dl0 );
@@ -50,32 +56,23 @@ public:
 
 	virtual	int			GetDataIDByPoint( HDC hDC, POINT point );
 	
-	virtual	int			GetNeareastPlotData( HDC hDC, POINT point );
+	virtual	int			GetNearestPlotData( HDC hDC, POINT point );
 	virtual	int			GetNeareastDataPoint( int dataID, HDC hDC, POINT point, double data[2]);
 	int					GetNeareastDP( int dataID, HDC hDC, POINT point);
 
 public:
-	void				GetDataRange1D( int whichDim, double *range );
+	virtual	void		GetDataRange1D( int whichDim, double *range );
 	void				GetPlotRange1D( int whichDim, double *range );
 
 	bool				CheckLogSafety();
 	bool				CheckLogSafety(bool bX);
 
 protected:
-	void				DrawDefScreen(HDC hDC, RECT destRect);
+	virtual	bool		IsDefDraw();
 
 public:
-	virtual	void		FinalDraw( HDC hDC, RECT destRect );
-
-public:
+	virtual	void		FinalDraw( HDC hDC, const RECT &destRect );
 	virtual	int			RegionIdentifyEx(HDC hDC, POINT point, bool &legendRegion, int &centerAxisRegion);
-
-	inline	bool		IsNoDataPlot(){return false;}
-
-	//virtual tstring		GetAbsDataTitle( int which );
-	virtual tstring		GetAbsDataAppendix( int which );
-
-public:
 	virtual	void		UniteToColor( COLORREF color );
 };
 

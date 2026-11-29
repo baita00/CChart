@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -427,7 +427,7 @@ bool	COscilloScopeHandler<HandlerT>::KeyDown( HDC hDC, UINT key )
 					needUpdate = true;
 				}
 				// step zone edge
-				if(pT->GetPlot()->m_bEnableXZone)
+				if(pT->GetPlot()->m_bEnableYZone)
 				{
 					if(pT->GetPlot()->m_nSteppingZoneEdgeIdx==2 || pT->GetPlot()->m_nSteppingZoneEdgeIdx==3)
 					{
@@ -459,7 +459,7 @@ bool	COscilloScopeHandler<HandlerT>::KeyDown( HDC hDC, UINT key )
 					needUpdate = true;
 				}
 				// step zone edge
-				if(pT->GetPlot()->m_bEnableXZone)
+				if(pT->GetPlot()->m_bEnableYZone)
 				{
 					if(pT->GetPlot()->m_nSteppingZoneEdgeIdx==2 || pT->GetPlot()->m_nSteppingZoneEdgeIdx==3)
 					{

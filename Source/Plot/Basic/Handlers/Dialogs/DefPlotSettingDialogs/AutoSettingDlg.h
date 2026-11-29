@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -30,8 +30,10 @@ void	SetupDataForAutoSettings(HWND hWnd, PlotImplT *plot)
 	SendDlgItemMessage(hWnd, IDC_PS_DATA_COLOR_AUTO, BM_SETCHECK, plot->IsAutoDataColorGeneral(), 0);
 	SendDlgItemMessage(hWnd, IDC_PS_DATA_LINESTYLE_AUTO, BM_SETCHECK, plot->IsAutoLineStyleGeneral(), 0);
 	
-	SendDlgItemMessage(hWnd, IDC_PS_FLOATXTICKS, BM_SETCHECK, plot->IsFloatXTicks(), 0);
-	SendDlgItemMessage(hWnd, IDC_PS_FLOATYTICKS, BM_SETCHECK, plot->IsFloatYTicks(), 0);
+	/* [FIX CM9] Show the STORED preference: on a log axis the gated
+	   getter is always false, so pressing OK would silently clear it. */
+	SendDlgItemMessage(hWnd, IDC_PS_FLOATXTICKS, BM_SETCHECK, plot->IsXFloatTicksPref(), 0);
+	SendDlgItemMessage(hWnd, IDC_PS_FLOATYTICKS, BM_SETCHECK, plot->IsYFloatTicksPref(), 0);
 	SendDlgItemMessage(hWnd, IDC_PS_EQUALXYRANGE, BM_SETCHECK, plot->IsEqualXYRange(), 0);
 	SendDlgItemMessage(hWnd, IDC_PS_EQUALXYSCALE, BM_SETCHECK, plot->IsEqualXYScale(), 0);
 	SendDlgItemMessage(hWnd, IDC_PS_EQUALXYAXIS, BM_SETCHECK, plot->IsEqualXYAxis(), 0);
@@ -81,10 +83,10 @@ void	SaveDataForAutoSettings(HWND hWnd, PlotImplT *plot)
 #endif
 
 	check = SendDlgItemMessage(hWnd, IDC_PS_FLOATXTICKS, BM_GETCHECK, 0, 0);
-	plot->SetFloatXTicks(check==BST_CHECKED);
+	plot->SetXFloatTicks(check==BST_CHECKED);
 	//plot->m_bFloatXTicksOld = (check==BST_CHECKED);
 	check = SendDlgItemMessage(hWnd, IDC_PS_FLOATYTICKS, BM_GETCHECK, 0, 0);
-	plot->SetFloatYTicks(check==BST_CHECKED);
+	plot->SetYFloatTicks(check==BST_CHECKED);
 	//plot->m_bFloatYTicksOld = (check==BST_CHECKED);
 
 	check = SendDlgItemMessage(hWnd, IDC_PS_DATA_COLOR_AUTO, BM_GETCHECK, 0, 0);

@@ -3,6 +3,8 @@
 
 #include "array.h"
 
+namespace NsMyGrid{
+
 typedef					int					RECT_TYPE;
 
 #define min(a, b)  (((a) < (b)) ? (a) : (b))
@@ -67,5 +69,7 @@ protected:
 	CMyRect					m_rect;
 	CMyArray<CMyRect>		m_array;
 };
+
+}
 
 #endif

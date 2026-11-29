@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,18 +12,53 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
 #include "PlotImpl.h"
 #include "Global.h"
+#include "MyMemDC.h"
+#include "MyString.h"
 #include "../Resources/PlotResources.h"
+
+#include "XYPlotImpl.h"
+#include "../Extended/ContourLinePlot/ContourLinePlotImpl.h"
+#include "../Extended/CloudPlot/CloudPlotImpl.h"
+#include "../Extended/ContourPlot/ContourPlotImpl.h"
+#include "../Extended/HeatPlot/HeatPlotImpl.h"
+#include "../Extended/FixAxisPlot/FixAxisPlotImpl.h"
+#include "../Extended/PiePlot/PiePlotImpl.h"
+#include "../Extended/PiePlot/RingPlotImpl.h"
+#include "../Extended/StemPlot/StemPlotImpl.h"
+#include "../Extended/XY3DPlot/XY3DPlotImpl.h"
+#include "../Extended/SplitPlot/SplitPlotImpl.h"
+#include "../Extended/LayeredPlot/LayeredPlotImpl.h"
+#include "../Extended/LayeredPlot/ShareXPlotImpl.h"
+// #include "../ThreeDim/TDLinePlot/TDLinePlotImpl.h"
+// #include "../ThreeDim/TDSurfacePlot/TDSurfacePlotImpl.h"
 
 using namespace NsCChart;
 
-CPlotImpl::CPlotImpl()
+const	tstring strPlotTypes[]=
+{
+	_TEXT("XYPlot"),
+	_TEXT("ContourLinePlot"), 
+	_TEXT("CloudPlot")
+	_TEXT("ContourPlot"),
+	_TEXT("HeatPlot"),
+	_TEXT("FixAxisPlot"),
+	_TEXT("PiePlot"),
+	_TEXT("RingPlot"),
+	_TEXT("StemPlot"),
+	_TEXT("XY3DPlot"),
+	_TEXT("SplitPlot"),
+	_TEXT("LayeredPlot"),
+	_TEXT("ShareXPlot"),
+};
+
+CPlotImpl::CPlotImpl() : m_pFramePlot(0), m_dRectCache()
 {
 	if(CGlobal::m_bLoadDefPatterns)
 	{
@@ -42,17 +77,66 @@ CPlotImpl::CPlotImpl()
 	{
 		AddBLAxis();
 	}
-	memset(&m_rctClient, 0, sizeof(RECT));
-	memset(&m_rctPlot, 0, sizeof(RECT));
+
+#ifdef _DEBUG
+	_TRACE(_T("The CPlotImpl object is initilized.\n"));
+#endif
 }
 
 CPlotImpl::~CPlotImpl()
 {
+}
 
+void	CPlotImpl::CopySettings(const CPlotImpl *src)
+{
+	CPlot::CopySettings(src);
+	CPlotBasicImpl::CopySettings(src);
+	CRangesImpl<CPlotImpl>::CopySettings(src);
+	CTitleImpl<CPlotImpl>::CopySettings(src);
+//	CSubtitleImpl<CPlotImpl>::CopySettings(src);
+	CCanvasImpl<CPlotImpl>::CopySettings(src);
+	CAxesImpl<CPlotImpl>::CopySettings(src);
+	CMetaGraphImpl<CPlotImpl>::CopySettings(src);
+	CGridsImpl<CPlotImpl>::CopySettings(src);
+//	CDataConvert<CPlotImpl>::CopySettings(src);
+	CPageNoteImpl<CPlotImpl>::CopySettings(src);
+	CCommentsImpl<CPlotImpl>::CopySettings(src);
+}
+
+void	CPlotImpl::CopyAll(const CPlotImpl *src)
+{
+	CPlot::CopyAll(src);
+	CPlotBasicImpl::CopyAll(src);
+	CRangesImpl<CPlotImpl>::CopyAll(src);
+	CTitleImpl<CPlotImpl>::CopyAll(src);
+	//	CSubtitleImpl<CPlotImpl>::CopyAll(src);
+	CCanvasImpl<CPlotImpl>::CopyAll(src);
+	CAxesImpl<CPlotImpl>::CopyAll(src);
+	CMetaGraphImpl<CPlotImpl>::CopyAll(src);
+	CGridsImpl<CPlotImpl>::CopyAll(src);
+	//	CDataConvert<CPlotImpl>::CopyAll(src);
+	CPageNoteImpl<CPlotImpl>::CopyAll(src);
+	CCommentsImpl<CPlotImpl>::CopyAll(src);
+}
+
+void	CPlotImpl::Serialize(CMyArchive &ar)
+{
+	DECLARE_SERIAL_HEADER(ForPlotImpl);
+
+	CPlot::Serialize(ar);
+	CPlotBasicImpl::Serialize(ar);
+	CRangesImpl<CPlotImpl>::Serialize(ar);
+	CTitleImpl<CPlotImpl>::Serialize(ar);
+	CCanvasImpl<CPlotImpl>::Serialize(ar);
+	CAxesImpl<CPlotImpl>::Serialize(ar);
+	CMetaGraphImpl<CPlotImpl>::Serialize(ar);
+	CGridsImpl<CPlotImpl>::Serialize(ar);
+	CPageNoteImpl<CPlotImpl>::Serialize(ar);
+	CCommentsImpl<CPlotImpl>::Serialize(ar);
 }
 
 
-RECT	CPlotImpl::GetPlotRect( HDC hDC, RECT clientRect )
+RECT	CPlotImpl::GetPlotRect( HDC hDC, const RECT &clientRect )
 {
 	RECT plotRect = clientRect;
 
@@ -88,6 +172,7 @@ RECT	CPlotImpl::GetPlotRect( HDC hDC, RECT clientRect )
 	
 	plotRect = AdjustByTitle(hDC, plotRect);
 	plotRect = AdjustByAxes(hDC, clientRect, plotRect);
+	plotRect = AdjustByReservedMargin(hDC, clientRect, plotRect);
 	plotRect = AdjustPlotSizeForHeadernote(hDC, plotRect);
 	plotRect = AdjustPlotSizeForFootnote(hDC, plotRect);
 	plotRect = AddtionalPlotRectAdjust(hDC, plotRect);
@@ -104,93 +189,103 @@ RECT	CPlotImpl::GetPlotRect( HDC hDC, RECT clientRect )
 		ScaleRect(plotRect, xRange[0], xRange[1], yRange[0], yRange[1]);
 	}
 
+	if(m_bLeftFixed)plotRect.left = m_nFixLeft;
+	if(m_bRightFixed)plotRect.right = m_nFixRight;
+	if(m_bBottomFixed)plotRect.bottom = m_nFixBottom;
+	if(m_bTopFixed)plotRect.top = m_nFixTop;
+
 	NormalizeRect(plotRect);
+
 	return plotRect;
 }
 
-RECT	CPlotImpl::AdjustTitleRect(HDC hDC, RECT titleRect)
+RECT	CPlotImpl::GetPlotRectCache( HDC hDC, const RECT &clientRect )
 {
+	// [FIX R1] removed function-local static cache (cross-instance / re-entrant hazard);
+	// GetPlotRect is cheap and deterministic, so compute directly.
+	return GetPlotRect(hDC, clientRect);
+}
+
+RECT	CPlotImpl::AdjustTitleRect(HDC hDC, const RECT &titleRect)
+{
+	RECT titRect = titleRect;
 	if(GetTitlePosition()==kPositionT)
 	{
-		if( m_strHeadernote != _TEXT("") && m_bShowHeadernote )
+		if( m_strHeadernote != _TEXT("") && m_bHeadernoteShow )
 		{
 			SIZE		tmSize={0,0};
 			MyGetTextExtentPoint(hDC, &m_lfHeadernoteFont, m_strHeadernote, DT_LEFT, &tmSize);
-			titleRect.bottom += tmSize.cy;
-			titleRect.top += tmSize.cy;
+			titRect.bottom += tmSize.cy;
+			titRect.top += tmSize.cy;
 		}
 	}
 	if(GetTitlePosition()==kPositionB)
 	{
-		if( m_strFootnote != _TEXT("") && m_bShowFootnote )
+		if( m_strFootnote != _TEXT("") && m_bFootnoteShow )
 		{
 			SIZE		tmSize={0,0};
 			MyGetTextExtentPoint(hDC, &m_lfFootnoteFont, m_strFootnote, DT_LEFT, &tmSize);
-			titleRect.bottom -= tmSize.cy;
-			titleRect.top -= tmSize.cy;
+			titRect.bottom -= tmSize.cy;
+			titRect.top -= tmSize.cy;
 		}
 	}
-	return titleRect;
+	return titRect;
 }
 
-void	CPlotImpl::OnDraw()
+RECT	CPlotImpl::AdjustByReservedMargin(HDC hDC, const RECT &destRect, const RECT &plotRect)
 {
-	if(m_hWnd == 0)return;
-	m_bRectConfined?OnDraw(m_hWnd, m_rctConfined):OnDraw(m_hWnd);
+	RECT pltRect = plotRect;
+
+	int rL, rR, rT, rB;
+	GetReservedMargin(rL, rR, rT, rB);
+	if(pltRect.left-destRect.left<rL)pltRect.left = destRect.left+rL;
+	if(destRect.right-pltRect.right<rR)pltRect.right = destRect.right-rR;
+	if(pltRect.top-destRect.top<rT)pltRect.top = destRect.top+rT;
+	if(destRect.bottom-pltRect.bottom<rB)pltRect.bottom = destRect.bottom-rB;
+
+	return pltRect;
 }
 
-void	CPlotImpl::OnDraw( HWND hWnd )
+void	CPlotImpl::FinalDraw( HDC hDC, const RECT &destRect )
 {
-	RECT rect;
-	GetClientRect(hWnd, &rect);
-	HDC hDC = GetDC(hWnd);
+	if(!hDC)
+	{
+		CGlobal::SetLastError(_TEXT("Drawing HDC is null."));
+		return;
+	}
+
+	if(m_bOptimalUpdateDataRegionOnly)
+	{
+		// [FIX R2] per-instance cache (was static local) for incremental redraw detection
+		if(!m_bForceUpdateAllRegionOnce && RectEqual(m_dRectCache, destRect))
+		{
+			if(IsForceUpdateAxes() || IsForceUpdateXAxesOnce() || IsForceUpdateYAxesOnce())DrawAxes(hDC, destRect, m_rctLastPlotRect);
+			if(IsForceUpdateTitle())DrawTitle(hDC);
+			return;
+		}
+		m_bForceUpdateAllRegionOnce = false;
+		m_dRectCache = destRect;
+	}
+
+	CGlobal::MyLock();
 	
-	FinalDraw(hDC, rect);
+	SomeSet();
 
-	ReleaseDC(hWnd, hDC);
-}
-
-void	CPlotImpl::OnDraw( HWND hWnd, RECT destRect )
-{
-	if(!IsWindow(hWnd))return;
-	HDC hDC = GetDC(hWnd);
-	
-	FinalDraw(hDC, destRect);
-	
-	ReleaseDC(hWnd, hDC);
-}
-
-void	CPlotImpl::OnDraw(HDC hDC)
-{
-	HWND hWnd = WindowFromDC(hDC);
-	if(!IsWindow(hWnd))return;
-	
-	RECT destRect;
-	GetClientRect(hWnd,&destRect);
-	
-	FinalDraw(hDC, destRect);
-}
-
-void	CPlotImpl::OnDraw(HDC hDC, RECT destRect)
-{
-	FinalDraw(hDC, destRect);
-}
-
-void	CPlotImpl::FinalDraw(HDC hDC, RECT destRect)
-{
 	// Save the used rectangles
-	m_rctClient = destRect;
-	m_rctPlot = GetPlotRect(hDC, destRect);
+	SetLastRects(hDC, destRect);
+	//m_rctLastClientRect = destRect;
+	//m_rctLastPlotRect = GetPlotRect(hDC, destRect);
 
 	// For user action in CPlotBaseImpl, especially for CPlotWnd.
 	// In fact, these line is useless internally.
-	HWND theHWnd = WindowFromDC(hDC);
-	if(theHWnd && !m_hWnd)m_hWnd = theHWnd;
+	HWND theHWnd = WindowFromDC(RestoreFromMemDC(hDC));
+	if(theHWnd && (!m_hWnd || !IsWindow(m_hWnd)))m_hWnd = theHWnd;
 	m_rctConfined = destRect;
 
 	if(m_bNothingElse)
 	{
-		m_rctPlot = destRect;
+		m_rctLastPlotRect = destRect;
+		CGlobal::MyUnlock();
 		return;
 	}
 //	int nOldMapmode = SetMapMode(hDC, MM_TEXT);
@@ -198,14 +293,15 @@ void	CPlotImpl::FinalDraw(HDC hDC, RECT destRect)
 	DrawCanvas(hDC);
 	DrawTitle(hDC);
 	DrawGrids(hDC);
-	DrawAxes(hDC);
+	DrawAxes(hDC, destRect, m_rctLastPlotRect);
+	DrawMetaGraphs(hDC, m_rctLastPlotRect);
 	DrawPageNotes(hDC);
 	DrawComments(hDC);
 
 	// User drawing actions
 	if(m_fcnUserDrawing)
 	{
-		(*m_fcnUserDrawing)(this, hDC, m_rctClient, m_rctPlot, m_pParaUserDrawing);
+		(*m_fcnUserDrawing)(this, hDC, m_rctLastClientRect, m_rctLastPlotRect, m_pParaUserDrawing);
 	}
 	
 	// User update actions
@@ -213,7 +309,7 @@ void	CPlotImpl::FinalDraw(HDC hDC, RECT destRect)
 	{
 		(*m_fcnUserUpdate)(this, m_pParaUserUpdate);
 	}
-	for(int i=0; i<(int)m_vFcnUserUpdate.size(); i++)
+	for(int i=0; i<(int)m_vFcnUserUpdate.size(); ++i)
 	{
 		if(m_vFcnUserUpdate[i].fcn)
 		{
@@ -223,170 +319,39 @@ void	CPlotImpl::FinalDraw(HDC hDC, RECT destRect)
 
 	m_bFirstDraw = false;
 
+	CGlobal::MyUnlock();
+
 //	SetMapMode(hDC, nOldMapmode);
 }
 
-void	CPlotImpl::Update(HDC hDC, RECT destRect)
+void	CPlotImpl::DrawDefScreen(HDC hDC, const RECT &destRect)
 {
-	OnDraw(hDC, destRect);
-}
-
-// The default functions do nothing to the passed things
-void	CPlotImpl::DataToLP( double *data, LPPOINT point )
-{
-	RECT		plotRect;
-	double		xRange[2], yRange[2];
-	double		scaleX, scaleY;
-
-	if( point == NULL ) return;
-
-	plotRect = GetLastPlotRect();
-
-	GetRange( xRange, yRange );
-
-	scaleX = (xRange[1] - xRange[0] ) / abs(plotRect.right - plotRect.left);
-	scaleY = (yRange[1] - yRange[0] ) / abs(plotRect.bottom - plotRect.top);
-
-	if( scaleX == 0. || scaleY == 0. ) return;
-
-	if(!m_bXOpposite)
-		point->x = plotRect.left + (long)((data[0]-xRange[0]) / scaleX) ;
-	else
-		point->x = plotRect.right - (long)((data[0]-xRange[0]) / scaleX) ;
-	if(!m_bYOpposite)
-		point->y = plotRect.bottom - (long)((data[1]-yRange[0]) / scaleY) ;
-	else
-		point->y = plotRect.top + (long)((data[1]-yRange[0]) / scaleY) ;
-}
-
-void	CPlotImpl::LPToData( LPPOINT point, double *data )
-{
-	RECT		plotRect;
-	double		xRange[2], yRange[2];
-	double		scaleX, scaleY;
+	COLORREF bgcr;
+	bgcr=CCanvas::m_crBkgndColor;
 	
-	if( point == NULL ) return;
-
-	plotRect = GetLastPlotRect( );
-
-	GetRange( xRange, yRange );
-
-	scaleX = (xRange[1] - xRange[0] ) / abs(plotRect.right - plotRect.left);
-	scaleY = (yRange[1] - yRange[0] ) / abs(plotRect.bottom - plotRect.top);
-
-	if( scaleX == 0. || scaleY == 0. ) return;
-
-	if(!m_bXOpposite)
-		data[0] = (point->x-plotRect.left) * scaleX + xRange[0];
-	else
-		data[0] = (plotRect.right-point->x) * scaleX + xRange[0];
-	if(!m_bYOpposite)
-		data[1] = (plotRect.bottom-point->y) * scaleY + yRange[0];
-	else
-		data[1] = (point->y-plotRect.top) * scaleY + yRange[0];
-}
-
-void	CPlotImpl::DataToLPX( double *pX, long *pPtx, int nCnt)
-{
-	RECT		plotRect;
-	double		xRange[2];
-	double		scaleX;
-	
-	if( pX == NULL ) return;
-	
-	plotRect = GetLastPlotRect();
-	
-	GetXRange( xRange );
-	
-	scaleX = (xRange[1] - xRange[0] ) / abs(plotRect.right - plotRect.left);
-	
-	if( scaleX == 0.) return;
-	
-	for(int i=0; i<nCnt; i++)
+	FillRct(hDC, destRect, bgcr);
+	if(m_bDrawBasicAnyway)
 	{
-		if(!m_bXOpposite)
-			pPtx[i] = plotRect.left + (long)((pX[i]-xRange[0]) / scaleX) ;
-		else
-			pPtx[i] = plotRect.right - (long)((pX[i]-xRange[0]) / scaleX) ;
-	}	
-}
-
-void	CPlotImpl::LPToDataX( long *pPtx, double *pX, int nCnt)
-{
-	RECT		plotRect;
-	double		xRange[2];
-	double		scaleX;
-	
-	if( pPtx == NULL ) return;
-	
-	plotRect = GetLastPlotRect( );
-	
-	GetXRange( xRange );
-	
-	scaleX = (xRange[1] - xRange[0] ) / abs(plotRect.right - plotRect.left);
-	
-	if( scaleX == 0. ) return;
-	
-	for(int i=0; i<nCnt; i++)
-	{
-		if(!m_bXOpposite)
-			pX[i] = (pPtx[i]-plotRect.left) * scaleX + xRange[0];
-		else
-			pX[i] = (plotRect.right-pPtx[i]) * scaleX + xRange[0];
+		CPlotImpl::FinalDraw(hDC, destRect);
+		if(m_fcnDefScreen)m_fcnDefScreen((CPlotImpl *)this, hDC, GetPlotRectCache(hDC, destRect), m_pParaDefScreen);
+		if(m_bDefFrameShow)DrawFrame(hDC);
 	}
-	
+	else
+	{
+		if(m_fcnDefScreen)m_fcnDefScreen((CPlotImpl *)this, hDC, destRect, m_pParaDefScreen);
+	}
 }
 
-void	CPlotImpl::DataToLPY( double *pY, long *pPty, int nCnt)
+void	CPlotImpl::SetLastRects(HDC hDC, const RECT &destRect)
 {
-	RECT		plotRect;
-	double		yRange[2];
-	double		scaleY;
-	
-	if( pY == NULL ) return;
-	
-	plotRect = GetLastPlotRect();
-	
-	GetYRange( yRange );
-	
-	scaleY = (yRange[1] - yRange[0] ) / abs(plotRect.bottom - plotRect.top);
-	
-	if( scaleY == 0. ) return;
-	
-	for(int i=0; i<nCnt; i++)
-	{
-		if(!m_bYOpposite)
-			pPty[i] = plotRect.bottom - (long)((pY[i]-yRange[0]) / scaleY) ;
-		else
-			pPty[i] = plotRect.top + (long)((pY[i]-yRange[0]) / scaleY) ;
-	}
-	
+	m_rctLastClientRect = destRect;
+	m_rctLastPlotRect = GetPlotRect(hDC, destRect);
 }
 
-void	CPlotImpl::LPToDataY( long *pPty, double *pY, int nCnt)
+void	CPlotImpl::SetLastAnotherRects(HDC hDC, const RECT &destRect)
 {
-	RECT		plotRect;
-	double		yRange[2];
-	double		scaleY;
-	
-	if( pPty == NULL ) return;
-	
-	plotRect = GetLastPlotRect( );
-	
-	GetYRange( yRange );
-	
-	scaleY = (yRange[1] - yRange[0] ) / abs(plotRect.bottom - plotRect.top);
-	
-	if( scaleY == 0. ) return;
-	
-	for(int i=0; i<nCnt; i++)
-	{
-		if(!m_bYOpposite)
-			pY[i] = (plotRect.bottom-pPty[i]) * scaleY + yRange[0];
-		else
-			pY[i] = (pPty[i]-plotRect.top) * scaleY + yRange[0];
-	}
-	
+	m_rctLastAnotherClientRect = destRect;
+	m_rctLastAnotherPlotRect = GetPlotRect(hDC, destRect);
 }
 
 int		CPlotImpl::RegionIdentify( HDC hDC, POINT point )
@@ -401,10 +366,10 @@ int		CPlotImpl::RegionIdentify( HDC hDC, POINT point )
 	if( PtInRect(&theRect,point) )
 		return kXYRegionTitle;
 	CAxisImpl *axis;
-	for(int i=0;i<GetAxesCount();i++)
+	for(int i=0;i<GetAxesCount();++i)
 	{
 		axis=GetAxis(i);
-		theRect=axis->GetPlotRect(hDC);//, GetLastClientRect(), GetLastPlotRect( ));
+		theRect=axis->GetPlotRectCache(hDC, GetLastClientRect(), GetLastPlotRect( ));
 		if( PtInRect(&theRect,point) )
 		{
 			if(axis->GetLocation()==kLocationLeft)return kXYRegionLeft;
@@ -418,19 +383,12 @@ int		CPlotImpl::RegionIdentify( HDC hDC, POINT point )
 	return kXYRegionOut;
 }
 
-bool	CPlotImpl::PtInDataRegion(HDC hDC, POINT point)
-{
-	RECT plotRect = GetLastPlotRect( );
-	
-	return PtInRect(&plotRect, point)==TRUE;
-}
-
-void	CPlotImpl::SetApperanceMode(int mode)
+void	CPlotImpl::SetApperanceMode(const int &mode)
 {
 	m_nApperanceMode = mode;
 
 	int i;
-	for(i=0; i<(int)GetAxes().size(); i++)
+	for(i=0; i<(int)GetAxes().size(); ++i)
 	{
 		GetAxes()[i]->SetApperanceMode(mode);
 	}
@@ -492,9 +450,92 @@ void	CPlotImpl::SetApperanceMode(int mode)
 void		CPlotImpl::ResetApperance()
 {
 	CPlot::SetApperanceMode(GetApperanceMode());
-	for(int i=0; i<GetAxesCount(); i++)
+	for(int i=0; i<GetAxesCount(); ++i)
 	{
 		GetAxis(i)->SetApperanceMode(GetApperanceMode());
 	}
 }
 
+void		CPlotImpl::SetBrisk()
+{
+	for(int i=0; i<GetAxesCount(); ++i)
+	{
+		GetAxis(i)->SetAxisGap(0);
+		GetAxis(i)->SetTickPosition(kTickPositionOuter);
+		GetAxis(i)->SetMinorTickPosition(kTickPositionOuter);
+	}
+	SetBorderShow(false);
+}
+
+vector<fcnCreatePlotImpl*>	CPlotImpl::m_vFcnCreatePlotImpl;
+
+CPlotImpl	*CPlotImpl::CreatePlotImpl(tstring plotName)
+{
+	CPlotImpl *plot = 0;
+	if(tstrcmp(_TEXT("XYPlot"), plotName, false) == 0)
+	{
+		plot = new CXYPlotImplI;
+	}
+	else if(tstrcmp(_TEXT("ContourLinePlot"), plotName, false) == 0)
+	{
+		plot = new CContourLinePlotImplI;
+	}
+	else if(tstrcmp(_TEXT("CloudPlot"), plotName, false) == 0)
+	{
+		plot = new CCloudPlotImplI;
+	}
+	else if(tstrcmp(_TEXT("ContourPlot"), plotName, false) == 0)
+	{
+		plot = new CContourPlotImplI;
+	}
+	else if(tstrcmp(_TEXT("HeatPlot"), plotName, false) == 0)
+	{
+		plot = new CHeatPlotImplI;
+	}
+	else if(tstrcmp(_TEXT("FixAxisPlot"), plotName, false) == 0)
+	{
+		plot = new CFixAxisPlotImplI;
+	}
+	else if(tstrcmp(_TEXT("PiePlot"), plotName, false) == 0)
+	{
+		plot = new CPiePlotImplI;
+	}
+	else if(tstrcmp(_TEXT("RingPlot"), plotName, false) == 0)
+	{
+		plot = new CRingPlotImplI;
+	}
+	else if(tstrcmp(_TEXT("StemPlot"), plotName, false) == 0)
+	{
+		plot = new CStemPlotImplI;
+	}
+	else if(tstrcmp(_TEXT("XY3DPlot"), plotName, false) == 0)
+	{
+		plot = new CXY3DPlotImplI;
+	}
+	else if(tstrcmp(_TEXT("SplitPlot"), plotName, false) == 0)
+	{
+		plot = new CSplitPlotImplI<CXYPlotImplI>;
+	}
+	else if(tstrcmp(_TEXT("LayeredPlot"), plotName, false) == 0)
+	{
+		plot = new CLayeredPlotImplI;
+	}
+	else if(tstrcmp(_TEXT("ShareXPlot"), plotName, false) == 0)
+	{
+		plot = new CShareXPlotImplI;
+	}
+// 	vector<tstring> vTypes(strPlotTypes, strPlotTypes+sizeof(strPlotTypes)/(sizeof(tstring)));
+// 	if(ValInVector<tstring>(plotName, vTypes))
+// 	{
+// 		plot = CreatePlotByName(plotName.c_str());
+// 	}
+	else
+	{
+		for(size_t i=0; i<m_vFcnCreatePlotImpl.size(); ++i)
+		{
+			plot = m_vFcnCreatePlotImpl[i](plotName);
+			if(plot)break;
+		}
+	}
+	return plot;
+}

@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -36,11 +36,12 @@ public:
 	virtual ~CTitleImpl();
 
 protected:
-	RECT	AdjustByTitle( HDC hDC, RECT plotRect );
+	RECT	AdjustByTitle( HDC hDC, const RECT &plotRect );
 
 public:
 	SIZE	GetTitleTextSize( HDC hDC );
 	RECT	GetTitleRect( HDC hDC );
+	RECT	GetTitleRectCache( HDC hDC );
 	SIZE	GetTitleSize( HDC hDC );
 
 	void	DrawTitle( HDC hDC );
@@ -69,29 +70,32 @@ CTitleImpl<PlotImplT>::~CTitleImpl()
 }
 
 template <class PlotImplT>
-RECT	CTitleImpl<PlotImplT>::AdjustByTitle( HDC hDC, RECT plotRect )
+RECT	CTitleImpl<PlotImplT>::AdjustByTitle( HDC hDC, const RECT &plotRect )
 {
 	if(!IsTitleRealyShow())return plotRect;
 
 	SIZE size = GetTitleTextSize(hDC);
+	RECT pltRect = plotRect;
 	
-	switch(m_nTitlePosition)
+	switch(this->m_nTitlePosition)
 	{
 	case kPositionL:
-		plotRect.left += ( size.cx + m_nTitleGap );
+		pltRect.left += ( size.cx + this->m_nTitleGap );
 		break;
 	case kPositionR:
-		plotRect.right -= ( size.cx + m_nTitleGap );
+		pltRect.right -= ( size.cx + this->m_nTitleGap );
 		break;
 	case kPositionT:
-		plotRect.top += ( size.cy + m_nTitleGap );
+		pltRect.top += ( size.cy + this->m_nTitleGap );
 		break;
 	case kPositionB:
-		plotRect.bottom -= ( size.cy + m_nTitleGap );
+		pltRect.bottom -= ( size.cy + this->m_nTitleGap );
 		break;
 	}
+
 	
-	return plotRect;
+	
+	return pltRect;
 }
 
 template <class PlotImplT>
@@ -104,7 +108,7 @@ SIZE	CTitleImpl<PlotImplT>::GetTitleTextSize( HDC hDC )
 	{
 		MyGetTextExtentPoint( hDC, &GetTitleFont(), strTitle, DT_LEFT, &size);
 	}
-	if(m_nTitleOrientation == kOrientationTB || m_nTitleOrientation == kOrientationBT)
+	if(this->m_nTitleOrientation == kOrientationTB || this->m_nTitleOrientation == kOrientationBT)
 	{
 		std::swap(size.cx, size.cy);
 	}
@@ -122,16 +126,16 @@ RECT	CTitleImpl<PlotImplT>::GetTitleRect(HDC hDC)
 
 	SIZE size=GetTitleTextSize(hDC);
 	titleRect = clientRect;
-	switch(m_nTitlePosition)
+	switch(this->m_nTitlePosition)
 	{
 	case kPositionL:
 	case kPositionR:
-		if(m_nTitlePosition == kPositionL)
+		if(this->m_nTitlePosition == kPositionL)
 		{
 			titleRect.left += pT->GetMarginLeft();
 			titleRect.right = titleRect.left + size.cx;
 		}
-		if(m_nTitlePosition == kPositionR)
+		if(this->m_nTitlePosition == kPositionR)
 		{
 			titleRect.right -= pT->GetMarginRight();
 			titleRect.left = titleRect.right - size.cx;
@@ -142,12 +146,12 @@ RECT	CTitleImpl<PlotImplT>::GetTitleRect(HDC hDC)
 
 	case kPositionT:
 	case kPositionB:
-		if(m_nTitlePosition == kPositionT)
+		if(this->m_nTitlePosition == kPositionT)
 		{
 			titleRect.top += pT->GetMarginTop();
 			titleRect.bottom = titleRect.top + size.cy;
 		}
-		if(m_nTitlePosition == kPositionB)
+		if(this->m_nTitlePosition == kPositionB)
 		{
 			titleRect.bottom -= pT->GetMarginBottom();
 			titleRect.top = titleRect.bottom - size.cy;
@@ -161,13 +165,26 @@ RECT	CTitleImpl<PlotImplT>::GetTitleRect(HDC hDC)
 }
 
 template <class PlotImplT>
-SIZE	CTitleImpl<PlotImplT>::GetTitleSize( HDC hDC )
+RECT	CTitleImpl<PlotImplT>::GetTitleRectCache(HDC hDC)
 {
-	SIZE size={0,0};
-	
-	RECT titleRect = GetTitleRect(hDC);
-	size.cx = Width(titleRect);
-	size.cy = Height(titleRect);
+	PlotImplT* pT = static_cast<PlotImplT*>(this);
+
+	static RECT clRect, plRect, rRect;
+	if(!RectEqual(clRect, pT->GetLastClientRect()) || !RectEqual(plRect, pT->GetLastPlotRect()) || this->m_bForceUpdateTitle)
+	{
+		rRect = GetTitleRect(hDC);
+		clRect = pT->GetLastClientRect();
+		plRect = pT->GetLastPlotRect();
+	}
+	return rRect;
+}
+
+template <class PlotImplT>
+SIZE	CTitleImpl<PlotImplT>::GetTitleSize( HDC hDC )
+{	
+	RECT titleRect = GetTitleRectCache(hDC);
+
+	SIZE size = {Width(titleRect), Height(titleRect)};
 	
 	return size;
 }
@@ -175,24 +192,25 @@ SIZE	CTitleImpl<PlotImplT>::GetTitleSize( HDC hDC )
 template <class PlotImplT>
 void	CTitleImpl<PlotImplT>::DrawTitle( HDC hDC )
 {
-	if(m_strTitle == _TEXT("") || !m_bTitleShow)return;
+	if(this->m_strTitle == _TEXT("") || !this->m_bTitleShow)return;
 
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 
-	RECT titleRect = GetTitleRect(hDC);
+	
+	RECT titleRect = GetTitleRectCache(hDC);
 
 	//Brush
 	HBRUSH hBrush, hOldBrush;
-	switch(m_nTitleBrushType)
+	switch(this->m_nTitleBrushType)
 	{
 	case kBrushSolid:
-		hBrush = CreateSolidBrush(m_crTitleBgColor);
+		hBrush = CreateSolidBrush(this->m_crTitleBgColor);
 		break;
 	case kBrushHatch:
-		hBrush = CreateHatchBrush(m_nTitleHatchStyle, m_crTitleHatchColor);
+		hBrush = CreateHatchBrush(this->m_nTitleHatchStyle, this->m_crTitleHatchColor);
 		break;
 	case kBrushPattern:
-		hBrush = CreatePatternBrush(m_hTitlePattern);
+		hBrush = CreatePatternBrush(this->m_hTitlePattern);
 		break;
 	default:
 		hBrush = (HBRUSH)GetStockObject(NULL_BRUSH);
@@ -200,37 +218,37 @@ void	CTitleImpl<PlotImplT>::DrawTitle( HDC hDC )
 	}
 	hOldBrush = (HBRUSH)SelectObject(hDC, hBrush);
 	HPEN hPen, hOldPen;
-	if(m_bTitleBorderShow)
+	if(this->m_bTitleBorderShow)
 	{
-		hPen = CreatePen(PS_SOLID, m_nTitleBorderSize, m_crTitleBorderColor);
+		hPen = CreatePen(PS_SOLID, this->m_nTitleBorderSize, this->m_crTitleBorderColor);
 	}
 	else
 	{
 		hPen = (HPEN)GetStockObject(NULL_PEN);
 	}
 	hOldPen = (HPEN)SelectObject(hDC, hPen);
-	Rectangle(hDC, titleRect.left, titleRect.top, titleRect.right, titleRect.bottom );
+	Rectangle(hDC, titleRect.left, titleRect.top, titleRect.right+1, titleRect.bottom+1 );
 	SelectObject(hDC, hOldPen);
 	DeleteObject(hPen);
 	SelectObject(hDC, hOldBrush);
 	DeleteObject(hBrush);
 	// Border
-	if( (m_bLightTitle || m_bSelectTitle) && m_nTitleSLShow==kSLShowEdge )
+	if( (this->m_bLightTitle || this->m_bSelectTitle) && this->m_nTitleSLShow==kSLShowEdge )
 	{
-		if(m_bSelectTitle)
+		if(this->m_bSelectTitle)
 		{
-			hPen = CreatePen( PS_SOLID, pT->GetLightLineSize(), pT->GetLightColor() );
+			hPen = CreatePen( PS_SOLID, pT->GetSelectLineSize(), pT->GetSelectColor() );
 		}
 		else
 		{
-			hPen = CreatePen( PS_SOLID, pT->GetSelectLineSize(), pT->GetSelectColor() );
+			hPen = CreatePen( this->m_bTitleBorderShow?pT->GetLightLineStyle():PS_DASHDOT, this->m_bTitleBorderShow?pT->GetLightLineSize():1, pT->GetLightColor() );
 		}
 		
 		hOldPen = (HPEN)SelectObject( hDC,hPen );
 		
 		hBrush = (HBRUSH)GetStockObject(NULL_BRUSH);
 		hOldBrush = (HBRUSH)SelectObject(hDC,hBrush);
-		Rectangle(hDC,titleRect.left,titleRect.top,titleRect.right,titleRect.bottom);
+		Rectangle(hDC,titleRect.left,titleRect.top,titleRect.right+1,titleRect.bottom+1);
 		SelectObject(hDC,hBrush);
 		SelectObject(hDC,hOldPen);
 		DeleteObject(hPen);
@@ -239,25 +257,25 @@ void	CTitleImpl<PlotImplT>::DrawTitle( HDC hDC )
 	
 	//Draw Text
 	UINT format;
-	if(m_nTitleAlignment<0) format = DT_LEFT | DT_VCENTER | DT_SINGLELINE;
-	else if(m_nTitleAlignment>0) format = DT_RIGHT | DT_VCENTER | DT_SINGLELINE;
+	if(this->m_nTitleAlignment<0) format = DT_LEFT | DT_VCENTER | DT_SINGLELINE;
+	else if(this->m_nTitleAlignment>0) format = DT_RIGHT | DT_VCENTER | DT_SINGLELINE;
 	else format = DT_CENTER | DT_VCENTER | DT_SINGLELINE;
 
-	COLORREF cr = m_crTitleColor;
-	if( (m_bLightTitle || m_bSelectTitle) && m_nTitleSLShow==kSLShowText )
+	COLORREF cr = this->m_crTitleColor;
+	if( (this->m_bLightTitle || this->m_bSelectTitle) && this->m_nTitleSLShow==kSLShowText )
 	{
-		if(m_bLightTitle)cr = pT->GetLightColor();
-		if(m_bSelectTitle)cr = pT->GetSelectColor();
+		if(this->m_bLightTitle)cr = pT->GetLightColor();
+		if(this->m_bSelectTitle)cr = pT->GetSelectColor();
 	}
 	
-	if(m_nTitleOrientation == kOrientationLR)
+	if(this->m_nTitleOrientation == kOrientationLR)
 	{
-		DrawTextInRect(hDC, titleRect, m_strTitle, &m_lfTitleFont, TRANSPARENT, cr, format);
+		DrawTextInRect(hDC, titleRect, this->m_strTitle, &this->m_lfTitleFont, TRANSPARENT, cr, format);
 	}
 	else
 	{
 		SIZE size = {Width(titleRect), Height(titleRect)};
-		if(m_nTitleOrientation==kOrientationTB || m_nTitleOrientation==kOrientationBT)
+		if(this->m_nTitleOrientation==kOrientationTB || this->m_nTitleOrientation==kOrientationBT)
 		{
 			std::swap(size.cx, size.cy);
 		}
@@ -270,19 +288,19 @@ void	CTitleImpl<PlotImplT>::DrawTitle( HDC hDC )
 		hbm0 = (HBITMAP)SelectObject(hMemDC, hbm1);
 		
 		POINT points[3];
-		if(m_nTitleOrientation == kOrientationRL)
+		if(this->m_nTitleOrientation == kOrientationRL)
 		{
 			points[0].x = rect.right; points[0].y = rect.bottom; //left top
 			points[1].x = rect.left; points[1].y = rect.bottom;  //right top
 			points[2].x = rect.right; points[2].y = rect.top;    //left bottom
 		}
-		else if(m_nTitleOrientation == kOrientationBT)
+		else if(this->m_nTitleOrientation == kOrientationBT)
 		{
 			points[0].x = rect.right; points[0].y = rect.top;
 			points[1].x = rect.right; points[1].y = rect.bottom;
 			points[2].x = rect.left; points[2].y = rect.top;
 		}
-		else if(m_nTitleOrientation == kOrientationTB)
+		else if(this->m_nTitleOrientation == kOrientationTB)
 		{
 			points[0].x = rect.left; points[0].y = rect.bottom;
 			points[1].x = rect.left; points[1].y = rect.top;
@@ -291,21 +309,21 @@ void	CTitleImpl<PlotImplT>::DrawTitle( HDC hDC )
 		PlgBlt(hMemDC, points, hDC, titleRect.left, titleRect.top, Width(titleRect), Height(titleRect), (HBITMAP)NULL, 0, 0);
 		
 		//Draw in memory dc
-		DrawTextInRect(hMemDC, rect, m_strTitle, &m_lfTitleFont, TRANSPARENT, cr, format);
+		DrawTextInRect(hMemDC, rect, this->m_strTitle, &this->m_lfTitleFont, TRANSPARENT, cr, format);
 		
-		if(m_nTitleOrientation == kOrientationRL)
+		if(this->m_nTitleOrientation == kOrientationRL)
 		{
 			points[0].x = titleRect.right; points[0].y = titleRect.bottom; //left top
 			points[1].x = titleRect.left; points[1].y = titleRect.bottom;  //right top
 			points[2].x = titleRect.right; points[2].y = titleRect.top;    //left bottom
 		}
-		else if(m_nTitleOrientation == kOrientationBT)
+		else if(this->m_nTitleOrientation == kOrientationBT)
 		{
 			points[0].x = titleRect.left; points[0].y = titleRect.bottom;
 			points[1].x = titleRect.left; points[1].y = titleRect.top;
 			points[2].x = titleRect.right; points[2].y = titleRect.bottom;
 		}
-		else if(m_nTitleOrientation == kOrientationTB)
+		else if(this->m_nTitleOrientation == kOrientationTB)
 		{
 			points[0].x = titleRect.right; points[0].y = titleRect.top;
 			points[1].x = titleRect.right; points[1].y = titleRect.bottom;
@@ -316,7 +334,8 @@ void	CTitleImpl<PlotImplT>::DrawTitle( HDC hDC )
 		hbm1 = (HBITMAP)SelectObject(hMemDC, hbm0);	
 		DeleteObject(hbm1);	
 		DeleteDC(hMemDC);
-	}	
+	}
+	
 }
 
 Declare_Namespace_End

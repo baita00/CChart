@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -23,6 +23,7 @@
 #include "../ColorControl.h"
 
 Declare_Namespace_CChart
+template<class PlotImplT> struct AxisSettingParam;
 
 extern double tlScale;
 
@@ -42,7 +43,7 @@ void SetupDataForMinorTicks(HWND hWnd, PlotImplT *plot, int location)
 	
 	str=ostr.str();
 	SendDlgItemMessage(hWnd, IDC_AS_NUMBER_MINOR_TICKS, WM_SETTEXT, 0, (LPARAM)str.c_str());
-	SendDlgItemMessage(hWnd, IDC_AS_AUTO_MINOR_TICKS, BM_SETCHECK, bX?plot->IsAutoMinorTickX():plot->IsAutoMinorTickY(), 0);
+	SendDlgItemMessage(hWnd, IDC_AS_AUTO_MINOR_TICKS, BM_SETCHECK, bX?plot->IsXAutoMinorTick():plot->IsYAutoMinorTick(), 0);
 	ostr.str(_TEXT(""));
 	ostr<<axis->GetMinorTickLength()/tlScale;
 	str=ostr.str();
@@ -62,10 +63,10 @@ void SetupDataForMinorTicks(HWND hWnd, PlotImplT *plot, int location)
 		SendDlgItemMessage(hWnd, IDC_AS_MINORTICK_POSITION, CB_ADDSTRING, 0, (LPARAM)_TEXT("Both"));
 		break;
 	case kLangChinese:
-		SendDlgItemMessage(hWnd, IDC_AS_MINORTICK_POSITION, CB_ADDSTRING, 0, (LPARAM)_TEXT("无"));
 		SendDlgItemMessage(hWnd, IDC_AS_MINORTICK_POSITION, CB_ADDSTRING, 0, (LPARAM)_TEXT("内部"));
 		SendDlgItemMessage(hWnd, IDC_AS_MINORTICK_POSITION, CB_ADDSTRING, 0, (LPARAM)_TEXT("外部"));
 		SendDlgItemMessage(hWnd, IDC_AS_MINORTICK_POSITION, CB_ADDSTRING, 0, (LPARAM)_TEXT("双边"));
+		SendDlgItemMessage(hWnd, IDC_AS_MINORTICK_POSITION, CB_ADDSTRING, 0, (LPARAM)_TEXT("双"));
 		break;
 	}
 	SendDlgItemMessage(hWnd, IDC_AS_MINORTICK_POSITION, CB_SETCURSEL, (WPARAM)axis->GetMinorTickPosition(), 0);
@@ -93,8 +94,8 @@ void SaveDataForMinorTicks(HWND hWnd, PlotImplT *plot, int location)
 	else plot->SetYMinorTickCount(abs(_ttoi(strtmp)));
 	
 	check = SendDlgItemMessage(hWnd, IDC_AS_AUTO_MINOR_TICKS, BM_GETCHECK, 0, 0);
-	if(bX)plot->SetAutoMinorTickX(check==BST_CHECKED);
-	else plot->SetAutoMinorTickY(check==BST_CHECKED);
+	if(bX)plot->SetXAutoMinorTick(check==BST_CHECKED);
+	else plot->SetYAutoMinorTick(check==BST_CHECKED);
 	
 	if(check==BST_CHECKED)
 	{
@@ -102,7 +103,7 @@ void SaveDataForMinorTicks(HWND hWnd, PlotImplT *plot, int location)
 		else plot->SetYRangeSet(false);
 	}
 	GetWindowText(GetDlgItem(hWnd, IDC_AS_MINOR_TICK_LENGTH), strtmp, nMaxString);
-	axis->SetMinorTickLength((int)fabs(_tcstod(strtmp, 0)*tlScale));	
+	axis->SetMinorTickLength(float(fabs(_tcstod(strtmp, 0)*tlScale)));	
 	GetWindowText(GetDlgItem(hWnd, IDC_AS_MINOR_TICK_SIZE), strtmp, nMaxString);
 	axis->SetMinorTickSize((int)fabs(_tcstod(strtmp, 0)));
 	SendDlgItemMessage(hWnd, IDC_AS_COLOR_MINORTICK, WM_GETCOLOR, 0, (LPARAM)&color); 

@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -25,19 +25,12 @@
 #include <windows.h>
 #include "gl/gl.h"
 #include "../../Basic/CChartNameSpace.h"
+#include "../../Basic/MyArchive.h"
+#include "../../Basic/MyDeclares.h"
 #include "../../Basic/XYPlot.h"
 
 
 Declare_Namespace_CChart
-
-enum
-{
-	kTDPlotScatter,
-	kTDPlotConnected,
-	kTDPlotBezier,
-
-	kTDPlotCount
-};
 
 class CTDLinePlot : public CXYPlot
 {
@@ -47,18 +40,20 @@ public:
 
 	void		SetDefaults();
 
+	DECLARE_SETTING_FUNCS(CTDLinePlot);
+	DECLARE_MYSERIAL(CTDLinePlot);
 
-//	bool		m_bAutoDataColor;
-//	int			m_nModeOfSetColors;
-	GLfloat		m_fvLineColor1[4];
-	GLfloat		m_fvLineColor2[4];
+
+//	GLfloat		m_fvLineColor1[4];
+//	GLfloat		m_fvLineColor2[4];
+	DECLARE_FIELD_GENE_ARRAY(GLfloat, 4, LineColor1, fv); 
+	DECLARE_FIELD_GENE_ARRAY(GLfloat, 4, LineColor2, fv);
 
 public:
-//	bool		IsAutoDataColorGeneral(){return m_bAutoDataColor;}
-//	void		SetAutoDataColorGerneral(bool bAuto){m_bAutoDataColor = bAuto;}
-//	int			GetModeOfSetColors(){return m_nModeOfSetColors;}
-//	void		SetModeOnSetColors(int nMode){m_nModeOfSetColors = nMode;}
-
+	void		SetLineColor1(GLfloat r, GLfloat g, GLfloat b, GLfloat a);
+	void		SetLineColor2(GLfloat r, GLfloat g, GLfloat b, GLfloat a);
+	void		SetLineColor1(COLORREF cr);
+	void		SetLineColor2(COLORREF cr);
 };
 
 Declare_Namespace_End

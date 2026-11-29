@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -23,16 +23,13 @@
 #include <time.h>
 
 #include "CChartNameSpace.h"
+#include "MyDeclares.h"
+#include "MyArchive.h"
 
 Declare_Namespace_CChart
 
-enum
-{
-	kRangeZoomCenterL,
-	kRangeZoomCenterH,
-	kRangeZoomCenterM,
-	kRangeZoomCenterCount
-};
+/* [FIX NT-6] runtime tick mode forward declaration (defined in PlotUtility.cpp) */
+int GetTickCalcMode(void);
 
 class CRange
 {
@@ -41,116 +38,125 @@ public:
 	virtual ~CRange();
 
 protected:
-	void	SetDefaults();
+	void		SetDefaults();
+
+	DECLARE_SETTING_FUNCS(CRange);
+	DECLARE_MYSERIAL(CRange);
+
 protected:
-	bool		m_bStaticRange;
+	DECLARE_FIELD_BOOL_V(bool, StaticRange, b);
 	bool		m_bAutoRange;
-	bool		m_bExactRange;
-	bool		m_bOptimalExactRange;
-	bool		m_bOptimalZeroRepair;
-	bool		m_bOptimalSymetryRepair;
-	bool		m_bOptimalLExtend, m_bOptimalUExtend;
+	DECLARE_FIELD_BOOL_V(bool, ExactRange, b);
+	DECLARE_FIELD_BOOL_V(bool, OptimalExactRange, b);
+	DECLARE_FIELD_BOOL_V(bool, OptimalZeroRepair, b);
+	DECLARE_FIELD_BOOL_V(bool, OptimalSymetryRepair, b);
+	DECLARE_FIELD_BOOL_V(bool, OptimalLExtend, b);
+	DECLARE_FIELD_BOOL_V(bool, OptimalUExtend, b);
 	
 	double		m_pfPlotRange[2];
 	double		m_pfLastPlotRange[2];
-	bool		m_bRangeSet;
+	DECLARE_FIELD_BOOL_V(bool, RangeSet, b);
+	DECLARE_FIELD_BOOL_V(bool, EdgeRangeEnable, b);
+	double		m_pfEdgeRange[2];
 	
-	bool		m_bAutoMajorTick;
-	bool		m_bAutoMinorTick;
+	DECLARE_FIELD_BOOL_V(bool, AutoMajorTick, b);
+	DECLARE_FIELD_BOOL_V(bool, AutoMinorTick, b);
 	
+	DECLARE_FIELD_BOOL_V(bool, DenseTicks, b);
+	DECLARE_FIELD_BOOL_V(bool, FloatTicksOld, b);
 	bool		m_bFloatTicks;	
 	int			m_nMajorTicks, m_nMinorTicks;
-	double		m_fTickMin, m_fTickMax;
-	double		m_fAtom;
-	double		m_fAtomZero;
-	int			m_nSegsPrefer;
-	bool		m_bGapDetermined;
-	double		m_fTickGap;
-	bool		m_bDefExpandWhileGapDet;
-	
-	bool		m_bLogarithm;
+	DECLARE_FIELD_GENE(double, TickMin, f);
+	DECLARE_FIELD_GENE(double, TickMax, f);
+	DECLARE_FIELD_GENE(double, Atom, f);
+	DECLARE_FIELD_GENE(double, AtomZero, f);
+	DECLARE_FIELD_GENE(int, SegsPrefer, n);
+	DECLARE_FIELD_BOOL_V(bool, GapDetermined, b);
+	DECLARE_FIELD_GENE(double, TickGap, f);
+	DECLARE_FIELD_BOOL_V(bool, DefExpandWhileGapDet, b);
 
-	int			m_nZoomCenter;
-
-	time_t		m_tmtStartTime;
-
-public:
-	bool		m_bFloatTicksOld;
+	DECLARE_FIELD_BOOL_V(bool, RangeByInterval, b);
+	DECLARE_FIELD_GENE(double, TicksInterval, f);
+	DECLARE_FIELD_BOOL_V(bool, Logarithm, b);
+	DECLARE_FIELD_GENE(int, ZoomCenter, n);
+	DECLARE_FIELD_GENE(time_t, StartTime, tmt);
 	
 public:
-	inline	bool			IsStaticRange(){return m_bStaticRange;}
-	inline	void			SetStaticRange(bool bStatic){m_bStaticRange = bStatic;}
-	inline	bool			IsAutoRange(){return m_bAutoRange;}
-	inline	void			SetAutoRange(bool bAuto){m_bAutoRange = bAuto; if(bAuto)m_bRangeSet = false;}
+	inline	bool			IsAutoRange(){return this->m_bAutoRange;}
+	inline	void			SetAutoRange(bool bAuto){this->m_bAutoRange = bAuto; if(bAuto)this->m_bRangeSet = false;}
+		
+	double*				GetRange(){return this->m_pfPlotRange;}
+	void				GetRange( double *range )
+	{
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+		memcpy_s(range, 2*sizeof(double), this->m_pfPlotRange, 2*sizeof(double));
+#else
+		memcpy(range, this->m_pfPlotRange, 2*sizeof(double));
+#endif
+	}
+	double				GetLowerRange(){return this->m_pfPlotRange[0];}
+	double				GetUpperRange(){return this->m_pfPlotRange[1];}
 
-	inline	bool			IsExactRange() { return m_bExactRange; }
-	inline	void			SetExactRange(bool exact) { m_bExactRange = exact; }
+	double*				GetEdgeRange(){return this->m_pfEdgeRange;}
+	void				GetEdgeRange( double *range )
+	{
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+		memcpy_s(range, 2*sizeof(double), this->m_pfEdgeRange, 2*sizeof(double));
+#else
+		memcpy(range, this->m_pfEdgeRange, 2*sizeof(double));
+#endif
+	}
+	void				SetEdgeRange(double *range)
+	{
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+		memcpy_s(this->m_pfEdgeRange, 2*sizeof(double), range, 2*sizeof(double));
+#else
+		memcpy(this->m_pfEdgeRange, range, 2*sizeof(double));
+#endif
+	}
 	
-	inline	bool			IsOptimalExactRange() { return m_bOptimalExactRange; }
-	inline	void			SetOptimalExactRange(bool exact) { m_bOptimalExactRange = exact; }
+	double*				GetLastPlotRange(){return this->m_pfLastPlotRange;};
+	void				GetLastPlotRange(double *range)
+	{
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+		memcpy_s(range, 2*sizeof(double), this->m_pfLastPlotRange, 2*sizeof(double));
+#else
+		memcpy(range, this->m_pfLastPlotRange, 2*sizeof(double));
+#endif
+	}
+	void				SetLastPlotRange(double *range)
+	{
+#if	defined(_MSC_VER) && (_MSC_VER>=1300)
+		memcpy_s(this->m_pfLastPlotRange, 2*sizeof(double), range, 2*sizeof(double));
+#else
+		memcpy(this->m_pfLastPlotRange, range, 2*sizeof(double));
+#endif
+	}
 	
-	inline	bool			IsOptimalZeroRepair() { return m_bOptimalZeroRepair; }
-	inline	void			SetOptimalZeroRepair(bool repair) { m_bOptimalZeroRepair = repair; }
-	
-	inline	bool			IsOptimalSymetryRepair() { return m_bOptimalSymetryRepair; }
-	inline	void			SetOptimalSymetryRepair(bool repair) { m_bOptimalSymetryRepair = repair; }
-	
-	inline	bool			IsOptimalLExtend() { return m_bOptimalLExtend; }
-	inline	void			SetOptimalLExtend(bool extend) { m_bOptimalLExtend = extend; }
-	inline	bool			IsOptimalUExtend() { return m_bOptimalUExtend; }
-	inline	void			SetOptimalUExtend(bool extend) { m_bOptimalUExtend = extend; }
-	
-	double*				GetRange(){return m_pfPlotRange;}
-	void				GetRange( double *range ){memcpy(range, m_pfPlotRange, 2*sizeof(double));}
-	double				GetLowerRange(){return m_pfPlotRange[0];}
-	double				GetUpperRange(){return m_pfPlotRange[1];}
-	
-	double*				GetLastPlotRange(){return m_pfLastPlotRange;};
-	void				GetLastPlotRange(double *range){memcpy(range, m_pfLastPlotRange, 2*sizeof(double));}
-	void				SetLastPlotRange(double *range){memcpy(m_pfLastPlotRange, range, 2*sizeof(double));}
-	
-	inline bool				IsAutoMajorTick( void ) { return m_bAutoMajorTick; }
-	inline void				SetAutoMajorTick( bool at ) { m_bAutoMajorTick=at; }
-	inline bool				IsAutoMinorTick( void ) { return m_bAutoMinorTick; }
-	inline void				SetAutoMinorTick( bool amt ) { m_bAutoMinorTick=amt; }
-	
-	inline	bool			IsFloatTicks( void ) { return m_bFloatTicks; }
-	inline	void			SetFloatTicks( bool flt ) { m_bFloatTicks = flt; m_bRangeSet = false; }
-	inline	bool			IsFloatTicksOld( void ) { return m_bFloatTicksOld; }
-	inline	void			SetFloatTicksOld( bool flt ) { m_bFloatTicksOld = flt; }
-	inline	int				GetTickCount(){ return m_nMajorTicks; }
-	inline	void			SetTickCount(int count){ if(count<0)return; m_nMajorTicks = count; }
-	inline	int				GetMinorTickCount(){ return m_nMinorTicks; }
-	inline	void			SetMinorTickCount(int count){ if(count<=0)return; m_nMinorTicks = count; }
-	inline	double			GetTickMin(){ return m_fTickMin; }
-	inline	void			SetTickMin(double val){ m_fTickMin = val; }
-	inline	double			GetTickMax(){ return m_fTickMax; }
-	inline	void			SetTickMax(double val){ m_fTickMax = val; }
-	inline	double			GetAtom() { return m_fAtom; }
-	inline	void			SetAtom( double val ) { m_fAtom = val; }
-	inline	double			GetAtomZero() { return m_fAtomZero; }
-	inline	void			SetAtomZero( double val ) { m_fAtomZero = val; }
-	inline	int				GetSegsPrefer() { return m_nSegsPrefer; }
-	inline	void			SetSegsPrefer( int val ) { m_nSegsPrefer = val; }
-	
-	inline	bool			IsGapDetermined( void ) { return m_bGapDetermined; }
-	inline	void			SetGapDetermined( bool det ){m_bGapDetermined = det;}
-	inline	double			GetTickGap(){ return m_fTickGap; }
-	inline	void			SetTickGap(double val){ m_fTickGap = val; }
-	inline	bool			IsDefExpandWhileGapDet( void ) { return m_bDefExpandWhileGapDet; }
-	inline	void			SetDefExpandWhileGapDet( bool de ) { m_bDefExpandWhileGapDet = de; }
-
-	inline	bool			IsLogarithm( void ) { return m_bLogarithm; }
-	inline	void			SetLogarithm( bool log ){m_bLogarithm = log;}
-
-	inline	bool			IsRangeSet() { return m_bRangeSet; }
-	inline	void			SetRangeSet(bool set) { m_bRangeSet = set; }
-
-	inline	int				GetZoomCenter() { return m_nZoomCenter; }
-	inline	void			SetZoomCenter( int ct ) { m_nZoomCenter = ct; }
-
-	inline	time_t			GetStartTime() { return m_tmtStartTime; }
-	inline	void			SetStartTime(time_t tmt) { m_tmtStartTime = tmt; }
+	// [FIX CM6] A logarithmic axis is DEFINED by its decade grid; a private
+	// float-tick frame has no meaning there. Keep the user's flag stored
+	// (disabling log restores it) but present the mode-correct value to
+	// every consumer: CalcRange, AxisImpl, GridsImpl, Ranges3DImpl and the
+	// plot-level IsX/YFloatTicks() forwarders all funnel through here.
+	/* [FIX NT-7] log axis keeps its decade grid; mode 1=float/2=nice force the regulator path */
+	inline	bool			IsFloatTicks( void )
+	{
+		if(this->IsLogarithm())return false;
+		int m = GetTickCalcMode();
+		if(m == 1 || m == 2)return true;
+		return this->m_bFloatTicks;
+	}
+	// [FIX CM9] Raw STORED preference, without the log-mode gate. Status
+	// snapshots, popup toggles and settings dialogs must round-trip THIS
+	// value; reading the gated getter and writing it back would turn a
+	// transient log-axis decision into a permanent loss of the choice
+	// that should be restored when log mode is switched off again.
+	inline	bool			IsFloatTicksPref( void ) { return this->m_bFloatTicks; }
+	inline	void			SetFloatTicks( bool flt ) { this->m_bFloatTicks = flt; this->m_bRangeSet = false; }
+	inline	int				GetTickCount(){ return this->m_nMajorTicks; }
+	inline	void			SetTickCount(int count){ if(count<0)return; this->m_nMajorTicks = count; }
+	inline	int				GetMinorTickCount(){ return this->m_nMinorTicks; }
+	inline	void			SetMinorTickCount(int count){ if(count<=0)return; this->m_nMinorTicks = count; }
 };
 
 Declare_Namespace_End

@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -24,13 +24,17 @@ Declare_Namespace_CChart
 
 template<class PlotImplT>
 class	CSplitHandler :	public CHandler,
+						public CHandlerInteractive<PlotImplT>,
 						public CTitleHandler<CSplitHandler<PlotImplT> >
 {
 public:
 	CSplitHandler();
 	virtual	~CSplitHandler();
+
+	void		CopySettings(const CSplitHandler<PlotImplT> *src);
+	void		CopyAll(const CSplitHandler<PlotImplT> *src);
 public:
-	int					m_nOldRegionLBD, m_nOldRegionMM;
+	/* [FIX HD8] Use CHandler's single pair of hover-region fields. */
 	PlotImplT			*GetPlot();
 
 public:
@@ -39,10 +43,9 @@ public:
 	virtual bool		OnLButtonDblClk( HDC hDC, POINT point, UINT ctrlKey );
 	virtual bool		OnMouseMove( HDC hDC, POINT point, UINT ctrlKey );
 	virtual bool		OnMouseLeave( HDC hDC, POINT point, UINT ctrlKey );
+	virtual bool		OnMouseWheel( HDC hDC, POINT point, UINT ctrlKey );
 	virtual bool		OnContextMenu( HMENU hMenu, HDC hDC, POINT point );
 	virtual bool		OnKeyDown( HDC hDC, UINT key );
-
-	virtual	void		Interactive(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
 };
 
 template<class PlotImplT>
@@ -50,14 +53,28 @@ CSplitHandler<PlotImplT>::CSplitHandler()
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
 
-	m_nOldRegionLBD = -1;
-	m_nOldRegionMM = -1;
+	this->m_nOldRegionLBD = -1;
+	this->m_nOldRegionMM = -1;
 }
 
 template<class PlotImplT>
 CSplitHandler<PlotImplT>::~CSplitHandler()
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
+}
+
+template<class PlotImplT>
+void	CSplitHandler<PlotImplT>::CopySettings(const CSplitHandler<PlotImplT> *src)
+{
+	CHandler::CopySettings(src);
+	DECLARE_MEMBER_SET(OldRegionLBD, n);
+	DECLARE_MEMBER_SET(OldRegionMM, n);
+}
+
+template<class PlotImplT>
+void	CSplitHandler<PlotImplT>::CopyAll(const CSplitHandler<PlotImplT> *src)
+{
+	CopySettings(src);
 }
 
 template<class PlotImplT>
@@ -71,7 +88,10 @@ template<class PlotImplT>
 bool	CSplitHandler<PlotImplT>::OnLButtonDown( HDC hDC, POINT point, UINT ctrlKey )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
-	if(!m_bReact)return false;
+	if(!this->m_bReact)return false;
+	if(!this->m_bReactLButtonDown)return false;
+
+	if(pT->IsVirtualMode())point = pT->ScaleVirtualPoint(point);
 
 	if(pT->IsSingleMode() && pT->GetTop()>=0 && pT->GetTop()<pT->GetPlotCount())
 	{
@@ -95,9 +115,9 @@ bool	CSplitHandler<PlotImplT>::OnLButtonDown( HDC hDC, POINT point, UINT ctrlKey
 	DPtoLP( hDC, &point, 1);
 
 	bool bContinue = true;
-	if(m_fcnPreLButtonDown)
+	if(this->m_fcnPreLButtonDown)
 	{
-		needUpdate = (*m_fcnPreLButtonDown)(pT, hDC, point, ctrlKey, m_pParaPreLButtonDown, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreLButtonDown)(pT, hDC, point, ctrlKey, this->m_pParaPreLButtonDown, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)return needUpdate;
 	}
@@ -156,15 +176,15 @@ bool	CSplitHandler<PlotImplT>::OnLButtonDown( HDC hDC, POINT point, UINT ctrlKey
 		pT->UnselectAll();
 		pT->GetSubPlot(idx)->SetPlotSelected(!bSel);
 		
-		if(pT->m_vpHandlers[idx])needUpdate = pT->m_vpHandlers[idx]->OnLButtonDown(hDC, point, ctrlKey) || needUpdate;
+		if(pT->GetHandler(idx))needUpdate = pT->GetHandler(idx)->OnLButtonDown(hDC, point, ctrlKey) || needUpdate;
 		//pT->GetSubPlot(idx)->OnDraw(hDC, pT->GetSubPlot(idx)->GetLastClientRect());
 		needUpdate = true;
 	}
 
 	needUpdate = pT->CTitleHandler<CSplitHandler>::LButtonDown(hDC, point, ctrlKey) || needUpdate;
-	if(m_fcnPostLButtonDown)
+	if(this->m_fcnPostLButtonDown)
 	{
-		needUpdate = (*m_fcnPostLButtonDown)(pT, hDC, point, ctrlKey, m_pParaPostLButtonDown, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostLButtonDown)(pT, hDC, point, ctrlKey, this->m_pParaPostLButtonDown, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 
@@ -175,7 +195,10 @@ template<class PlotImplT>
 bool	CSplitHandler<PlotImplT>::OnLButtonUp( HDC hDC, POINT point, UINT ctrlKey )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
-	if(!m_bReact)return false;
+	if(!this->m_bReact)return false;
+	if(!this->m_bReactLButtonUp)return false;
+
+	if(pT->IsVirtualMode())point = pT->ScaleVirtualPoint(point);
 
 	if(pT->IsSingleMode() && pT->GetTop()>=0 && pT->GetTop()<pT->GetPlotCount())
 	{
@@ -195,9 +218,9 @@ bool	CSplitHandler<PlotImplT>::OnLButtonUp( HDC hDC, POINT point, UINT ctrlKey )
 	}
 
 	bool bContinue = true;
-	if(m_fcnPreLButtonUp)
+	if(this->m_fcnPreLButtonUp)
 	{
-		needUpdate = (*m_fcnPreLButtonUp)(pT, hDC, point, ctrlKey, m_pParaPreLButtonUp, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreLButtonUp)(pT, hDC, point, ctrlKey, this->m_pParaPreLButtonUp, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)
 		{
@@ -218,13 +241,13 @@ bool	CSplitHandler<PlotImplT>::OnLButtonUp( HDC hDC, POINT point, UINT ctrlKey )
 	}
 	else
 	{
-		if(pT->m_vpHandlers[idx])needUpdate = pT->m_vpHandlers[idx]->OnLButtonUp(hDC, point, ctrlKey) || needUpdate;
+		if(pT->GetHandler(idx))needUpdate = pT->GetHandler(idx)->OnLButtonUp(hDC, point, ctrlKey) || needUpdate;
 	}
 
 	needUpdate = pT->CTitleHandler<CSplitHandler>::LButtonUp(hDC, point, ctrlKey) || needUpdate;
-	if(m_fcnPostLButtonUp)
+	if(this->m_fcnPostLButtonUp)
 	{
-		needUpdate = (*m_fcnPostLButtonUp)(pT, hDC, point, ctrlKey, m_pParaPostLButtonUp, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostLButtonUp)(pT, hDC, point, ctrlKey, this->m_pParaPostLButtonUp, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 
@@ -237,7 +260,10 @@ template<class PlotImplT>
 bool	CSplitHandler<PlotImplT>::OnLButtonDblClk( HDC hDC, POINT point, UINT ctrlKey )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
-	if(!m_bReact)return false;
+	if(!this->m_bReact)return false;
+	if(!this->m_bReactLButtonDblClk)return false;
+
+	if(pT->IsVirtualMode())point = pT->ScaleVirtualPoint(point);
 
 	if(pT->IsSingleMode() && pT->GetTop()>=0 && pT->GetTop()<pT->GetPlotCount())
 	{
@@ -270,9 +296,9 @@ bool	CSplitHandler<PlotImplT>::OnLButtonDblClk( HDC hDC, POINT point, UINT ctrlK
 	}
 
 	bool bContinue = true;;
-	if(m_fcnPreLButtonDblClk)
+	if(this->m_fcnPreLButtonDblClk)
 	{
-		needUpdate = (*m_fcnPreLButtonDblClk)(pT, hDC, point, ctrlKey, m_pParaPreLButtonDblClk, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreLButtonDblClk)(pT, hDC, point, ctrlKey, this->m_pParaPreLButtonDblClk, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)
 		{
@@ -293,15 +319,15 @@ bool	CSplitHandler<PlotImplT>::OnLButtonDblClk( HDC hDC, POINT point, UINT ctrlK
 	}
 	else
 	{
-		if(pT->m_vpHandlers[idx])needUpdate = pT->m_vpHandlers[idx]->OnLButtonDblClk(hDC, point, ctrlKey) || needUpdate;
+		if(pT->GetHandler(idx))needUpdate = pT->GetHandler(idx)->OnLButtonDblClk(hDC, point, ctrlKey) || needUpdate;
 	}
 
 	needUpdate = pT->CTitleHandler<CSplitHandler>::LButtonDblClk(hDC, point, ctrlKey) || needUpdate;
 	if(false)needUpdate = DefPlotSettings(GetPlot(), hDC);
 
-	if(m_fcnPostLButtonDblClk)
+	if(this->m_fcnPostLButtonDblClk)
 	{
-		needUpdate = (*m_fcnPostLButtonDblClk)(pT, hDC, point, ctrlKey, m_pParaPostLButtonDblClk, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostLButtonDblClk)(pT, hDC, point, ctrlKey, this->m_pParaPostLButtonDblClk, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 
@@ -314,7 +340,10 @@ template<class PlotImplT>
 bool	CSplitHandler<PlotImplT>::OnMouseMove( HDC hDC, POINT point, UINT ctrlKey )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
-	if(!m_bReact)return false;
+	if(!this->m_bReact)return false;
+	if(!this->m_bReactMouseMove)return false;
+
+	if(pT->IsVirtualMode())point = pT->ScaleVirtualPoint(point);
 
 	if(pT->IsSingleMode() && pT->GetTop()>=0 && pT->GetTop()<pT->GetPlotCount())
 	{
@@ -333,27 +362,31 @@ bool	CSplitHandler<PlotImplT>::OnMouseMove( HDC hDC, POINT point, UINT ctrlKey )
 	bool needUpdate = false;
 
 	bool bContinue = true;;
-	if(m_fcnPreMouseMove)
+	if(this->m_fcnPreMouseMove)
 	{
-		needUpdate = (*m_fcnPreMouseMove)(pT, hDC, point, ctrlKey, m_pParaPreMouseMove, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreMouseMove)(pT, hDC, point, ctrlKey, this->m_pParaPreMouseMove, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)return needUpdate;
 	}
 	
 	// deal with title rect
-	RECT titleRect = pT->GetTitleRect(hDC);
+	if(pT->IsReactTitle() && pT->IsTitleShow())
+	{
+		RECT titleRect = pT->GetTitleRect(hDC);
+		
+		if(PtInRect(&titleRect, point))
+		{
+			pT->UnlightAll();
+			pT->SetLightTitle(true);
+			//ReleaseDC(hWnd, hDC);
+			return true;
+		}
+		else
+		{
+			pT->SetLightTitle(false);
+		}
+	}
 	
-	if(PtInRect(&titleRect, point))
-	{
-		pT->UnlightAll();
-		pT->SetLightTitle(true);
-		//ReleaseDC(hWnd, hDC);
-		return true;
-	}
-	else
-	{
-		pT->SetLightTitle(false);
-	}
 	
 	// Drag the edge
 	if(pT->m_bDragColSpliter)
@@ -361,7 +394,7 @@ bool	CSplitHandler<PlotImplT>::OnMouseMove( HDC hDC, POINT point, UINT ctrlKey )
 		pT->m_ptCurr = point;
 		
 		int pos = pT->m_nPositionOrigin;
-		pos+=(pT->m_ptCurr.x-pT->m_ptOrigin.x);
+		pos+=(pT->m_ptCurr.x-pT->m_ptOrigin.x)/pT->GetVirtualScale();
 		pT->m_vnColSpliter[pT->m_nSpliterIndex] = pos;
 		
 		pT->CalcColOffsets(pT->GetLastPlotRect());
@@ -373,7 +406,7 @@ bool	CSplitHandler<PlotImplT>::OnMouseMove( HDC hDC, POINT point, UINT ctrlKey )
 		pT->m_ptCurr = point;
 		
 		int pos = pT->m_nPositionOrigin;
-		pos+=(pT->m_ptCurr.y-pT->m_ptOrigin.y);
+		pos+=(pT->m_ptCurr.y-pT->m_ptOrigin.y)/pT->GetVirtualScale();
 		pT->m_vnRowSpliter[pT->m_nSpliterIndex] = pos;
 		
 		pT->CalcRowOffsets(pT->GetLastPlotRect());
@@ -399,13 +432,13 @@ bool	CSplitHandler<PlotImplT>::OnMouseMove( HDC hDC, POINT point, UINT ctrlKey )
 	}
 	else
 	{
-		if(pT->m_vpHandlers[idx])needUpdate = pT->m_vpHandlers[idx]->OnMouseMove(hDC, point, ctrlKey) || needUpdate;
+		if(pT->GetHandler(idx))needUpdate = pT->GetHandler(idx)->OnMouseMove(hDC, point, ctrlKey) || needUpdate;
 	}
 
 	needUpdate = pT->CTitleHandler<CSplitHandler>::MouseMove(hDC, point, ctrlKey) || needUpdate;
-	if(m_fcnPostMouseMove)
+	if(this->m_fcnPostMouseMove)
 	{
-		needUpdate = (*m_fcnPostMouseMove)(pT, hDC, point, ctrlKey, m_pParaPostMouseMove, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostMouseMove)(pT, hDC, point, ctrlKey, this->m_pParaPostMouseMove, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 
@@ -416,15 +449,72 @@ template<class PlotImplT>
 bool	CSplitHandler<PlotImplT>::OnMouseLeave( HDC hDC, POINT point, UINT ctrlKey )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
-	if(!m_bReact)return false;
+	if(!this->m_bReact)return false;
+	if(!this->m_bReactMouseLeave)return false;
 
-	if(pT->IsSingleMode() && pT->GetTop()>=0 && pT->GetTop()<pT->GetPlotCount())
-	{
-		return pT->GetHandler(pT->GetTop())->OnMouseLeave(hDC, point, ctrlKey);
-	}
+	if(pT->IsVirtualMode())point = pT->ScaleVirtualPoint(point);
 
 	bool needUpdate = false;
 
+	bool bContinue = true;
+	if(this->m_fcnPreMouseLeave)
+	{
+		needUpdate = (*this->m_fcnPreMouseLeave)(pT, hDC, point, ctrlKey, this->m_pParaPreMouseLeave, bContinue) || needUpdate;
+		//if(bContinue)SetMsgHandled(false);
+		if(!bContinue)return needUpdate;
+	}
+
+	if(pT->IsSingleMode() && pT->GetTop()>=0 && pT->GetTop()<pT->GetPlotCount())
+	{
+		needUpdate =  pT->GetHandler(pT->GetTop())->OnMouseLeave(hDC, point, ctrlKey) || needUpdate;
+	}
+
+	if(this->m_fcnPostMouseLeave)
+	{
+		needUpdate = (*this->m_fcnPostMouseLeave)(pT, hDC, point, ctrlKey, this->m_pParaPostMouseLeave, bContinue) || needUpdate;
+		if(bContinue)SetMsgHandled(false);
+	}
+
+	return needUpdate;
+}
+
+template<class PlotImplT>
+bool	CSplitHandler<PlotImplT>::OnMouseWheel( HDC hDC, POINT point, UINT ctrlKey )
+{
+	PlotImplT* pT = static_cast<PlotImplT*>(this);
+	if(!this->m_bReact)return false;
+	if(!this->m_bReactMouseWheel)return false;
+
+	if(pT->IsVirtualMode())point = pT->ScaleVirtualPoint(point);
+	
+	bool needUpdate = false;
+
+	bool bContinue = true;
+	if(this->m_fcnPreMouseWheel)
+	{
+		needUpdate = (*this->m_fcnPreMouseWheel)(pT, hDC, point, ctrlKey, this->m_pParaPreMouseWheel, bContinue) || needUpdate;
+		//if(bContinue)SetMsgHandled(false);
+		if(!bContinue)return needUpdate;
+	}
+	
+	if(pT->IsSingleMode() && pT->GetTop()>=0 && pT->GetTop()<pT->GetPlotCount())
+	{
+		needUpdate = pT->GetHandler(pT->GetTop())->OnMouseWheel(hDC, point, ctrlKey) || needUpdate;
+		goto wheelret;
+	}
+
+	int idx;
+	idx = pT->GetIndexOfSelectedSubPlot();
+	if( idx < 0 ) idx = 0;
+	if(pT->GetHandler(idx))needUpdate = pT->GetHandler(idx)->OnMouseWheel(hDC, point, ctrlKey) || needUpdate;
+
+wheelret:
+	if(this->m_fcnPostMouseWheel)
+	{
+		needUpdate = (*this->m_fcnPostMouseWheel)(pT, hDC, point, ctrlKey, this->m_pParaPostMouseWheel, bContinue) || needUpdate;
+		if(bContinue)SetMsgHandled(false);
+	}
+	
 	return needUpdate;
 }
 
@@ -432,7 +522,8 @@ template<class PlotImplT>
 bool	CSplitHandler<PlotImplT>::OnContextMenu( HMENU hMenu, HDC hDC, POINT point )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
-	if(!m_bReact)return false;
+	if(!this->m_bReact)return false;
+	if(!this->m_bReactContextMenu)return false;
 
 	if(pT->IsSingleMode() && pT->GetTop()>=0 && pT->GetTop()<pT->GetPlotCount())
 	{
@@ -445,19 +536,41 @@ bool	CSplitHandler<PlotImplT>::OnContextMenu( HMENU hMenu, HDC hDC, POINT point 
 	if(hWnd)ScreenToClient(hWnd, &point);
 	
 	DPtoLP(hDC, &point, 1);
+
+	if(pT->IsVirtualMode())point = pT->ScaleVirtualPoint(point);
 	
 	if(!PtInRect(&pT->GetLastClientRect(), point))
 	{
 		return false;
+	}
+
+	if(pT->IsReactTitle() && pT->IsTitleShow())
+	{
+		RECT titleRect = pT->GetTitleRect(hDC);
+		
+		if(PtInRect(&titleRect, point))
+		{
+			int result;
+			HMENU hMenu = CreatePopupMenu();
+			CreateImagePopup(pT, hMenu);
+			ClientToScreen(hWnd, &point);
+			result = TrackPopupMenu(hMenu, TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD, point.x, point.y, 0, hWnd, NULL);
+			DestroyMenu(hMenu);
+			
+			if(InterpretImagePopupItem( pT, hWnd, result ) == kPopupUpdate)return true;
+			else return false;
+		}
 	}
 	
 	bool needUpdate = false;
 	int idx = pT->GetPlotIndex( point );
 	if( idx < 0 ) return false;
 
+	if(pT->IsVirtualMode())point = pT->ScaleOriginPoint(point);
+
 	if(hWnd)ClientToScreen(hWnd, &point);
 	LPtoDP(hDC, &point, 1);
-	if(pT->m_vpHandlers[idx])needUpdate = pT->m_vpHandlers[idx]->OnContextMenu(hMenu, hDC, point) || needUpdate;
+	if(pT->GetHandler(idx))needUpdate = pT->GetHandler(idx)->OnContextMenu(hMenu, hDC, point) || needUpdate;
 
 	return needUpdate;
 }
@@ -466,7 +579,8 @@ template<class PlotImplT>
 bool	CSplitHandler<PlotImplT>::OnKeyDown( HDC hDC, UINT key )
 {
 	PlotImplT* pT = static_cast<PlotImplT*>(this);
-	if(!m_bReact)return false;
+	if(!this->m_bReact)return false;
+	if(!this->m_bReactKeyDown)return false;
 
 	if(pT->IsSingleMode() && pT->GetTop()>=0 && pT->GetTop()<pT->GetPlotCount())
 	{
@@ -487,9 +601,9 @@ bool	CSplitHandler<PlotImplT>::OnKeyDown( HDC hDC, UINT key )
 	bool needUpdate = false;
 
 	bool bContinue = true;;
-	if(m_fcnPreKeyDown)
+	if(this->m_fcnPreKeyDown)
 	{
-		needUpdate = (*m_fcnPreKeyDown)(pT, hDC, key, m_pParaPreKeyDown, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPreKeyDown)(pT, hDC, key, this->m_pParaPreKeyDown, bContinue) || needUpdate;
 		//if(bContinue)SetMsgHandled(false);
 		if(!bContinue)return needUpdate;
 	}
@@ -503,8 +617,8 @@ bool	CSplitHandler<PlotImplT>::OnKeyDown( HDC hDC, UINT key )
 	case VK_SPACE:
 	case VK_RETURN:
 		idx = pT->GetIndexOfSelectedSubPlot();
-		if( idx < 0 ) return false;
-		if(pT->m_vpHandlers[idx])needUpdate = pT->m_vpHandlers[idx]->OnKeyDown(hDC, key);
+		if( idx < 0 ) idx = 0;
+		if(pT->GetHandler(idx))needUpdate = pT->GetHandler(idx)->OnKeyDown(hDC, key);
 		break;
 	case 'S':
 	case 's':
@@ -512,22 +626,19 @@ bool	CSplitHandler<PlotImplT>::OnKeyDown( HDC hDC, UINT key )
 		pT->SetTop(pT->GetIndexOfSelectedSubPlot()>=0?pT->GetIndexOfSelectedSubPlot():0);
 		needUpdate = true;
 		break;
+	default:
+		idx = pT->GetIndexOfSelectedSubPlot();
+		if( idx < 0 ) idx = 0;
+		if(pT->GetHandler(idx))needUpdate = pT->GetHandler(idx)->OnKeyDown(hDC, key);
+		break;
 	}
-	if(m_fcnPostKeyDown)
+	if(this->m_fcnPostKeyDown)
 	{
-		needUpdate = (*m_fcnPostKeyDown)(pT, hDC, key, m_pParaPostKeyDown, bContinue) || needUpdate;
+		needUpdate = (*this->m_fcnPostKeyDown)(pT, hDC, key, this->m_pParaPostKeyDown, bContinue) || needUpdate;
 		if(bContinue)SetMsgHandled(false);
 	}
 	
 	return needUpdate;
-}
-
-template <class PlotImplT>
-void	CSplitHandler<PlotImplT>::Interactive(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
-{
-	PlotImplT *pT=static_cast<PlotImplT*>(this);
-	if(!m_bReact)return;
-	if(OnEvent(hWnd, message, wParam, lParam))pT->OnDraw(hWnd, pT->GetLastClientRect());
 }
 
 Declare_Namespace_End

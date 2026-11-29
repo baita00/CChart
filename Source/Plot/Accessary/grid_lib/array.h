@@ -11,6 +11,7 @@
 
 #define					GROWBY_SIZE				5
 
+namespace NsMyGrid{
 
 template <class T>
 void ConstructElement(T* pElement, int nCount)
@@ -267,4 +268,5 @@ protected:
 	T* m_pBuf;
 };
 
+}
 #endif

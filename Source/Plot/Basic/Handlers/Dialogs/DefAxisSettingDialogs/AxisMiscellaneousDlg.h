@@ -2,7 +2,7 @@
 /*                                                                            */
 /*                            C O P Y R I G H T                               */
 /*                                                                            */
-/*                          (C) Copyright 2019 by                             */
+/*                       (C) Copyright 2006-2024 by                           */
 /*                              Yang Guojun                                   */
 /*                           All Rights Reserved                              */
 /*                                                                            */
@@ -12,8 +12,8 @@
 /*============================================================================*/
 ////////////////////////////////////////////////////////////////////////////////
 //                                  版权申明                                  //
-//                         版权所有(C)2006-2019，杨国君                       //
-//                                保留全部权利                                //
+//                         版权所有(C)2006-2024，杨国君                       //
+//                                保留所有权利                                //
 ////////////////////////////////////////////////////////////////////////////////
 /* ############################################################################################################################## */
 
@@ -23,6 +23,7 @@
 #include "../ColorControl.h"
 
 Declare_Namespace_CChart
+template<class PlotImplT> struct AxisSettingParam;
 
 template<class PlotImplT>
 void SetupDataForMiscellaneous(HWND hWnd, PlotImplT *plot, int location)
@@ -69,7 +70,7 @@ void SaveDataForMiscellaneous(HWND hWnd, PlotImplT *plot, int location)
 		if(CGlobal::m_nLangurage == kLangEnglish)
 			MessageBox(NULL, _T("Minus or zero value!!!"), _T("Warning"), MB_OK);
 		else
-			MessageBox(NULL, _T("有负数或者0!!!"), _T("警告"), MB_OK);
+			MessageBox(NULL, _T("и0!!!"), _T(""), MB_OK);
 	}
 	else
 	{
