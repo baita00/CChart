@@ -4,13 +4,13 @@
 
 CChart is a simple and convenient curve plotting library. It can draw many kinds of 2D and 3D curves. It is based on C++ and Win32 API.
 
-The prototype of CChart is CPlot, which has been extensively extended. CPlot's official website is [http://cplot.sourceforge.net/](http://cplot.sourceforge.net/); thanks to its author, Todd Clements.
+The prototype of CChart is CPlot, which has been extensively extended. CPlot's official website is <http://cplot.sourceforge.net/>; thanks to its author, Todd Clements.
 
 The author originally developed CChart with Microsoft Visual C++ 6.0. It is now compiled with Microsoft Visual Studio 2026; other versions of Visual Studio are not guaranteed.
 
 The author is not a professional programmer, so the code is not especially standard and the comments are incomplete. The author has tried to make the code somewhat self-documenting.
 
-Further information can be obtained at [www.cchart.net](http://www.cchart.net), and the author can be contacted by e-mail at [baita00@hotmail.com](mailto:baita00@hotmail.com).
+Further information can be obtained at [www.cchart.net](http://www.cchart.net), and the author can be contacted by e-mail at <baita00@hotmail.com>.
 
 ## Introduction of the open-source version CChart
 
@@ -24,19 +24,12 @@ The open-source version of CChart is the kernel of the full CChart. All kernel f
 ## Features
 
 - **Full-featured.** The open-source version can draw a variety of 2D and 3D curves, such as line charts, contour charts, cloud charts, pie charts, bar charts, scatter charts, etc. The full version can also draw area charts, histograms, polar charts, Gantt charts, radar charts, waterfall charts, thermal charts, box charts, spectrum charts, etc. It also supports the drawing of various dashboard interfaces.
-
 - **Plenty of internal options.** The curve itself and other parts, including the title, coordinate axes, legend, background, image annotations, message responses, right-click menus, and other elements, provide a large number of options and custom methods.
-
 - **Friendly user interface.** The calling interface is simplified as much as possible. Without special requirements, delicate images can usually be drawn with only a few lines of code.
-
 - **Good compatibility.** The code uses only the Win32/Win64 API and no framework code such as MFC or Qt. Users are therefore not limited to a particular framework.
-
-- **Built-in thread safety.** CChart can be used safely in a multi-threaded environment without crashes.
-
+- **Thread-safety considered.** Multi-threaded environments have been taken into account; when used appropriately, crashes can be avoided.
 - **32-bit and 64-bit compatible.** It can compile into 32-bit or 64-bit programs.
-
 - **Multiple rendering backends.** GDI/GDI+ and DirectX are available.
-
 - **Cross-platform.** The full version of CChart supports both Windows and Linux.
 
 ## Quick start
@@ -98,13 +91,13 @@ fatal error C1076: compiler limit: internal heap limit reached; use /Zm to speci
 
 CChart 是一款简单方便的曲线绘制库，基于 C++ 和 Win32 API，可以绘制多种二维、三维曲线。
 
-CChart 的原型是 CPlot，已经在其基础上进行了大量扩充。CPlot 的官方网址是 [http://cplot.sourceforge.net/](http://cplot.sourceforge.net/)，感谢其作者 Todd Clements。
+CChart 的原型是 CPlot，已经在其基础上进行了大量扩充。CPlot 的官方网址是 <http://cplot.sourceforge.net/>，感谢其作者 Todd Clements。
 
 作者最初使用 Microsoft Visual C++ 6.0 开发，但目前使用 Visual Studio 2026 编译，其余版本的编译器未进行验证。
 
 作者不是专业程序员，因此代码并不特别规范，特别是注释并不完整，但作者已尽量使代码具有一定的自注释功能。
 
-可以访问 [www.cchart.net](http://www.cchart.net) 获得进一步信息，亦可通过电子邮件 [baita00@hotmail.com](mailto:baita00@hotmail.com) 联系作者。
+可以访问 [www.cchart.net](http://www.cchart.net) 获得进一步信息，亦可通过电子邮件 <baita00@hotmail.com> 联系作者。
 
 ## CChart 开源版本介绍
 
@@ -118,19 +111,12 @@ CChart 开源版本是 CChart 完整版本的核心，包含 CChart 的全部核
 ## CChart 的特点
 
 - **功能全面。** 开源版本可以绘制多种二维、三维曲线，如折线图、等高线图、云图、饼图、柱图、散点图等；完整版本还可以绘制面积图、直方图、极线图、甘特图、雷达图、瀑布图、热图、箱型图、频谱图等，同时支持多种仪表盘界面的绘制。
-
 - **内部选项丰富。** 无论是曲线本身，还是标题、坐标轴、图例、背景、图像注释等部分，都有大量选项可供设置；甚至消息响应、右键菜单等元素，也提供了自定义方法。
-
 - **用户界面友好。** 尽可能地简化调用接口。在没有特殊要求的情况下，一般只用几句代码就可以画出精致的图像。
-
 - **兼容性好。** 开发中只使用了最基础的 Win32/Win64 API，并没有使用任何框架代码（如 MFC、Qt 等）。因此，用户程序所受限制很小，不会局限于某种框架。
-
-- **内置线程安全性。** 可以放心地在多线程环境中使用，避免崩溃。
-
+- **内置线程安全性。** 已经考虑多线程环境，在恰当使用情况下可避免程序崩溃。
 - **兼容 32 位和 64 位。** 可以编译 32 位程序，也可以编译 64 位程序。
-
 - **多渲染后端。** 可选 GDI/GDI+，也可选 DirectX。
-
 - **跨平台。** CChart 完整版本既支持 Windows，也支持 Linux。
 
 ## 快速开始
