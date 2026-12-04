@@ -68,21 +68,19 @@ to:
 
 When using a static library, include the resource file.
 
-For VC6 (Visual C++ 6.0), add the following line through **View → Resource Includes**:
+Right-click the resource file of this solution, click **Include Resource** in the pop-up menu, and enter:
 
 ```cpp
 #include "Plot\Resources\PlotResources.rc"
 ```
 
-In higher versions of Visual Studio, right-click the resource file, choose **Include Resource**, and enter the same line.
-
-In the project properties, set **Additional resource include directories** to:
+Also, in the project properties dialog, set **Additional Include Directories** to:
 
 ```text
 Plot\Resources
 ```
 
-Using dynamic libraries does not require setting up resource files.
+No resource file setup is required when using the dynamic library.
 
 ## FAQs
 
@@ -162,17 +160,13 @@ CChart 开源版本是 CChart 完整版本的核心，包含 CChart 的全部核
 
 ### 3. 资源文件
 
-使用静态库时，请包含资源文件。
-
-在 VC6（Visual C++ 6.0）中，可通过 **View → Resource Includes** 菜单添加：
+使用静态库时，请包含资源文件。右键点击该解决方案的资源文件，再点击弹出菜单中的“资源包括”，填写：
 
 ```cpp
 #include "Plot\Resources\PlotResources.rc"
 ```
 
-在高版本 Visual Studio 中，可以右键点击资源文件并选择“资源包括”，填写同一行。
-
-同时，还需要在项目属性中设置 **Additional resource include directories** 为：
+同时，还需要在项目属性对话框中设置“附加包含目录”为：
 
 ```text
 Plot\Resources
